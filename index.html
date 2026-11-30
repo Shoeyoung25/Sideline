@@ -295,6 +295,20 @@ input[type=text], select { background: var(--panel2); color: var(--ink); }
 .lv { background: var(--panel2); } .lv.done i { color: var(--hi); } .lv.lock { opacity: .38; }
 .chapter h3 { font-size: 22px; }
 @media (prefers-reduced-motion: reduce) { #screen.enter > *, .stars.big span { animation: none; } .btn, .chip { transition: none; } }
+#flash { top: 50%; background: none !important; box-shadow: none; padding: 0; font-style: italic; font-size: 96px; letter-spacing: -.01em; line-height: 1; text-shadow: 0 4px 0 rgba(0,0,0,.35), 0 0 40px rgba(0,0,0,.6); }
+#flash.on { animation: fl .45s cubic-bezier(.2,1.5,.4,1) both; } @keyframes fl { from { transform: translate(-50%, -50%) scale(.4); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+#flash.good { color: var(--hi); text-shadow: 0 4px 0 rgba(0,0,0,.35), 0 0 46px rgba(255,181,46,.75); } #flash.bad { color: #fff; } #flash.start { font-size: 54px; color: #fff; }
+#planbar .goal { background: var(--accent); color: var(--on-accent); }
+#toast { background: var(--bar); } #planbar { background: var(--bar); border-bottom: 0; }
+@media (prefers-reduced-motion: reduce) { #flash.on { animation: none; } }
+.lvgrid { grid-template-columns: 1fr; gap: 6px; }
+.lv { grid-template-columns: 34px 1fr auto; gap: 1px 10px; padding: 10px 12px; align-items: center; }
+.lv i { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--board); border: 2px solid var(--line); font-size: 17px; grid-row: 1 / span 2; }
+.lv b { grid-column: 2; font-size: 15.5px; } .lv > span { grid-column: 2; } .lv .stars { grid-column: 3; grid-row: 1 / span 2; font-size: 17px; }
+.lv em { grid-column: 3; grid-row: 1 / span 2; font-style: normal; font: 700 15px/1 var(--f-display); text-transform: uppercase; letter-spacing: .05em; background: var(--accent); color: var(--on-accent); padding: 7px 12px; border-radius: 999px; }
+.lv em.lk { background: none; color: var(--muted); padding: 0; font-weight: 600; } .lv.cur .stars, .lv.lock .stars { display: none; }
+.lv.cur { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); } .lv.cur i { border-color: var(--accent); color: var(--accent); } .lv.done i { background: var(--hi); border-color: var(--hi); color: #241a02; }
+.lv.lock { opacity: .55; } .lv.boss { grid-column: auto; }
 </style>
 </head>
 <body>
@@ -310,7 +324,7 @@ input[type=text], select { background: var(--panel2); color: var(--ink); }
    (bypassing the cache) which build is current, reloads if this page is older, and loads the game files
    under that build's name so a stale copy can never be used. */
 (function () {
-  var BUILD = 'Nov 30 16:48'; window.SIDELINE_BUILD = BUILD;
+  var BUILD = 'Nov 30 16:58'; window.SIDELINE_BUILD = BUILD;
   function load(v) {
     var files = ['data.js', 'levels.js', 'engine.js', 'app.js'], i = 0;
     (function next() { if (i >= files.length) return; var s = document.createElement('script'); s.src = files[i++] + '?v=' + encodeURIComponent(v); s.onload = next; s.onerror = next; document.body.appendChild(s); })();

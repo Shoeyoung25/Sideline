@@ -228,6 +228,7 @@
   Sim.prototype.shoot = function (p) {
     var s = this.shotInfo(p), o = this.o, hp = hoop(this.offTeam), self = this;
     if (o.tr && !o.tr.why && ((o.beats && !o.gen) || this.t - (o.trT || -9) < 2.6)) { o.tr.shot = true; o.tr.done = true; s.pm = Math.min(0.92, s.pm + (o.jumped === 'shooter' ? -0.06 : o.jumped ? 0 : s.pts === 3 ? (s.d1 >= 6 ? 0.012 : 0.03) : 0.07) + (o.fresh ? (s.pts === 3 ? 0.02 : 0.03) : 0)); } // the shot the play was drawn to get: taken in rhythm
+    if (this.sharp) { var q0 = s.pts === 3 ? 0.31 : 0.42; s.pm = clamp(s.pm + this.sharp * (s.pm - q0), 0.05, 0.95); } // challenge levels: a good look counts for more than in a real game, a bad one for less
     o.beats = null; p.driving = false;
     var label = s.type === 'three' ? 'three' : s.type === 'rim' ? 'at the rim' : s.type === 'short' ? 'in the paint' : 'jumper';
     if (this.rand() < s.pf) {
@@ -747,7 +748,7 @@
   Sim.prototype.zoneCover = function (p) { // how well the zone's shape covers the spot a shooter is standing on
     var d = this.d, best = 99, j;
     for (j = 0; j < 5; j++) { if (d.zman[j] != null || !d.zspots[j]) continue; var w = h2w(this.offTeam, d.zspots[j][0], d.zspots[j][1]), dd = dist(p.x, p.y, w.x, w.y) - (d.zr[j] - 14) * 0.25; if (dd < best) best = dd; }
-    return best <= 10 ? 0.07 : best >= 16 ? 0 : 0.07 * (16 - best) / 6;
+    return best <= 7 ? 0.07 : best >= 13 ? 0 : 0.07 * (13 - best) / 6; // inside 7 feet of a zone defender's spot a shooter is covered, past 13 he is in a gap
   };
   Sim.prototype.setScheme = function (sc, quiet) {
     var d = this.d, self = this, z = sc.zone || {}, hpw = { x: 0, y: 5.25 }, j;

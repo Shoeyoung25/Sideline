@@ -136,6 +136,7 @@
     return { zid: zid, zname: st === 'zone' ? ZP[zid][0] : '', zone: st === 'zone' ? zoneCfg(zid, names(t), them, {}) : null, style: st, match: [0, 1, 2, 3, 4], cover: rnd(['drop', 'drop', 'hedge', 'switch', 'trap']), press: rnd(['normal', 'normal', 'tight', 'sag']), pp: pp, help: rnd(['help', 'help', 'home']), dbl: Math.random() < 0.15 ? best : null, roles: {}, leak: Math.random() < 0.15 ? [0] : [], rules: [], spots: Math.random() < [0.1, 0.35, 0.5][lv] ? [{ k: rnd(['steal', 'wall', 'trap']), x: rnd([-17, -8, 0, 8, 17]), y: rnd([8, 16, 24]) }] : [], sit: sit };
   }
   function tname(t) { return S.ai === t ? 'Computer' : TEAM[t]; }
+  function tl(t) { return S.ai != null && S.mode === 'local' ? (t === S.ai ? 'CPU' : 'You') : TEAM[t]; } // short label for the scoreboard and the result flash
   function aiCoach() { if (S.ai == null || S.phase !== 'coach' || S.done[S.ai]) return; var at = S.rd; setTimeout(function () { if (S.ai != null && S.phase === 'coach' && S.rd === at && !S.done[S.ai]) submitPlan(S.ai, aiPlan(S.ai)); }, 50); }
   function doPick(coach, id) {
     if (S.phase !== 'draft' || S.turn !== coach || !P(id) || taken(id) || S.picks[coach].length >= 5) return;
@@ -191,6 +192,7 @@
       if (dq.sit) { if (fp && dq.sit.sig === fsig) { po.jumped = dq.sit.take; po.read = 2; po.fresh = false; S.sitRes = { ok: 1, team: 1 - S.off, name: fp.name }; } else { po.fooled = true; S.sitRes = { ok: 0, team: 1 - S.off }; } } else S.sitRes = null;
       S.clutch = !S.chal && S.total - S.pos <= 4 && Math.abs(S.score[0] - S.score[1]) <= 4; sim.clutch = S.clutch;
       if (S.chal) { po.read = 0; po.fresh = false; } // a level's defense does not learn between tries
+      sim.sharp = S.chal ? 1.1 : 0;
       sim.startPossession(S.off, pend[S.off], pend[1 - S.off]);
       if (S.afterTO) { sim.sc = S.afterTO; S.afterTO = 0; }
       S.now = { off: descOff(pend[S.off]), def: descDef(pend[1 - S.off]), n: pend[S.off].plays.filter(Boolean).map(function (q) { return q.beats.length; }), nm: pend[S.off].plays.filter(Boolean).map(function (q) { return q.name; }), st: styleName(BB.OFF_STYLES, pend[S.off].style) };
@@ -453,7 +455,7 @@
     if (S.phase === 'draft') mid = h('.mid', 'Draft', h('strong', { text: (S.picks[0].length + S.picks[1].length) + ' / 10' }));
     else if (S.phase === 'final') mid = h('.mid', 'Final', h('strong', { text: S.ot ? 'OT' : 'Full time' }));
     else mid = h('.mid', S.ot && S.pos >= (S.base || 14) ? 'Overtime' : 'Possession', h('strong', { text: Math.min(S.pos + 1, S.total) + ' / ' + S.total }));
-    function tm(t) { return h('.tm' + (t ? '.r' : '') + ((S.phase === 'coach' || S.phase === 'live') && S.off === t ? '.has' : ''), t ? [h('span.ballmark'), h('span', { text: TEAM[t] }), h('b', { text: S.score[t] })] : [h('b', { text: S.score[t] }), h('span', { text: TEAM[t] }), h('span.ballmark')]); }
+    function tm(t) { return h('.tm' + (t ? '.r' : '') + ((S.phase === 'coach' || S.phase === 'live') && S.off === t ? '.has' : ''), t ? [h('span.ballmark'), h('span', { text: tl(t) }), h('b', { text: S.score[t] })] : [h('b', { text: S.score[t] }), h('span', { text: tl(t) }), h('span.ballmark')]); }
     var a = tm(0), b = tm(1); a.style.color = '#8fb6ff'; b.style.color = '#ff9a90';
     add(hud, [a, mid, b]);
     if (S.phase === 'coach' || S.phase === 'live' || S.phase === 'final') {
@@ -551,8 +553,9 @@
         return h('.card.chapter', h('.row', h('h3.grow', { text: ch.n + '. ' + ch.name }), h('span.note', { text: got + ' / ' + Ls.length * 3 + ' stars' })), h('p.note', { text: ch.note }),
           h('.lvgrid', Ls.map(function (L, i) {
             var open = unlocked(L), st = pr[L.id] || 0;
-            return h('button.lv' + (open ? '' : '.lock') + (st ? '.done' : '') + (L.boss ? '.boss' : ''), { disabled: open ? null : 'disabled', 'aria-label': L.name + (open ? '' : ', locked'), onclick: function () { startLevel(L.id); } },
-              h('i', { text: open ? String(i + 1) : '\u2022' }), h('b', { text: L.name }), h('span', { text: L.stages.length > 1 ? L.stages.length + ' defenses, ' + L.tries + ' tries' : BB.goalText(L.stages[0].goal, L.you.map(function (n) { return n.split(' ').slice(-1)[0]; })).replace(/\.$/, '') }), starRow(st));
+            var cur = open && !st;
+            return h('button.lv' + (open ? '' : '.lock') + (st ? '.done' : '') + (cur ? '.cur' : '') + (L.boss ? '.boss' : ''), { disabled: open ? null : 'disabled', 'aria-label': L.name + (open ? '' : ', locked'), onclick: function () { startLevel(L.id); } },
+              h('i', { text: String(i + 1) }), h('b', { text: L.name + (L.boss ? ' (boss)' : '') }), cur ? h('em', { text: 'Play' }) : !open ? h('em.lk', { text: 'Locked' }) : null, h('span', { text: L.stages.length > 1 ? L.stages.length + ' defenses, ' + L.tries + ' tries' : BB.goalText(L.stages[0].goal, L.you.map(function (n) { return n.split(' ').slice(-1)[0]; })).replace(/\.$/, '') }), starRow(st));
           })));
       }));
   }
@@ -575,8 +578,8 @@
       h('.card.brief', h('.row', h('span.tag', { text: 'Level ' + L.id }), L.stages.length > 1 ? h('span.note', { text: 'Defense ' + (C.stage + 1) + ' of ' + L.stages.length }) : null, h('span.grow'), h('.pips', { 'aria-label': left + ' tries left' }, Array.apply(null, Array(L.tries)).map(function (_, i) { return h('i' + (i < C.used ? '.used' : '')); }))),
         h('h2', { text: BB.goalText(st.goal, tags) }),
         h('p.note', { text: left + (left === 1 ? ' try left.' : ' tries left.') + (L.stages.length - C.stage > 1 ? ' ' + (L.stages.length - C.stage) + ' defenses still to beat.' : '') }),
-        h('h4', { text: 'Scouting report' }), h('p.note', { text: 'The red Xs on the board show where their defenders start.' }), h('ul.clues', st.clues.slice(0, nClue).map(function (c) { return h('li', { text: c }); })),
-        nClue < st.clues.length ? h('p.note', { text: 'Another tip unlocks if this try misses.' }) : null));
+        h('h4', { text: 'Scouting report' }), h('ul.clues', st.clues.slice(0, nClue).map(function (c) { return h('li', { text: c }); })),
+        h('p.note', { text: 'The red Xs on the board below show where their defenders start.' + (nClue < st.clues.length ? ' Another tip unlocks if this try misses.' : '') })));
   }
   function viewChalEnd() {
     var L = chalL(), C = S.chal, R = C.res, i = BB.LEVELS.indexOf(L), nx = BB.LEVELS[i + 1];
@@ -644,7 +647,7 @@
     var myTurn = S.mode === 'local' ? (S.ai == null || S.turn !== S.ai) : S.turn === me, who = S.turn;
     var list = BB.players.filter(function (p) { return !taken(p.id) && (!ui.posf || ui.posf.indexOf(p.pos) >= 0); }).sort(function (a, b) { return (ui.sort === 'bdg' ? bScore(b) - bScore(a) : b.r[ui.sort] - a.r[ui.sort]) || b.r.ovr - a.r.ovr; });
     function roster(t) {
-      return h('.roster' + (t ? '.t1' : '') + (S.turn === t ? '.turn' : ''), h('span.tag.t' + t, { text: TEAM[t] + (S.mode !== 'local' && t === me ? ' (you)' : '') }),
+      return h('.roster' + (t ? '.t1' : '') + (S.turn === t ? '.turn' : ''), h('span.tag.t' + t, { text: S.mode === 'local' && S.ai != null ? (t === S.ai ? 'Computer' : 'You') : TEAM[t] + (t === me ? ' (you)' : '') }),
         h('ol', S.picks[t].map(function (id) { return h('li', { text: P(id).tag + ' \u00b7 ' + P(id).pos + ' \u00b7 ' + P(id).r.ovr }); })));
     }
     return h('.pad',
@@ -669,6 +672,8 @@
   function lineupStrip(t) { return h('.lineup', names(t).map(function (p, i) { return h('div', h('b', { text: (i + 1) + ' \u00b7 ' + p.r.ovr }), p.tag); })); }
   function field(label, chips, note) { return h('.field', h('h4', { text: label }), chips, note ? h('p.note', { text: note }) : null); }
   function situation() {
+    if (S.ai != null && S.mode === 'local') { var hm = 1 - S.ai, remA = S.total - S.pos, mine2 = S.off === hm ? Math.ceil(remA / 2) : Math.floor(remA / 2), dd = S.score[hm] - S.score[S.ai];
+      return (dd === 0 ? 'Tied at ' + S.score[0] : dd > 0 ? 'You lead by ' + dd : 'You trail by ' + (-dd)) + '. ' + (remA === 1 ? 'Last possession of the game.' : 'You have ' + mine2 + ' possession' + (mine2 === 1 ? '' : 's') + ' left, the computer ' + (remA - mine2) + '.'); }
     var rem = S.total - S.pos, a = S.off, mineL = Math.ceil(rem / 2), oppL = Math.floor(rem / 2), d = S.score[a] - S.score[1 - a];
     var lead = d === 0 ? 'Tied at ' + S.score[0] : TEAM[d > 0 ? a : 1 - a] + ' by ' + Math.abs(d);
     if (rem === 1) return lead + '. Last possession of the game: ' + (d < 0 ? TEAM[a] + ' needs ' + (-d) + ' to tie' + (-d < 3 ? ', ' + (1 - d) + ' to win.' : '.') : d === 0 ? 'any score wins it for ' + TEAM[a] + '.' : TEAM[1 - a] + ' needs a miracle.');
@@ -1091,6 +1096,7 @@
     var prev = saved.off[t];
     if (S.chal) return h('div', h('.pad',
       chalBrief(),
+      S.chal.last && !S.chal.last.ok ? playReport(t) : null,
       h('h4.sec', { text: 'Their five' }), squadStrip(1 - t, false),
       h('h4.sec', { text: 'Your five' }), squadStrip(t, true),
       playBoard(),
@@ -1101,7 +1107,7 @@
       h('.foot', h('button.btn', { text: 'Quit level', onclick: function () { clearGame(); S = fresh(); S.phase = 'levels'; render(); } }),
         h('button.btn' + (f.plays[0] ? '.primary' : ''), { text: f.plays[0] ? 'Run it' : 'Run freelance', onclick: function () { var plan = clone(f); ui.fo = null; ui.localStep = 2; sendPlan(t, plan); render(); } })));
     return h('div', h('.pad',
-      h('.row', h('span.tag.t' + t, { text: TEAM[t] + ' offense' }), h('span.note.grow', { text: 'You have the ball.' })),
+      h('.row', h('span.tag.t' + t, { text: (S.ai != null && S.mode === 'local' ? 'Your' : TEAM[t]) + ' offense' }), h('span.note.grow', { text: 'You have the ball.' })),
       lastResult(),
       sitLine(),
       squadStrip(t, true),
@@ -1191,7 +1197,7 @@
       ui.fd = null; if (S.mode === 'local') ui.localStep = 0; sendPlan(t, plan);
     }
     return h('div', h('.pad',
-      h('.row', h('span.tag.t' + t, { text: TEAM[t] + ' defense' }), h('span.note.grow', { text: 'They have the ball.' })),
+      h('.row', h('span.tag.t' + t, { text: (S.ai != null && S.mode === 'local' ? 'Your' : TEAM[t]) + ' defense' }), h('span.note.grow', { text: 'They have the ball.' })),
       lastResult(),
       sitLine(),
       squadStrip(1 - t, false),
@@ -1398,7 +1404,7 @@
     function hint() {
       if (ed.msg) return ed.msg;
       if (ed.concept) return 'Tap the ' + ed.concept.c.pick[ed.concept.picks.length].toLowerCase() + '.';
-      if (ed.step === 0) return 'Setup: drag players to where they start. Tap a player to give him the ball.';
+      if (ed.step === 0) return (custom.length ? '' : 'New here? 1. Tap + Step. 2. Drag from a player to draw his cut, or drag the man with the ball to drive. 3. Tap a teammate to pass. That is a play. ') + 'Setup: drag players to where they start. Tap a player to give him the ball.';
       var hold = st().ball + 1;
       var now = cur() + 1;
       return { auto: 'Draw: drag a player along his route. The ball handler dribbles, a route that ends beside a teammate is a screen, a dribble to the rim is a layup. Tap a teammate to pass. Tap the rim to shoot.', mv: 'Cut: drag any player along the route he runs. The line follows your finger.', scr: 'Screen: drag a player to where he sets it.', drv: 'Drive: drag ' + now + ' along the path he attacks' + (now !== hold ? ', starting from where he gets the ball.' : '.'), lay: 'Layup: ' + now + ' goes to the rim and finishes if it is open. Drag from him to shape the route.', pass: 'Pass: tap who ' + hold + ' passes to.', ho: 'Handoff: tap who takes it from ' + hold + ', or drag him along the route he runs. Then add Drive or Layup in this same step.', sh: 'Shoot: added to this step. Tap another tool to keep drawing.' }[ed.tool] || '';
@@ -1728,7 +1734,7 @@
     });
     t.textContent = lastLine(); var pv = $('#toastprev'); if (pv) pv.textContent = S.log.length > 1 ? S.log[S.log.length - 2] : '';
     var fd = $('#feedlist'); if (fd) { fd.className = 'bot'; fd.textContent = ''; S.log.slice(-5, -1).forEach(function (l) { add(fd, h('div', { text: l })); }); }
-    var fl = $('#flash'); if (fl) { if (S.flash) { fl.textContent = S.flash.txt; fl.className = 'on t' + S.flash.team; fl.style.fontSize = S.flash.txt.length > 12 ? '30px' : S.flash.txt.length > 8 ? '38px' : ''; } else fl.className = ''; }
+    var fl = $('#flash'); if (fl) { if (S.flash) { fl.textContent = S.flash.txt; fl.className = 'on t' + S.flash.team + (S.flash.start ? ' start' : S.flash.good ? ' good' : ' bad'); fl.style.fontSize = S.flash.txt.length > 12 ? '30px' : S.flash.txt.length > 8 ? '38px' : ''; } else fl.className = ''; }
     var cw = $('#courtwrap'); if (cw) cw.classList.toggle('slow', !!S.slow && S.phase === 'live');
     var hint = $('#livehint');
     if (ui.call) { hint.textContent = ui.call.steps[ui.call.got.length].split(':')[1] + '.'; hint.classList.add('on'); } else hint.classList.remove('on');
@@ -1911,7 +1917,7 @@
       if (ctx.roundRect) ctx.roundRect(sx - ww, sy - hh2, ww * 2, hh2 * 2, 8 * dpr); else ctx.rect(sx - ww, sy - hh2, ww * 2, hh2 * 2);
       ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(lab, sx, sy + dpr);
     }
-    var pb = $('#planbar'); if (pb) { var pt2 = planText(v), ps = pt2[0] + '|' + pt2[1] + '|' + S.mode; if (pb.getAttribute('data-s') !== ps) { pb.setAttribute('data-s', ps); pb.textContent = ''; if (pt2[0]) add(pb, h('span.t' + S.off, { text: pt2[0] })); if (pt2[1]) add(pb, h('span.t' + (1 - S.off), { text: pt2[1] })); if (S.mode !== 'local') add(pb, h('span#link')); } }
+    var pb = $('#planbar'); if (pb) { var pt2 = planText(v), ps = pt2[0] + '|' + pt2[1] + '|' + S.mode; if (pb.getAttribute('data-s') !== ps) { pb.setAttribute('data-s', ps); pb.textContent = ''; if (S.chal) add(pb, h('span.goal', { text: 'Goal: ' + BB.goalText(chalStage().goal, names(0).map(function (q) { return q.tag; })).replace(/\.$/, '') })); if (pt2[0]) add(pb, h('span.t' + S.off, { text: pt2[0] })); if (pt2[1]) add(pb, h('span.t' + (1 - S.off), { text: pt2[1] })); if (S.mode !== 'local') add(pb, h('span#link')); } }
     var lk = $('#link'); if (lk) { var ms = auth ? Net.rtt : Net.gap, q = ms == null ? '' : auth ? (ms < 250 ? 'good' : ms < 700 ? 'ok' : 'weak') : (ms < 180 ? 'good' : ms < 400 ? 'ok' : 'weak'), lt = ms == null ? '' : 'Link ' + q; if (lk.textContent !== lt) { lk.textContent = lt; lk.className = q; } }
     if (holder < 0) { ballTrail.push([bx, by, bz]); if (ballTrail.length > 10) ballTrail.shift(); } else ballTrail.length = 0;
     for (i = 1; i < ballTrail.length; i++) { ctx.beginPath(); ctx.moveTo(X(ballTrail[i - 1][0]), Y(ballTrail[i - 1][1]) - ballTrail[i - 1][2] * s * 0.45); ctx.lineTo(X(ballTrail[i][0]), Y(ballTrail[i][1]) - ballTrail[i][2] * s * 0.45); ctx.strokeStyle = 'rgba(240,138,36,' + (0.08 + 0.5 * i / ballTrail.length) + ')'; ctx.lineWidth = Math.max(2, 0.5 * s * i / ballTrail.length); ctx.lineCap = 'round'; ctx.stroke(); }
@@ -1948,7 +1954,7 @@
     var k = S.phase + ':' + S.pos + ':' + (S.flash && !S.flash.start ? S.flash.txt : '') + ':' + (S.slow ? 's' : '');
     var rk = S.phase === 'live' && S.sitRes && S.flash && S.flash.start ? S.pos + ':' + S.rd : ''; if (rk && rk !== ui.revealKey) { ui.revealKey = rk; sfx(S.sitRes.ok ? 'to' : 'make'); }
     if (k === flashKey) return; var was = flashKey; flashKey = k;
-    if (S.phase === 'final' && was.indexOf('final') !== 0) { sfx('end'); return; }
+    if (S.phase === 'final' && was.indexOf('final') !== 0) { if (!S.chal) sfx('end'); return; }
     if (S.slow && was.slice(-2) !== ':s') { sfx('slow'); return; }
     if (S.phase === 'live' && S.flash && !S.flash.start && was.split(':')[2] === '') sfx(S.flash.txt.charAt(0) === '+' ? 'make' : (S.flash.txt === 'Stop' || S.flash.txt === 'No points') ? 'miss' : 'to');
   }
@@ -1985,8 +1991,8 @@
       if (fresh2) { if (S.mode === 'host') pubState(); renderHud(); updateLive(); }
       if (S.mode === 'host' && Net.r && ts - lastPub > 80) { lastPub = ts; sendFrame(); }
       if (sim.done && !S.flash) {
-        var dn = sim.done, tx = dn.type === 'make' ? '+' + dn.pts + ' ' + TEAM[S.off] : dn.type === 'ft' ? (dn.pts ? '+' + dn.pts + ' ' + TEAM[S.off] : 'No points') : dn.type === 'to' ? (dn.label || 'Turnover') : 'Stop';
-        S.flash = { txt: tx, team: dn.pts ? S.off : 1 - S.off, sub: lastLine() }; if (S.mode === 'host') pubState(); renderHud(); updateLive();
+        var dn = sim.done, tx = dn.type === 'make' ? '+' + dn.pts + (S.chal ? '' : ' ' + tl(S.off)) : dn.type === 'ft' ? (dn.pts ? '+' + dn.pts + (S.chal ? '' : ' ' + tl(S.off)) : 'No points') : dn.type === 'to' ? (dn.label || 'Turnover') : 'Stop';
+        S.flash = { txt: tx, team: dn.pts ? S.off : 1 - S.off, sub: lastLine(), good: dn.pts > 0 }; if (S.mode === 'host') pubState(); renderHud(); updateLive();
       }
       if (sim.done) { endHold += dt; if (endHold > 2.3) { endHold = 0; endPossession(); return; } }
     }
