@@ -233,6 +233,7 @@
     if (this.rand() < s.pf) {
       var made = 0; for (var k = 0; k < 2; k++) if (this.rand() < p.r.ft) made++;
       this.score[this.offTeam] += made; this.box[p.i][0] += made;
+      this.lastShot = { i: p.i, who: p.name, type: s.type, pm: s.pm, d1: s.d1, by: s.n1 ? s.n1.name : '', foul: true };
       this.ev(p.name + ' is fouled by ' + s.n1.name + '. ' + made + ' of 2 free throws.', made ? 'score' : 'miss');
       this.finish('ft', made, true); return;
     }
