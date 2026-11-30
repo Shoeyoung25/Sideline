@@ -450,7 +450,7 @@
     var hud = $('#hud'); hud.textContent = '';
     hud.className = S.phase === 'home' || S.phase === 'levels' ? 'bare' : '';
     if (S.phase === 'home' || S.phase === 'levels' || S.phase === 'lobby' || S.phase === 'joining') { add(hud, [h('.tm', h('span', { text: 'Sideline' })), h('.mid', { text: S.phase === 'levels' ? 'Challenges' : '' }), h('.tm.r')]); return; }
-    if (S.chal) { var Lh = chalL(), sth = chalStage(); add(hud, [h('.tm', h('span', { text: 'Level ' + Lh.id })), h('.mid', S.phase === 'final' ? 'Result' : 'Try', h('strong', { text: Math.min(S.chal.used + 1, Lh.tries) + ' / ' + Lh.tries })), h('.tm.r', h('span', { text: BB.goalText(sth.goal, names(0).map(function (q) { return q.tag; })).replace(/\.$/, '') }))]); return; }
+    if (S.chal) { var Lh = chalL(), sth = chalStage(); add(hud, [h('.tm', h('span', { text: 'Level ' + Lh.id })), h('.mid', S.phase === 'final' ? 'Result' : 'Try', h('strong', { text: Math.min(S.chal.used + 1, Lh.tries) + ' / ' + Lh.tries })), h('.tm.r', h('span', { text: sth.goal.k === 'score' ? 'Score' : sth.goal.k === 'three' ? 'A three' : sth.goal.k === 'rim' ? 'At the rim' : sth.goal.k === 'who' ? names(0)[sth.goal.slot].tag : sth.goal.n + ' points' }))]); return; }
     var mid;
     if (S.phase === 'draft') mid = h('.mid', 'Draft', h('strong', { text: (S.picks[0].length + S.picks[1].length) + ' / 10' }));
     else if (S.phase === 'final') mid = h('.mid', 'Final', h('strong', { text: S.ot ? 'OT' : 'Full time' }));
@@ -2007,24 +2007,26 @@
   function viewFinal() {
     var w = S.score[0] > S.score[1] ? 0 : 1, canRestart = S.mode !== 'guest';
     return h('.pad',
-      h('span.tag.t' + w, { text: S.ai != null ? (w === S.ai ? 'The computer wins' : 'You win') : TEAM[w] + ' wins' }),
+      S.ai != null && S.mode === 'local' ? h('h1.verdict' + (w === S.ai ? '.lost' : '.won'), { text: w === S.ai ? 'Defeat' : 'You win' }) : h('span.tag.t' + w, { text: TEAM[w] + ' wins' }),
       h('.big', { text: S.score[0] + ' - ' + S.score[1] }),
       h('p.muted', { text: S.ot ? 'Decided in overtime.' : 'Final after ' + (S.base || 14) + ' possessions.' }),
       (function () {
         if (!S.box) return null; var best = -1, bv = -99; S.box.forEach(function (b, i) { var val = b[0] + 0.7 * b[1] + 0.7 * b[2] + b[5] - b[6] + (Math.floor(i / 5) === w ? 1.5 : 0); if (val > bv) { bv = val; best = i; } });
         var bb = S.box[best], pl2 = P(S.lineup[Math.floor(best / 5)][best % 5]), m = Math.abs(S.score[0] - S.score[1]);
-        var head = S.ot ? TEAM[w] + ' survive in overtime' : m <= 2 ? TEAM[w] + ' hang on at the wire' : m >= 8 ? TEAM[w] + ' run away with it' : TEAM[w] + ' close it out';
+        var aiG = S.ai != null && S.mode === 'local', sub = aiG ? (w === S.ai ? 'The computer' : 'You') : TEAM[w], es = aiG && w === S.ai ? 's' : '';
+        var head = S.ot ? sub + ' survive' + es + ' in overtime' : m <= 2 ? sub + ' hang' + es + ' on at the wire' : m >= 8 ? sub + ' run' + es + ' away with it' : sub + ' close' + es + ' it out';
         return h('.card.mvp', h('h3', { text: head }), h('p', h('b.t' + Math.floor(best / 5), { text: 'Player of the game: ' + pl2.name }), h('br'), bb[0] + ' pts, ' + bb[1] + ' reb, ' + bb[2] + ' ast, ' + bb[3] + '/' + bb[4] + ' shooting.'));
       })(),
       S.box ? h('.card', [0, 1].map(function (t) {
-        return h('table.box', h('thead', h('tr', h('th', h('span.tag.t' + t, { text: TEAM[t] })), ['PTS', 'REB', 'AST', 'FG', 'STL', 'TO'].map(function (x) { return h('th', { text: x }); }))),
+        return h('table.box', h('thead', h('tr', h('th', h('span.tag.t' + t, { text: S.ai != null && S.mode === 'local' ? (t === S.ai ? 'Computer' : 'You') : TEAM[t] })), ['PTS', 'REB', 'AST', 'FG', 'STL', 'TO'].map(function (x) { return h('th', { text: x }); }))),
           h('tbody', S.lineup[t].map(function (id, i) { var b = S.box[t * 5 + i] || [0, 0, 0, 0, 0, 0, 0]; return h('tr', h('td', { text: P(id).tag }), [b[0], b[1], b[2], b[3] + '/' + b[4], b[5], b[6]].map(function (x) { return h('td', { text: x }); })); })));
       })) : null,
       S.hist && S.hist.length ? h('details.card.recap', h('summary', h('h3', { text: 'Possession by possession' })), S.hist.map(function (x, n) {
-        return h('.hrow', h('span.ovr', { text: n + 1 }), h('div', h('b.t' + x.t, { text: TEAM[x.t] + ': ' + x.r }), h('p.note', { text: (x.run ? 'Ran ' + x.run + '. ' : '') + x.l })));
+        return h('.hrow', h('span.ovr', { text: n + 1 }), h('div', h('b.t' + x.t, { text: (S.ai != null && S.mode === 'local' ? (x.t === S.ai ? 'Computer' : 'You') : TEAM[x.t]) + ': ' + x.r }), h('p.note', { text: (x.run ? 'Ran ' + x.run + '. ' : '') + x.l })));
       })) : null,
       canRestart ? h('button.btn.primary', { text: 'Rematch, same teams', onclick: function () { saved = { off: [null, null], def: [null, null] }; if (S.mode === 'async') { asAct(function () { S.replay = null; startMatch(); }); return; } startMatch(); changed(); } }) : h('p.note', { text: 'The host can start a rematch or a new draft.' }),
-      canRestart ? h('button.btn', { text: 'New draft', onclick: startDraft }) : null);
+      canRestart ? h('button.btn', { text: 'New draft', onclick: startDraft }) : null,
+      h('button.btn', { text: 'Home', onclick: function () { clearGame(); S = fresh(); render(); } }));
   }
 
   // test hook for automated checks, harmless in normal use

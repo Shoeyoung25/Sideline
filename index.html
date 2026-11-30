@@ -309,6 +309,8 @@ input[type=text], select { background: var(--panel2); color: var(--ink); }
 .lv em.lk { background: none; color: var(--muted); padding: 0; font-weight: 600; } .lv.cur .stars, .lv.lock .stars { display: none; }
 .lv.cur { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); } .lv.cur i { border-color: var(--accent); color: var(--accent); } .lv.done i { background: var(--hi); border-color: var(--hi); color: #241a02; }
 .lv.lock { opacity: .55; } .lv.boss { grid-column: auto; }
+h1.verdict { font-style: italic; font-size: 72px; line-height: .9; } h1.verdict.won { color: var(--hi); text-shadow: 0 0 34px rgba(255,181,46,.45); } h1.verdict.lost { color: var(--muted); }
+#hud .tm span { white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -324,7 +326,7 @@ input[type=text], select { background: var(--panel2); color: var(--ink); }
    (bypassing the cache) which build is current, reloads if this page is older, and loads the game files
    under that build's name so a stale copy can never be used. */
 (function () {
-  var BUILD = 'Nov 30 16:58'; window.SIDELINE_BUILD = BUILD;
+  var BUILD = 'Nov 30 17:09'; window.SIDELINE_BUILD = BUILD;
   function load(v) {
     var files = ['data.js', 'levels.js', 'engine.js', 'app.js'], i = 0;
     (function next() { if (i >= files.length) return; var s = document.createElement('script'); s.src = files[i++] + '?v=' + encodeURIComponent(v); s.onload = next; s.onerror = next; document.body.appendChild(s); })();
