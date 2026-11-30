@@ -1,0 +1,10 @@
+.git
+.github
+.assetsignore
+wrangler.jsonc
+tests
+research
+README.md
+SETUP.md
+database.rules.json
+node_modules

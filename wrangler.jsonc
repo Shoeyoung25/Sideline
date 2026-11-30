@@ -1,0 +1,8 @@
+{
+  // Sideline is a static site: Cloudflare serves these files as they are, with no build step and no Worker script.
+  "name": "sideline",
+  "compatibility_date": "2026-11-30",
+  "assets": {
+    "directory": "./"
+  }
+}
