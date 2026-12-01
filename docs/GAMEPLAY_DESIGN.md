@@ -116,14 +116,13 @@ Each decision gives the basketball reason, what the game now does, and why it fi
 
 ### 8. The last possession is a real decision
 
-- **Basketball.** Up 3 with the last possession, coaches argue about fouling. The data says it is about even. Down 3, everyone knows a three is coming, and late threes go in less than 19% of the time.
+- **Basketball.** Down 3 with the last ball, everyone knows a three is coming, and late threes go in less than 19% of the time. A team fouled on its last trip while still behind makes the first free throw and misses the second on purpose, hoping for the rebound.
 - **Sideline now.**
-  - **Defense, up 2 or 3 on the final possession:** Straight, No threes, or Foul (up 3 only).
-    - No threes switches everything and stays tight to shooters.
-    - Foul sends him to the line before he can shoot. The real risks are modeled: about 5% three-shot fouls (more against great shooters and late closeouts), and the second free throw missed on purpose, with the offense crashing four men.
+  - **Defense, up 2 or 3 on the final possession:** Straight or No threes. No threes switches everything and stays tight to shooters.
   - **Offense, down 3 or more on the final possession:** a "Need a three" call. Nobody takes a two, and players relocate behind the arc. The defense knows it is coming, so every three is closely contested and a little rushed.
-- **Measured (`tests/lategame.js`, 1,500 trials each).** Up 3, the defense wins 94% fouling and 92% playing No threes. Down 3, the offense shoots a three 71% of the time with plain defense.
-- **Why here.** It is the most argued-about moment in basketball, it needs no new systems, and it only appears when it matters. The computer uses it too: Hard fouls up 3 against teams with a great shooter.
+  - **Fouled on your team's last possession while 2 or more behind:** the free throws play out one at a time. If making the last one cannot tie, the shooter misses it on purpose and four men crash. It is automatic, because it is never the wrong call.
+- **Removed (Shu's call, Nov 30):** the defensive "Foul up three" call. It took the last shot away from the trailing team, which felt bad to play against.
+- **Measured (`tests/lategame.js`).** Up 3, No threes wins at least as often as plain man. Fouled on the last trip and down 3, players miss on purpose about 12% of the time, and about 1 in 10 of those misses comes back for a putback. Nobody ever misses on purpose when making it would tie, or before the last possession.
 
 ### 9. Telling the coach why
 
@@ -134,6 +133,34 @@ Each decision gives the basketball reason, what the game now does, and why it fi
   - the same split for your defense;
   - your best call and your best defensive look.
 - **Why here.** "No guessing" is a core rule of this game. A coach who lost on bad luck should learn that his calls were good, and the reverse. This is the telemetry idea from the brief's sim-balance list, aimed at the player rather than the developer.
+
+### 10. Shooting is never worse than the NBA
+
+- **Rule (Shu, Nov 30).** Every shooting percentage is at or a little above the NBA average: at the rim, mid-range, three, corner three, free throws. `tests/balance.js` gates each one at the NBA number.
+- **Sideline now.** `E.RIM0` 0.705, `E.SHORT0` 0.455, `E.MID0` 0.435, `E.THREE0` 0.314, `E.CORNER` 0.085, and free throws get 5 points on top of each player's real FT% blend.
+- **Cost.** Points per possession run higher than the NBA (about 1.27 against 1.11), because the shot mix still leans to the rim (see Still wrong). Games are higher scoring.
+
+### 11. Shot tendencies and kick-outs
+
+- **Basketball.** Curry takes threes, Zion takes layups, Shai takes elbow pull-ups, even when another shot is worth about the same.
+- **Sideline now.** Each player carries three tendencies from his real shot chart (`data.js`): share of shots from three (`t3`), at the rim (`tr`) and mid-range (`tm`). In `decide`, his own shot, his drives and passes to him lean toward his habits (`E.TEND`). A league-wide lean toward the three (`E.HAB3`) reflects the modern game. A driver who reaches the paint and draws help now kicks it out to an open shooter when that look beats his finish (`kickOut`).
+- **Measured.** Across players, simulated three share follows real three share with a correlation of 0.8, and rim share 0.8.
+
+### 12. Reads: IQ, vision and badges decide who makes the right play
+
+- **Basketball.** Great passers see the whole floor and find the man with the edge. Poor readers see what is in front of them, force their own shot and throw into lanes they think are open.
+- **Sideline now.** A read score per player combines IQ (55%) and passing vision (45%), plus the Floor General and Versatile Visionary badges.
+  - **What he sees.** Teammates in front of him are always seen. Men to the side are usually seen. A man behind him or a skip pass away is found mostly by great readers (`sees`).
+  - **How well he judges.** Every look he weighs carries an error. The error is about three times bigger for a poor reader (`readNoise`). Poor readers also underrate how covered a passing lane is, so they throw more risky passes.
+  - **What he weighs.** Beyond "is he open", a good reader adds the matchup (his man cannot stay in front, or a big is on a small), the hot hand, and in the clutch the closer (`readBonus`). A poor reader weighs these only in part.
+  - **Shot IQ.** Low IQ players overrate their own shot ("hero ball", up to 0.08 points).
+- **Measured (`tests/reads.js`).** For every decision, the engine logs the best look on the floor minus the one taken. Poor readers lose about 0.024 points per decision and make the best read 90% of the time. Great readers lose 0.004 and make it 98% of the time.
+
+### 13. Handoffs you can draw
+
+- **Basketball.** In a dribble handoff the man giving the ball is a screen. After it he rolls, pops, or goes to screen again, and the receiver attacks.
+- **Sideline now.** In the play editor, after a handoff, drag the receiver again with Dribble to attack from the handoff spot. Drag the man who handed it off with Screen or Cut. If you draw nothing for him, he holds the screen for a second, then rolls to the rim, or pops to the arc if he can shoot.
+- **Measured (`tests/handoff.js`, `tests/editor.js`).** The handoff happens in 40 of 40 runs for each case. The receiver dribbles on and the giver moves after it.
 
 ## What was considered and left out
 
@@ -150,7 +177,7 @@ Each decision gives the basketball reason, what the game now does, and why it fi
 
 | Problem | Measured | Real | Note |
 |---|---|---|---|
-| Too few threes | 28% of shots | 43% | The computer offense favors pick and roll and drive plays, which end at the rim, because the measured table rates them highest. Rim attempts are 52% of shots against a real 31%. Review pass 1 added help rotations: a rim catch is worth less when a help defender sits within 9 feet of the rim. That moved rim share from 57% to 52% and threes from 25% to 28%. Kick-out reads off the help are the next fix. It is a watch item in `tests/balance.js`, not a gate. |
+| Too few threes | about 25% of shots | 43% | Rim attempts are about 60% of shots against a real 31%. Raising every make rate to the NBA floor made rim plays look even better to the computer coach's play table. Tendencies, kick-outs and the league three habit help, but plays still end at the rim too often. The next fix is in the engine's drive and roll finishes, not in the percentages. It is a watch item in `tests/balance.js`. |
 | Possessions are short | about 7 seconds of game time | about 14 | This is partly deliberate: a shorter replay is a faster 10 minute game. |
 | Zones are strong on average | about 0.06 points per trip better than man on average | NBA zones are about average | Each zone has a play that beats it, and the table and AI know that. A human who never adjusts will find zones strong. |
 | Not checked on a phone | | | All screenshots come from headless Chromium at 390 by 800. |
@@ -162,7 +189,10 @@ Run these from the repo root:
 | Command | What it checks |
 |---|---|
 | `node tests/balance.js 4000` | League numbers against the bands above. Exits 1 if a gated number is out. |
-| `node tests/lategame.js` | Foul up 3 vs No threes stay close. "Need a three" produces threes. |
+| `node tests/lategame.js` | No threes is not worse than plain man. "Need a three" produces threes. Intentional misses happen only on the last trip, and only when making it cannot tie. |
+| `node tests/reads.js` | Better readers make better decisions |
+| `node tests/handoff.js` | Handoffs happen, the receiver dribbles on, the giver screens, cuts or rolls |
+| `python3 -m http.server 8765`, then `node tests/editor.js` | The play editor: draw a handoff, dribble out of it, screen after it |
 | `node tests/determinism.js` | Same seed, same possession, frame for frame |
 | `node tests/lvltest.js 60` | How clearable each challenge level is with the best and the median play |
 | `node tests/matrix.js 150`, then `python3 tests/settable.py` | Re-measures the play-versus-look table the computer coach uses. Rerun it after any engine change. |

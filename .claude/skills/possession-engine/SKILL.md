@@ -15,7 +15,10 @@ One `Sim` runs one possession at a time on a full court (world feet: x 0..50, y 
 ## Rules that are modeled
 - **Shot clock.** 20 s on a new possession. An offensive rebound resets it to 14 (NBA rule), or 2.4 s after an intentional free throw miss late. At 4.2 s the offense is forced to shoot.
 - **Shooting fouls** (`shotInfo` gives `pf`). Common at the rim, rarer on floaters and jump shots. The result is two shots, three on a three, or an and-one (`E.AND1`).
-- **Foul up 3** (`d.foulUp`): `foulUp` then `updFT`. The free throws are a state machine with the shot clock stopped. The shooter misses the last one on purpose when making it cannot tie.
+- **Last-trip free throws** (`sim.lastOwn`, set by `C.run` for each team's last possession): a shooting foul while still 2+ behind goes to `startFT` then `updFT`, a state machine with the shot clock stopped. The shooter misses the last one on purpose when making it cannot tie. `ftShot` keeps the first trip for the result card. There is no defensive foul-up-3 call (removed on Shu's request).
+- **Reads** (`readQ`, `shotQ`, `sees`, `readBonus`, `readNoise`): IQ 55% plus vision (`r.pas`) 45% plus Floor General and Versatile Visionary. Vision decides who a player sees. Read quality decides how far off his judgment is and how much he weighs matchups, the hot hand and the clutch. Low IQ adds hero-ball bias. Every `decide` logs regret to `st.reads`, and `tests/reads.js` checks better readers choose better.
+- **Tendencies** (`tend`, `E.TEND`, `E.HAB3`, data `r.t3/tr/tm`): lean each player toward where he really shoots. `kickOut` lets a driver in the paint find an open shooter.
+- **Handoffs**: the giver's drawn mv or scr waits in `o.ho.then` until the ball changes hands. With nothing drawn, he holds the screen 1 s, then rolls, or pops if he shoots 76+.
 - **Need a three** (`o.need3`): `shoot` refuses twos while trailing by 3+. `decide` relocates players behind the arc. The defense contests every three harder.
 - There is no game clock, no team fouls and no bonus. Sideline counts possessions, not minutes (see docs/GAMEPLAY_DESIGN.md).
 

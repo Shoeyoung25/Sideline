@@ -25,7 +25,7 @@ const TARGETS = [
 ];
 
 function run(N, seed0) {
-  const rand = C.rng(seed0 || 99), acc = { poss: 0, pts: 0, shots: [], fts: 0, ftm: 0, trips: 0, and1: 0, oreb: 0, dreb: 0, to: 0, scv: 0, dur: 0, hang: 0, byLook: {}, byKind: {} };
+  const rand = C.rng(seed0 || 99), acc = { poss: 0, pts: 0, shots: [], fts: 0, ftm: 0, trips: 0, and1: 0, oreb: 0, dreb: 0, to: 0, scv: 0, dur: 0, hang: 0, byLook: {}, byKind: {}, reads: [] };
   let n = 0;
   while (n < N) {
     const teams = C.deal(Math.floor(rand() * 1e9) + 1), G = { teams, off: 0, score: [0, 0], hist: [], hot: {}, calls: [[], []], pos: 0, total: 14 };
@@ -40,7 +40,7 @@ function run(N, seed0) {
       if (!sim.done) { acc.hang++; sim.finish('to', 0, true); }
       const pts = sim.score[off] - pre, st = sim.st;
       acc.poss++; acc.pts += pts; acc.dur += sim.t - t0;
-      st.shots.forEach(s => acc.shots.push(s));
+      st.shots.forEach(s => acc.shots.push(s)); (st.reads || []).forEach(r => acc.reads.push(r));
       ['fts', 'ftm', 'trips', 'and1', 'oreb', 'dreb', 'to'].forEach(key => { acc[key] += st[key] || 0; });
       if (sim.done.label === 'Shot clock') acc.scv++;
       const lk = C.lookOf(call); (acc.byLook[lk] = acc.byLook[lk] || [0, 0]); acc.byLook[lk][0]++; acc.byLook[lk][1] += pts;
