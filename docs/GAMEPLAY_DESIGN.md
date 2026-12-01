@@ -162,6 +162,18 @@ Each decision gives the basketball reason, what the game now does, and why it fi
 - **Sideline now.** In the play editor, after a handoff, drag the receiver again with Dribble to attack from the handoff spot. Drag the man who handed it off with Screen or Cut. If you draw nothing for him, he holds the screen for a second, then rolls to the rim, or pops to the arc if he can shoot.
 - **Measured (`tests/handoff.js`, `tests/editor.js`).** The handoff happens in 40 of 40 runs for each case. The receiver dribbles on and the giver moves after it.
 
+### 14. The help packs the paint, so the ball goes back out
+
+- **Basketball.** NBA teams take about 31% of their shots at the rim and 43% from three, because the weak-side defenders sit in the paint. A roller or driver who meets that help kicks it out or stops for a floater.
+- **Sideline before.** Weak-side help sat too high, so rollers, cutters and drivers got clean layups. About 60% of shots came at the rim and 25% from three.
+- **Sideline now.**
+  - Off-ball man defenders sag further toward the help spot the farther their man is from the ball (help factor 0.62, up from 0.36).
+  - A roller or cutter who catches near the rim, and a driver whose layup is drawn, first looks for the open shooter (`kickOut`), judged by his read skill.
+  - A driver who meets a help defender between him and the rim at 7 to 13 feet pulls up for a floater, or kicks it out if that is clearly better.
+  - A help defender within 9 feet of the rim tags rim catches in every man defense (`E.TAG` 0.35).
+  - Scorers lean harder on the pull-up the defense gives them (`E.PULLUP` 0.3).
+- **Measured.** Computer against computer, rim attempts fell from about 60% to between 37% and 48% of shots, and threes rose from 25% to between 35% and 41%. The range depends on how often the computer coach calls cut plays, which its measured table rates highest, as Synergy does for real cuts. Zones are no longer better than man on average. Every shooting percentage stays at or above the NBA.
+
 ## What was considered and left out
 
 | Idea | Why not now |
@@ -177,9 +189,9 @@ Each decision gives the basketball reason, what the game now does, and why it fi
 
 | Problem | Measured | Real | Note |
 |---|---|---|---|
-| Too few threes | about 25% of shots | 43% | Rim attempts are about 60% of shots against a real 31%. Raising every make rate to the NBA floor made rim plays look even better to the computer coach's play table. Tendencies, kick-outs and the league three habit help, but plays still end at the rim too often. The next fix is in the engine's drive and roll finishes, not in the percentages. It is a watch item in `tests/balance.js`. |
-| Possessions are short | about 7 seconds of game time | about 14 | This is partly deliberate: a shorter replay is a faster 10 minute game. |
-| Zones are strong on average | about 0.06 points per trip better than man on average | NBA zones are about average | Each zone has a play that beats it, and the table and AI know that. A human who never adjusts will find zones strong. |
+| Mid-range is still light | about 17 to 23% of shots | about 30% | Threes and rim shots are now close to the NBA. Floaters and pull-ups are the next lever. |
+| Possessions are short | about 6 seconds of game time | about 14 | This is partly deliberate: a shorter replay is a faster 10 minute game. |
+| The computer loves cuts | cut plays about a third of its calls | cuts are about 6% of NBA plays | Cuts are the most efficient play type, in Sideline as in Synergy, so a points-maximizing coach calls them often. A human facing it should switch to a zone. |
 | Not checked on a phone | | | All screenshots come from headless Chromium at 390 by 800. |
 
 ## How to check all of this

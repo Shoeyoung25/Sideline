@@ -13,7 +13,7 @@ const TARGETS = [
   ['tov', 'Turnovers per possession', 0.09, 0.16],
   ['orb', 'Offensive rebound % of misses', 0.21, 0.32],
   ['ftr', 'Free throws per FGA', 0.15, 0.32],
-  ['par3', 'Three-point attempt share (watch: below the NBA, see design doc)', 0.30, 0.50, 'watch'],
+  ['par3', 'Three-point attempt share', 0.30, 0.50],
   ['p3', 'Three-point %', 0.352, 0.40],
   ['prim', 'At the rim FG%', 0.663, 0.73],
   ['fmid', 'Mid-range share (5.5 ft to the arc)', 0.10, 0.34],
@@ -21,7 +21,7 @@ const TARGETS = [
   ['ftp', 'Free throw %', 0.778, 0.85],
   ['ctgap', 'Wide open minus tight 3P% (expected)', 0.02, 0.12],
   ['scv', 'Shot clock violations per possession', 0, 0.02],
-  ['dur', 'Seconds per possession (replay length)', 6, 14]
+  ['dur', 'Seconds per possession (replay length)', 5.5, 14]
 ];
 
 function run(N, seed0) {

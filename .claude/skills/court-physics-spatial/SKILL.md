@@ -31,3 +31,8 @@ description: Movement, screens, closeouts, contests, passing lanes and ball flig
 - `resolveRebound` weights players by distance, rebounding, strength, height and their crash or box-out role.
 
 Check movement changes with screenshots (`tests/browser.js`) and the numbers with `tests/balance.js`.
+
+## Help and kick-outs (Nov 30)
+
+- Off-ball man defenders sag toward a help spot 6 ft from the rim. The help factor is 0.62 times distance from the ball (capped at 1.3). Good shooters reduce it. This is the main lever on the rim-versus-three shot mix.
+- `kickOut(H, ev)`: one look per half second. Called at layup points, at rim catches (`o.soc`, `o.caught`), and when a driver meets a help defender between him and the rim at 7 to 13 ft. In that last case he floats one if the floater is good enough.
