@@ -57,8 +57,25 @@
   }
 
   // ---------- frame ----------
+  // A double tap must not reach the next screen: when a tap changes the screen, a second tap within 350 ms and 40 px of it is
+  // dropped (Next, Run it, Set it, Lock in and Skip all sit in the same spot). Keyboard presses (detail 0) always go through.
+  var tapAt = null, changeAt = null;
+  document.addEventListener('pointerdown', function (e) { tapAt = { x: e.clientX, y: e.clientY, t: Date.now() }; }, true);
+  document.addEventListener('click', function (e) {
+    if (e.detail === 0 || !changeAt) return;
+    if (Date.now() - changeAt.t < 350 && Math.hypot(e.clientX - changeAt.x, e.clientY - changeAt.y) < 40) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
+  function changed() { if (tapAt && Date.now() - tapAt.t < 400 && (!changeAt || changeAt.t < tapAt.t)) changeAt = { x: tapAt.x, y: tapAt.y, t: Date.now() }; }
   function go(v) { V = v; render(true); }
+  // a redraw in place keeps the keyboard where it was: the same control (by its kind and words) gets focus back
+  function focusKey(el) { if (!el || el === document.body || !el.closest || !el.closest('#app, .foot')) return null; var box = el.closest('#hud') ? '#hud' : el.closest('.foot') ? '.foot' : '#screen'; return { box: box, tag: el.tagName, cls: el.className, txt: (el.getAttribute('aria-label') || el.textContent || '').trim() }; }
+  function refocus(k) {
+    if (!k) return; var root = document.querySelector(k.box); if (!root) return; var L = root.querySelectorAll(k.tag), best = null;
+    for (var i = 0; i < L.length; i++) { var t = (L[i].getAttribute('aria-label') || L[i].textContent || '').trim(); if (t === k.txt && L[i].className === k.cls) { best = L[i]; break; } if (!best && t === k.txt) best = L[i]; }
+    if (best) try { best.focus({ preventScroll: true }); } catch (e) { /* old browser */ }
+  }
   function render(enter) {
+    var fk = enter ? null : focusKey(document.activeElement);
     if (player && V !== 'watch') { player.stop(); player = null; }
     var sc = $('#screen'), hud = $('#hud'), keepY = enter ? 0 : sc.scrollTop; sc.innerHTML = ''; sc.className = ''; hud.innerHTML = ''; closeSheet(true);
     var old = document.querySelector('.foot'); if (old) old.remove();
@@ -68,8 +85,9 @@
     ui.wasFlip = G ? flip : null;
     fitText(document.getElementById('app'));
     if (!enter && keepY) sc.scrollTop = keepY; // redrawn in place (a toggle, a status that came in): stay where you were
-    if (enter) { sc.scrollTop = 0; sc.classList.add('enter'); setTimeout(function () { sc.classList.remove('enter'); }, 240); }
+    if (enter) { changed(); sc.scrollTop = 0; sc.classList.add('enter'); setTimeout(function () { sc.classList.remove('enter'); }, 240); }
     if (enter && booted) { var tt = document.querySelector('#hud .ttl') || document.querySelector('#screen h1'); if (tt) { tt.tabIndex = -1; try { tt.focus({ preventScroll: true }); } catch (e) { /* old browser */ } } } // a new screen: a screen reader starts at its title
+    if (fk) refocus(fk); if (enter && typeof armBack === 'function') armBack();
     booted = true; if (tut) tut.poke();
   }
   var booted = false;
@@ -98,11 +116,12 @@
     var o = $('#overlay'), wasOpen = o.classList.contains('show'); if (!wasOpen) opener = document.activeElement;
     o.innerHTML = ''; var s = h('.sheet', { role: 'dialog', 'aria-modal': 'true', tabindex: '-1' }); for (var i = 0; i < arguments.length; i++) add(s, arguments[i]);
     var hd = s.querySelector('h2'); if (hd) { hd.id = 'sheet-h'; s.setAttribute('aria-labelledby', 'sheet-h'); }
-    o.appendChild(s); o.classList.add('show'); behind(true); fitText(s); o.onclick = function (e) { if (e.target === o) closeSheet(); };
+    o.appendChild(s); o.classList.add('show'); behind(true); if (!wasOpen) changed(); fitText(s); o.onclick = function (e) { if (e.target === o) closeSheet(); };
     try { s.focus({ preventScroll: true }); } catch (e) { s.focus(); } if (tut) tut.poke();
   }
   function behind(off) { var app = $('#app'), f = document.querySelector('.foot'); if (app) app.inert = off; if (f) f.inert = off; }
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('#overlay').classList.contains('show')) { e.preventDefault(); closeSheet(); } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('#overlay').classList.contains('show')) { e.preventDefault(); closeSheet(); }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !$('#overlay').classList.contains('show')) { var go1 = document.querySelector('.dock > .btn.go, .dock .dkrow .btn.go, .foot .btn.go'); if (go1) { e.preventDefault(); go1.click(); } } }); // Ctrl or Cmd + Enter: the orange button (Run it, Set it, Next)
   function closeSheet(quiet) { var o = $('#overlay'), was = o.classList.contains('show'); o.classList.remove('show'); o.innerHTML = ''; behind(false); if (tut) tut.poke();
     if (was && opener && opener.isConnected && opener.focus) { try { opener.focus({ preventScroll: true }); } catch (e) { /* gone */ } } if (was) opener = null; if (!quiet && was && !net.hold && (V === 'off' || V === 'def')) { render(); return; } if (!quiet && net.hold) { var d = net.hold; net.hold = null; onDoc(d); } }
   function who(team) { return team === ME ? 'You' : G && G.mode === 'friend' ? 'Them' : 'CPU'; }
@@ -127,7 +146,7 @@
     if (inGame) { var dots = []; if (G.total <= 24) for (var di = 0; di < G.total; di++) dots.push(h('i' + (di < at ? '.d' : di === at ? '.n' : '')));
       add(hud, h('.sbw', { role: 'img', 'aria-label': 'Score: you ' + G.score[ME] + ', ' + who(1 - ME) + ' ' + G.score[1 - ME] + '. ' + situation() }, h('.sb', h('span.t', 'You'), h('b.me', { text: G.score[ME], 'data-l': 'You' }), h('b.op', { text: G.score[1 - ME], 'data-l': who(1 - ME) }), h('span.t.op', who(1 - ME))), dots.length ? h('.dots', dots) : null)); }
   }
-  function leave() { var lrn = G && G.mode === 'learn'; if (G && G.mode === 'cpu' && G.phase !== 'final') saveCpu(); if (net.ref) netClose(); G = null; go(lrn ? 'learn' : 'home'); }
+  function leave() { var lrn = G && G.mode === 'learn' && ui.learnBack !== 'home'; /* a lesson started from Home goes back Home */ if (G && G.mode === 'cpu' && G.phase !== 'final') saveCpu(); if (net.ref) netClose(); G = null; go(lrn ? 'learn' : 'home'); }
   function dk(ic, label, fn, small, dot) { return h('button.dk', { onclick: function () { buzz(); fn(); } }, svg(ICON[ic]), label, small ? h('small', { text: small }) : null, dot ? h('span.dot', { text: dot }) : null); }
   function fitBoard(stage) { // the biggest court that fits the stage
     var w = stage.clientWidth || 360, hg = (stage.clientHeight || 320) - (parseFloat(getComputedStyle(stage).paddingTop) || 0) - (parseFloat(getComputedStyle(stage).paddingBottom) || 0), depth = Math.max(27, Math.min(92, hg / (w / 53) - 2.5));
@@ -175,7 +194,7 @@
     function tile(ic, name, small, fn, extra) { return h('button.dk', { onclick: function () { buzz(); fn(); } }, svg(ICON[ic]), name, h('small', { text: small }), extra || null); }
     add(sc, title,
       h('.dock.home',
-        resume ? h('.resume', h('span.lab', { text: going.length > 1 ? 'Latest of ' + going.length : 'Your game' }), saved.teams ? h('.mini', { role: 'img', 'aria-label': 'You ' + saved.score[0] + ', CPU ' + saved.score[1] }, h('i', { text: 'You' }), h('b.me', { text: saved.score[0] }), h('b', { text: saved.score[1] }), h('i', { text: 'CPU' })) : null, h('span.lab', { text: saved.teams ? 'Trip ' + Math.min(saved.n, Math.floor(saved.pos / 2) + 1) + ' of ' + saved.n : 'Auction' })) : null,
+        resume ? h('.resume', h('span.lab', { text: going.length > 1 ? 'Latest of ' + going.length : 'Your game' }), saved.teams ? h('.mini', { role: 'img', 'aria-label': 'You ' + saved.score[0] + ', CPU ' + saved.score[1] }, h('i', { text: 'You' }), h('b.me', { text: saved.score[0] }), h('b', { text: saved.score[1] }), h('i', { text: 'CPU' })) : null, h('span.lab', { text: saved.teams ? 'Possession ' + Math.min(saved.n, Math.floor(saved.pos / 2) + 1) + ' of ' + saved.n : 'Auction' })) : null,
         resume ? btn('Continue', function () { resumeCpu(saved.gid); }, '.go') : fresh ? btn('Start here', function () { tut.start(BB.LESSONS[0].id); }, '.go') : btn('Play', quick, '.go'),
         resume ? null : h('.sub', { text: fresh ? 'Lesson 1: ' + BB.LESSONS[0].name : 'A game against the computer' }),
         h('.menu', tile('board', 'Learn', nDone >= total ? 'All ' + total + ' done' : nDone + ' of ' + total + ' lessons', function () { go('learn'); }, h('span.pbar', h('i', { style: 'width:' + Math.round(nDone / total * 100) + '%' }))),
@@ -209,7 +228,7 @@
   }
 
   // ---------- lessons: a list, and a practice game for the coach's notes to point at ----------
-  function setupPrefs() { if (!ui.setup) { var sv = ls('sl2.setup', null); ui.setup = sv && [0, 1, 2].indexOf(sv.lvl) >= 0 && [5, 7, 10].indexOf(sv.n) >= 0 && /^(auction|deal|real)$/.test(sv.teams) ? sv : { lvl: 1, n: 7, teams: 'auction' }; } return ui.setup; } // the last game's settings, kept on this phone
+  function setupPrefs() { if (!ui.setup) { var sv = ls('sl2.setup', null); ui.setup = sv && [0, 1, 2].indexOf(sv.lvl) >= 0 && [5, 7, 10].indexOf(sv.n) >= 0 && /^(auction|deal|real)$/.test(sv.teams) ? sv : { lvl: 1, n: 7, teams: 'deal' }; } return ui.setup; } // a first game starts with dealt teams: the auction is one tap away // the last game's settings, kept on this phone
   function quick() { setupPrefs(); go('setup'); }
   function nextLesson() { var d = tut.done(); return BB.LESSONS.filter(function (L) { return !d[L.id]; })[0] || null; }
   VIEWS.learn = function (sc, hud) {
@@ -228,7 +247,7 @@
   };
   // a practice game: dealt teams, three trips each, never saved or counted. kind: off, def, auc, or a screen to open
   function practice(kind) {
-    if (net.ref) netClose(); ME = 0; ui.perms = {}; ui.pid = null; ui.call = null; ui.bids = {}; ui.shot = null; ui.swapA = null; ui.err = '';
+    if (net.ref) netClose(); ui.learnBack = V === 'home' ? 'home' : 'learn'; ME = 0; ui.perms = {}; ui.pid = null; ui.call = null; ui.bids = {}; ui.shot = null; ui.swapA = null; ui.err = '';
     if (kind === 'games' || kind === 'friend') { G = null; go(kind); return; }
     var seed = 20261201; G = newGame('learn', 3, 1, seed);
     if (kind === 'auc') { G.auc = C.aucNew(seed); go('auction'); return; }
@@ -246,6 +265,7 @@
       h('.sec', h('h3', { text: 'Your team' }), seg('teams', [['auction', 'Auction'], ['deal', 'Deal'], ['real', 'NBA teams']]),
         h('p.muted.small', { text: st.teams === 'auction' ? '$20 each, three rounds of secret bids: four guards, four forwards, two big men. You leave each round with half of them.' : st.teams === 'deal' ? 'Two matched teams, position by position: two guards, two forwards and a big man each.' : 'Pick a real team. Each plays its two best guards, two best forwards and best big man.' }),
         st.teams === 'real' ? realPick(st) : null));
+    if (cpuGames().length >= MAXCPU) add(sc, h('p.banner', { text: 'You have ' + MAXCPU + ' games going. Starting this one ends your oldest and moves it to your finished games.' }));
     foot(btn(st.teams === 'auction' ? 'Open the auction' : st.teams === 'deal' ? 'Deal the teams' : 'Tip off', function () { startCpu(); }, '.go'));
   };
   function realPick(st) { // two team lists: yours, and the computer's (or a random one)
@@ -256,7 +276,7 @@
       sel.value = st[key]; return h('.pickrow', h('.lab', { text: label }), sel);
     }
     var mine = T.filter(function (t) { return t.code === st.mine; })[0];
-    return h('div', pick('mine', 'You coach'), h('p.small.five', { text: mine.ids.map(function (id) { return C.P(id).tag; }).join(' · ') }), pick('theirs', 'The computer coaches', true));
+    return h('div', pick('mine', 'You coach'), h('p.small.rfive', { text: mine.ids.map(function (id) { return C.P(id).tag; }).join(' · ') }), pick('theirs', 'The computer coaches', true));
   }
   function newGame(mode, n, lvl, seed) { var now = Date.now(); return { mode: mode, gid: (mode === 'cpu' ? 'c' : mode === 'learn' ? 'l' : 'f') + now.toString(36) + (seed % 1296).toString(36), at: now, n: n, lvl: lvl, seed: seed, phase: 'auction', auc: null, teams: null, off: seed % 2, pos: 0, total: n * 2, score: [0, 0], hist: [], hot: {}, calls: [[], []] }; }
   function startCpu() {
@@ -279,19 +299,19 @@
   function saveCpu() {
     if (!G || G.mode !== 'cpu') return; G.up = Date.now(); if (!G.gid) { G.gid = 'c' + G.up.toString(36); G.at = G.up; }
     var L = cpuGames().filter(function (g) { return g.gid !== G.gid; });
-    if (G.phase === 'final') logGame(G, 0); else L.unshift(G);
+    if (G.phase === 'final') logGame(G, 0); else L.unshift(G); // (logGame keeps only the summary, never the replay)
     while (L.length > MAXCPU) logGame(endIt(L.pop()), 0); // too many going at once: the oldest is ended and kept in the history, never lost
     lsSet('sl2.games', L);
   }
   function endIt(g) { g.phase = 'final'; g.ended = g.ended || { by: 0 }; return g; }
   function dropCpu(gid) { lsSet('sl2.games', cpuGames().filter(function (g) { return g.gid !== gid; })); }
-  function resumeCpu(gid) { var L = cpuGames(), s = L.filter(function (g) { return !gid || g.gid === gid; })[0]; if (!s) return; G = s; G.mode = 'cpu'; ME = 0; ui.perms = {}; ui.pid = null; ui.call = null; ui.bids = {}; ui.shot = null; route(); }
+  function resumeCpu(gid) { var L = cpuGames(), s = L.filter(function (g) { return !gid || g.gid === gid; })[0]; if (!s) return; G = s; G.mode = 'cpu'; ME = 0; ui.perms = {}; ui.pid = null; ui.call = null; ui.bids = {}; ui.shot = null; if (G.unseen && G.unseen.res && G.unseen.res.frames) { watch(G.unseen, afterWatch); return; } delete G.unseen; route(); }
   function history() { var L = ls('sl2.log', []); return Array.isArray(L) ? L : []; }
   // a finished game, kept small: the score, each trip, the scorers and both fives
   function logGame(g, me, code) {
     code = code || net.code; var id = g.gid || ('f-' + code + '-' + g.seed), a = g.score[me], b = g.score[1 - me], opp = g.mode === 'friend' ? 'Friend' : 'CPU';
     function scorers(t) { var pts = [0, 0, 0, 0, 0]; g.hist.forEach(function (x) { if (x.off === t && x.whoSlot >= 0) pts[x.whoSlot] += x.pts; }); return g.teams ? g.teams[t].map(function (pid, i) { return [tag(pid), pts[i]]; }).filter(function (x) { return x[1] > 0; }).sort(function (x, y) { return y[1] - x[1]; }) : []; }
-    var rec = { id: id, mode: g.mode, opp: opp, code: g.mode === 'friend' ? code : null, lvl: g.lvl, n: g.n, deal: !!g.deal, at: g.at || null, end: Date.now(), score: [a, b],
+    var rec = { id: id, mode: g.mode, opp: opp, code: g.mode === 'friend' ? code : null, lvl: g.lvl, n: g.n, deal: !!g.deal, real: g.real ? g.real.slice() : null, at: g.at || null, end: Date.now(), score: [a, b],
       res: g.ended ? 'ended' : a > b ? 'win' : a < b ? 'loss' : 'tie', endedBy: g.ended ? (g.ended.by === me ? 'you' : 'them') : null, trips: g.hist.map(function (x) { return [x.off === me ? 1 : 0, x.pts]; }),
       sc: [scorers(me), scorers(1 - me)], bx: g.teams && g.hist.some(function (x) { return x.bx; }) ? [boxRows(g, me), boxRows(g, 1 - me)] : null, five: g.teams ? [g.teams[me].map(tag), g.teams[1 - me].map(tag)] : null };
     var L = history().filter(function (r) { return r.id !== id; }); L.unshift(rec); lsSet('sl2.log', L.slice(0, MAXLOG));
@@ -315,7 +335,7 @@
       return h('.box.lot', playerLine(p, { tail: h('.bid', h('button', { text: '−', 'aria-label': 'Lower bid on ' + p.name, onclick: function (e) { e.stopPropagation(); set(b - 1); } }), h('b' + (b ? '' : '.zero'), { text: '$' + b, 'aria-label': 'Bid $' + b }), h('button', { text: '+', 'aria-label': 'Raise bid on ' + p.name, onclick: function (e) { e.stopPropagation(); set(b + 1); } })) }), miniGrid(p));
     }))));
     if (ui.err) add(sc, h('.banner', { text: ui.err }));
-    foot(btn(n ? 'Lock in $' + sum : 'Bid nothing this round', function () { lockBids(); }, '.go'));
+    foot(btn(n ? 'Lock in $' + sum : 'Bid nothing this round', function () { if (n) lockBids(); else confirmSheet('Bid nothing this round?', 'You keep all $' + A.cash[ME] + ' for the rounds still to come. The other coach can take these players cheap.', 'Bid nothing', function () { lockBids(); }, 'Go back'); }, '.go'));
   };
   function lockBids() {
     var b = ui.bids; ui.bids = {}; ui.err = '';
@@ -470,7 +490,7 @@
   function submitOff() {
     var pick = pickOf(findPlay(ui.pid)), seed = Math.floor(Math.random() * 1e9) + 1;
     if (G.mode === 'friend') { netAct(function (d) { return docPlan(d, ME, { pick: pick }, seed); }); return; }
-    var call = C.aiDef(G, 1, G.lvl, C.rng(seed)), rep2 = playOut(G, pick, call, seed); saveCpu(); watch(rep2, afterWatch);
+    var call = C.aiDef(G, 1, G.lvl, C.rng(seed)), rep2 = playOut(G, pick, call, seed); G.unseen = rep2; saveCpu(); watch(rep2, afterWatch);
   }
 
   // ---------- drawing a play ----------
@@ -489,7 +509,7 @@
   }
   VIEWS.draw = function (sc, hud) {
     var p = ui.draw, ids = G.teams[ME], names = ids.map(tag), ed = null;
-    add(hud, backBtn(function () { if (JSON.stringify(p) === ui.drawWas || !B.clean(p).beats.length) { go('off'); return; } confirmSheet('Leave without saving?', 'The moves you drew on this play are thrown away.', 'Leave', function () { ui.drawWas = JSON.stringify(p); setTimeout(function () { go('off'); }, 0); }); }), h('.ttl', { text: 'Draw a play' }));
+    add(hud, backBtn(function () { if (JSON.stringify(p) === ui.drawWas || !B.clean(p).beats.length) { go('off'); return; } confirmSheet('Leave without saving?', 'The moves you drew on this play are thrown away.', 'Leave', function () { ui.drawWas = JSON.stringify(p); setTimeout(function () { go('off'); }, 0); }, 'Keep drawing'); }), h('.ttl', { text: 'Draw a play' }));
     var nameIn = h('input.txt', { value: p.name, maxlength: 22, style: 'font-size:17px;letter-spacing:0;text-transform:none', oninput: function () { p.name = this.value; } });
     var stepsEl = h('.chips'), wholeEl = h('div'), readsEl = h('div'), toolsEl = h('div'), cv = h('canvas', { role: 'img', 'aria-label': 'Drawing board. Drag from a player to draw his move.' }), wrap = h('.stage.fit', cv), say = h('p', { style: 'min-height:42px;margin:12px 2px 0;font-weight:600' }), ctxEl = h('div', { style: 'min-height:40px' }), finEl = h('div'), msgEl = h('.banner', { style: 'min-height:18px;margin:6px 2px 0' });
     var TOOLS = [['cut', 'Cut'], ['scr', 'Screen'], ['drv', 'Dribble'], ['pass', 'Pass'], ['ho', 'Handoff']];
@@ -565,7 +585,7 @@
       late && call.late ? null : seg(C.SCHEMES, call.sch, function (v) { call.sch = v; }),
       late && call.late ? null : call.sch === 'man' ? seg(C.COVERS, call.cover, function (v) { call.cover = v; }) : zone ? seg(C.ZONES, call.zone, function (v) { call.zone = v; }) : null,
       h('p.hint', { text: note }),
-      h('.dkrow', zone ? null : dk('people', 'Matchups', matchSheet, 'Who guards who'), box1 ? dk('target', 'Chase', matchSheet, tag(theirs[call.chase])) : zone ? dk('people', 'Their five', matchSheet, 'Scouting') : dk('target', 'Take away', matchSheet, f ? (f.k === 'dbl' ? 'Double ' : f.k === 'deny' ? 'Deny ' : 'Sag off ') + tag(theirs[f.s]) : 'Nobody'), dk('flag', 'Leash', function () { leashSheet(null, true); }, LEASH_NAME[call.free || 'normal'])),
+      h('.dkrow', zone ? null : dk('people', 'Matchups', matchSheet, 'Who guards who'), box1 ? dk('target', 'Chase', matchSheet, tag(theirs[call.chase])) : zone ? dk('people', 'Their five', matchSheet, 'Scouting') : dk('target', 'Take away', takeSheet, f ? (f.k === 'dbl' ? 'Double ' : f.k === 'deny' ? 'Deny ' : 'Sag off ') + tag(theirs[f.s]) : 'Nobody'), dk('flag', 'Leash', function () { leashSheet(null, true); }, LEASH_NAME[call.free || 'normal'])),
       btn('Set it', function () { sfx('whistle'); submitDef(); }, '.go')));
     ui.dmsg = '';
     setTimeout(function () { var ft = fitBoard(stage), zv = zone && !(late && call.late), hit = null, drag = null;
@@ -619,6 +639,7 @@
     cv.onpointercancel = function () { if (down && down.zone) { down = null; setDrag(null); render(); } down = null; };
   }
   function matchSheet() {
+    ui.takeMode = false;
     var call = ui.call, mine = G.teams[ME], theirs = G.teams[1 - ME], zone = call.sch === 'zone', box1 = zone && call.zone === 'box1';
     sheet(h('.row', h('h2.grow', { text: zone ? 'Their five' : 'Who guards who' }), zone ? null : btn('Best fit', function () { call.match = C.bestMatch(mine, theirs); ui.swap = null; matchSheet(); }, '.sm')),
       h('p.small.muted', { text: box1 ? 'Tap the man you want chased.' : zone ? 'In a zone your players guard areas. Tap a player for his card.' : 'Tap two of your players to swap them. Tap one of theirs to take him away.', style: 'margin:6px 2px 0' }),
@@ -632,18 +653,26 @@
             h('.meta', { text: C.ftin(d.r.hgt) + ' · Perim ' + d.c.per + ' · Rim ' + d.c.rmd }), h('div', C.edge(o, d).map(function (e) { return h('span.tag' + (e[1] > 0 ? '.bad' : ''), { text: e[1] > 0 ? 'He is ' + e[0] : e[0] === 'locked up' ? 'Has him' : 'Bigger than him', style: 'margin:4px 0 0 5px' }); }))));
       })), h('div', { style: 'margin-top:14px' }, btn('Done', function () { ui.swap = null; closeSheet(true); render(); })));
   }
+  function takeSheet() { // pick the one man to take away; the choices for him come next
+    ui.takeMode = true; var call = ui.call, theirs = G.teams[1 - ME];
+    sheet(h('h2', { text: 'Take one away' }), h('p.small.muted', { text: 'Pick the player you want to stop. Then choose how: double him, deny him the ball, or sag off and dare him to shoot.', style: 'margin:6px 2px 0' }),
+      h('.box', theirs.map(function (opid, os) { var o = C.P(opid), f = call.focus && call.focus.s === os ? call.focus : null;
+        return playerLine(o, { lead: h('span.mag.red.sm', { text: os + 1 }), onclick: function () { focusSheet(os); }, tail: f ? h('span.tag.bad', { text: f.k === 'dbl' ? 'Double' : f.k === 'deny' ? 'Deny' : 'Sag off' }) : null }); })),
+      call.focus ? h('div', { style: 'margin-top:12px' }, btn('Play everyone straight', function () { call.focus = null; closeSheet(true); render(); })) : null,
+      h('div', { style: 'margin-top:12px' }, btn('Done', function () { closeSheet(true); render(); }, '.go')));
+  }
   function focusSheet(os) {
     var o = C.P(G.teams[1 - ME][os]), call = ui.call, cur = call.focus && call.focus.s === os ? call.focus.k : '';
     sheet(h('h2', { text: o.name }), h('.small.muted', { text: 'You can take away one of their players. Everything you send at him comes from somewhere else.', style: 'margin-top:4px' }), h('div', traitTags(o)), miniGrid(o),
-      C.FOCUS.map(function (f) { return h('.box.tap' + (cur === f.id ? '.on' : ''), { onclick: function () { call.focus = { k: f.id, s: os }; matchSheet(); } }, h('h3', { text: f.name }), h('p.small.muted', { text: f.note, style: 'margin:3px 0 0' })); }),
-      h('.box.tap' + (cur ? '' : '.on'), { onclick: function () { if (cur) call.focus = null; matchSheet(); } }, h('h3', { text: 'Play him straight' })),
+      C.FOCUS.map(function (f) { return h('.box.tap' + (cur === f.id ? '.on' : ''), { onclick: function () { call.focus = { k: f.id, s: os }; if (ui.takeMode) takeSheet(); else matchSheet(); } }, h('h3', { text: f.name }), h('p.small.muted', { text: f.note, style: 'margin:3px 0 0' })); }),
+      h('.box.tap' + (cur ? '' : '.on'), { onclick: function () { if (cur) call.focus = null; if (ui.takeMode) takeSheet(); else matchSheet(); } }, h('h3', { text: 'Play him straight' })),
       h('div', { style: 'margin-top:10px' }, btn('His full card', function () { playerSheet(o); }, '.plain')));
   }
   function submitDef() {
     var call = clone(ui.call), seed = Math.floor(Math.random() * 1e9) + 1; ui.swap = null; if (call.sch === 'zone') call.focus = null;
     if (G.mode === 'friend') { netAct(function (d) { return docPlan(d, ME, { call: call }, seed); }); return; }
     var ai = C.aiOff(G, 1, G.lvl, C.rng(seed), G.calls[0]), ids = G.teams[1], roles = (C.ROLES[ai.base.id] || []).map(function (ro) { return tag(ids[ai.perm[ro[0]]]); }).join(', ');
-    var rep = playOut(G, { play: ai.play, pid: ai.base.id, kind: C.KIND[ai.base.id], name: ai.base.name + (roles ? ' (' + roles + ')' : ''), fb: ai.fb }, call, seed); saveCpu(); watch(rep, afterWatch);
+    var rep = playOut(G, { play: ai.play, pid: ai.base.id, kind: C.KIND[ai.base.id], name: ai.base.name + (roles ? ' (' + roles + ')' : ''), fb: ai.fb }, call, seed); G.unseen = rep; saveCpu(); watch(rep, afterWatch);
   }
 
   // ---------- playing a possession out ----------
@@ -662,7 +691,7 @@
     return rep;
   }
   function watch(rep, after) { ui.rep = rep; ui.after = after; ui.call = null; ui.shot = null; ui.dtool = null; go('watch'); }
-  function afterWatch() { if (G.mode === 'friend') { markSeen('rep', ui.rep.id); onDoc(net.doc, true); return; } route(); }
+  function afterWatch() { if (G.unseen) { delete G.unseen; saveCpu(); } if (G.mode === 'friend') { markSeen('rep', ui.rep.id); onDoc(net.doc, true); return; } route(); }
   function shotLine(rep) { // who took it and who was on him; the quality is on the meter above
     var r = rep.res, s = r.shot, ids = G.teams[0].concat(G.teams[1]), out = [];
     if (r.why) out.push('The play broke down: ' + r.why + '.');
@@ -687,19 +716,19 @@
       vs = rep.dtxt ? h('.vsline', h('i', { text: 'vs' }), h('b', { text: rep.dtxt }), h('small', { text: mineOff ? 'their defense' : 'your defense' })) : h('.vsline', h('i', { text: mineOff ? 'Your ball' : 'Their ball' }), h('b', { text: String(rep.pname).replace(/\s*\(.*\)$/, '') })),
       o5 = [0, 1, 2, 3, 4].map(function (k) { return h('.p5', h('span.mag.sm' + (mineOff ? '' : '.red'), { text: k + 1 }), h('b', { text: names[rep.off * 5 + k] })); }), five = h('.five', { 'aria-hidden': 'true' }, o5), // the five with the ball, the man holding it lit
       dock = h('.dock.live', vs, tline, five, feed);
-    function logLine(t, k) { var old = feed.querySelector('.new'); if (old) old.classList.remove('new'); add(feed, h('div.ln.new.k-' + (k || 'i'), { text: t })); while (feed.firstChild && feed.scrollHeight > feed.clientHeight + 1) { feed.removeChild(feed.firstChild); feed.classList.add('cut'); } }
+    function logLine(t, k) { var lastLn = feed.lastChild; if (lastLn && lastLn.textContent === t) return; var old = feed.querySelector('.new'); if (old) old.classList.remove('new'); add(feed, h('div.ln.new.k-' + (k || 'i'), { text: t })); while (feed.firstChild && feed.scrollHeight > feed.clientHeight + 1) { feed.removeChild(feed.firstChild); feed.classList.add('cut'); } }
     function hold(i) { o5.forEach(function (el, k) { el.classList.toggle('ball', rep.off * 5 + k === i); }); }
     function prog(p) { if (Math.abs(p - lastP) < 0.004) return; lastP = p; fill.style.transform = 'scaleX(' + p.toFixed(3) + ')'; ticks.forEach(function (tk) { if (!tk.classList.contains('on') && parseFloat(tk.style.left) <= p * 100 + 0.5) tk.classList.add('on'); }); }
-    function controls() { return h('.dkrow', dk('ff', fast ? 'Fast' : 'Normal speed', function () { fast = !fast; lsSet('sl2.fast', fast); if (player) player.speed(fast ? 2.2 : 1); dock.replaceChild(controls(), dock.lastChild); }), dk('skip', 'Skip to the result', function () { if (player) player.skip(); })); }
+    function controls() { return h('.dkrow', dk('ff', fast ? 'Speed: fast' : 'Speed: normal', function () { fast = !fast; lsSet('sl2.fast', fast); if (player) player.speed(fast ? 2.2 : 1); dock.replaceChild(controls(), dock.lastChild); }), dk('skip', 'Skip to the result', function () { if (player) player.skip(); })); }
     function finish() {
-      var good = (r.pts > 0) === mineOff, txt = r.pts > 0 ? (r.shot && r.shot.and1 ? 'And one +' : '+') + r.pts : r.type === 'to' ? (r.label === 'Steal' ? 'Stolen' : r.label === 'Shot clock' ? 'No shot' : 'Turnover') : 'No good';
+      var good = (r.pts > 0) === mineOff, txt = r.pts > 0 ? (r.shot && r.shot.and1 && r.shot.ftm ? 'And one +' : '+') + r.pts : r.type === 'to' ? (r.label === 'Steal' ? 'Stolen' : r.label === 'Shot clock' ? 'No shot' : 'Turnover') : 'No good';
       var scr = h('.scrawl.pop' + (good ? '.good' : '.bad') + (r.pts > 0 ? '' : '.word'), { text: txt }); add(stage, scr); var room = stage.clientWidth * 0.9, sw = scr.offsetWidth; if (sw > room) scr.style.fontSize = Math.floor(parseFloat(getComputedStyle(scr).fontSize) * room / sw) + 'px'; if (r.pts <= 0 && r.type === 'to') sfx('bad');
       if (hs) { hs.querySelector('.me').textContent = rep.pre[ME] + (mineOff ? r.pts : 0); hs.querySelector('.op').textContent = rep.pre[1 - ME] + (mineOff ? 0 : r.pts); if (r.pts > 0) { var bm = hs.querySelector(mineOff ? '.me' : '.op'); bm.classList.add('bump'); setTimeout(function () { bm.classList.remove('bump'); }, 700); } }
       var sh = r.shot, sl = shotLine(rep), three = sh && sh.type === 'three';
       var sA = rep.pre[ME] + (mineOff ? r.pts : 0), sB = rep.pre[1 - ME] + (mineOff ? 0 : r.pts); say(txt + '. ' + (sl || '') + ' Score: you ' + sA + ', ' + who(1 - ME) + ' ' + sB + '.'); var sbw = $('#hud .sbw'); if (sbw) sbw.setAttribute('aria-label', 'Score: you ' + sA + ', ' + who(1 - ME) + ' ' + sB);
-      prog(1); dock.classList.remove('live'); dock.innerHTML = ''; add(dock, vs); feed.innerHTML = ''; feed.classList.remove('cut'); feed.classList.add('still');
-      add(dock, h('.result', { style: 'margin:0' }, sh && !sh.foul ? [h('.q', h('b.ow', { text: openWord(openOf(sh)) }), h('span.muted', { style: 'font-weight:500', text: three ? 'three' : sh.type === 'rim' ? (r.label === 'dunk' ? 'dunk' : 'at the rim') : sh.type === 'short' ? 'in the paint' : 'mid-range' })),
-        h('.track.open', { role: 'img', 'aria-label': 'Openness ' + openOf(sh) + ' out of 100' }, h('i', { style: 'left:calc(' + Math.max(2, Math.min(98, openOf(sh))) + '% - 3px)' }))] : h('.q', h('b', { text: txt })), sl ? h('p', { text: sl }) : null),
+      changed(); prog(1); dock.classList.remove('live'); dock.innerHTML = ''; add(dock, vs); feed.innerHTML = ''; feed.classList.remove('cut'); feed.classList.add('still');
+      add(dock, h('.result', { style: 'margin:0' }, sh && !sh.foul && r.type !== 'to' ? [h('.q', h('b.ow', { text: openWord(openOf(sh)) }), h('span.muted', { style: 'font-weight:500', text: three ? 'three' : sh.type === 'rim' ? (r.label === 'dunk' ? 'dunk' : 'at the rim') : sh.type === 'short' ? 'in the paint' : 'mid-range' })),
+        h('.track.open', { role: 'img', 'aria-label': 'Openness ' + openOf(sh) + ' out of 100' }, h('i', { style: 'left:calc(' + Math.max(2, Math.min(98, openOf(sh))) + '% - 3px)' })), h('.trkl', { 'aria-hidden': 'true' }, h('span', { text: 'Smothered' }), h('span', { text: 'How open' }), h('span', { text: 'Wide open' }))] : h('.q', h('b', { text: txt })), sl ? h('p', { text: sl }) : null),
         tline, feed, h('.dkrow', h('div', { style: 'flex:0 0 96px;display:flex' }, dk('again', 'Replay', function () { render(); })), h('div', { style: 'flex:1' }, btn(G.phase === 'final' && G.mode !== 'friend' ? 'Final score' : 'Next', function () { var a = ui.after; ui.after = null; if (a) a(); }, '.go'))));
       if (dock.classList.contains('grow')) { r.log.forEach(function (l) { logLine(l[1], l[2]); }); } else feed.remove(); // the whole story under the verdict, when there is room for it
     }
@@ -725,7 +754,7 @@
     if (G.teams && G.hist.length) [ME, 1 - ME].forEach(function (t) { add(sc, h('.sec', h('h3', { text: t === ME ? 'Your box score' : who(1 - ME) + ' box score' }), boxTable(boxRows(G, t)))); });
     add(sc, coachReport());
     if (G.mode === 'cpu') saveCpu(); else if (G.mode === 'friend') { logGame(G, ME); dropTurn(net.code); } // into the history
-    foot(btn('Home', function () { ui.finalSfx = 0; if (G.mode === 'learn') { G = null; go('home'); } else leave(); }, '.side'), G.mode === 'cpu' ? btn('New game', function () { ui.finalSfx = 0; G = null; go('setup'); }, '.go') : G.mode === 'friend' ? btn('New game', function () { ui.finalSfx = 0; leave(); go('friend'); }, '.go') : btn('Lessons', function () { ui.finalSfx = 0; leave(); }, '.go'));
+    foot(btn('Home', function () { ui.finalSfx = 0; if (G.mode === 'learn') { G = null; go('home'); } else leave(); }, '.side'), G.mode === 'cpu' ? btn('New game', function () { ui.finalSfx = 0; G = null; go('setup'); }, '.go') : G.mode === 'friend' ? btn('New game', function () { ui.finalSfx = 0; leave(); go('friend'); }, '.go') : btn('Lessons', function () { ui.finalSfx = 0; G = null; go('learn'); }, '.go'));
   };
 
   // the box score: points, rebounds, assists, steals and blocks for each player, added up from every trip's own box
@@ -757,7 +786,7 @@
     var calls = {}; me.L.forEach(function (x) { var k = String(x.name).replace(/\s*\(.*\)$/, ''); calls[k] = calls[k] || [0, 0]; calls[k][0]++; calls[k][1] += x.pts; });
     var looks = {}; op.L.forEach(function (x) { if (x.look == null || x.look < 0) return; var k = x.lkn || LOOKN[x.look]; looks[k] = looks[k] || [0, 0]; looks[k][0]++; looks[k][1] += x.pts; });
     function rank(o) { return Object.keys(o).sort(function (a, b) { return o[b][1] / o[b][0] - o[a][1] / o[a][0] || o[b][0] - o[a][0]; }); }
-    var cr = rank(calls), lr = rank(looks).reverse();
+    var cr = rank(calls).filter(function (k) { return calls[k][0] >= 2; }), lr = rank(looks).reverse().filter(function (k) { return looks[k][0] >= 2; }); // one run proves nothing: only a call used twice or more can be the best
     return h('.sec', h('h3', { text: 'Coach\'s report' }),
       h('.box', row('Your offense', f2(me.pts / me.n) + ' a trip. Looks worth ' + me.xp.toFixed(1) + ', shot making ' + sm(luck), me.pts),
         row('Your defense', f2(op.pts / op.n) + ' a trip. Looks given up worth ' + op.xp.toFixed(1) + ', their shot making ' + sm(dluck), op.pts),
@@ -903,7 +932,7 @@
   var RESN = { win: 'Won', loss: 'Lost', tie: 'Tied', ended: 'Ended' };
   function logRow(r) {
     var title = RESN[r.res] + ' vs ' + (r.mode === 'friend' ? 'Friend' + (r.code ? ' · ' + r.code : '') : 'CPU · ' + (LVLN[r.lvl] || 'Normal'));
-    return gameRow({ title: title, sub: (r.res === 'ended' ? (r.endedBy === 'them' ? 'They ended it' : 'You ended it') + ' · ' : r.trips.length + ' trip' + (r.trips.length === 1 ? '' : 's') + ' · ') + when(r.end), score: r.five ? r.score : null, tag: null,
+    return gameRow({ title: title, sub: (r.res === 'ended' ? (r.endedBy === 'them' ? 'They ended it' : 'You ended it') + ' · ' : r.n + ' possessions each' + (r.trips.length > r.n * 2 ? ' + OT' : '') + ' · ') + when(r.end), score: r.five ? r.score : null, tag: null,
       open: function () { logSheet(r); }, label: title + ', ' + r.score[0] + ' to ' + r.score[1] + '. Open the box score' });
   }
   VIEWS.games = function (sc, hud) {
@@ -922,14 +951,14 @@
     function scorers(L) { return L && L.length ? L.map(function (x) { return h('.pl', h('.nm', { text: x[0], style: 'flex:1' }), h('.ov', { text: x[1] })); }) : h('p.muted.small', { text: 'Nobody scored.', style: 'margin:0' }); }
     sheet(h('.eyebrow', { text: (r.mode === 'friend' ? 'vs Friend' + (r.code ? ' · ' + r.code : '') : 'vs CPU · ' + (LVLN[r.lvl] || 'Normal')) + ' · ' + when(r.end) }),
       h('h2', { text: RESN[r.res] + (r.five ? ', ' + r.score[0] + ' to ' + r.score[1] : '') }),
-      r.res === 'ended' ? h('p', { text: (r.endedBy === 'them' ? 'The other coach ended it' : 'You ended it') + (r.trips.length ? ' after ' + r.trips.length + ' trips.' : ' before tip-off.') }) : h('p', { text: r.n + ' possessions each' + (r.trips.length > r.n * 2 ? ', with overtime' : '') + (r.deal ? ', dealt teams.' : ', auction teams.') }),
+      r.res === 'ended' ? h('p', { text: (r.endedBy === 'them' ? 'The other coach ended it' : 'You ended it') + (r.trips.length ? ' after ' + r.trips.length + ' trips.' : ' before tip-off.') }) : h('p', { text: r.n + ' possessions each' + (r.trips.length > r.n * 2 ? ', with overtime' : '') + (r.real ? ', ' + (C.TEAMNAME[r.real[0]] || 'NBA team') + ' against ' + (C.TEAMNAME[r.real[1]] || 'NBA team') + '.' : r.deal ? ', dealt teams.' : ', auction teams.') }),
       h('.logtrips', tripStrip(r.trips, them)),
       r.five ? [r.bx ? [h('.sec', h('h3', { text: 'Your box score' }), boxTable(r.bx[0])), h('.sec', h('h3', { text: them === 'CPU' ? 'CPU box score' : 'Their box score' }), boxTable(r.bx[1]))] : [h('.sec', h('h3', { text: 'Your scorers' }), h('.box', scorers(r.sc[0]))), h('.sec', h('h3', { text: them === 'CPU' ? 'CPU scorers' : 'Their scorers' }), h('.box', scorers(r.sc[1])))],
         h('.sec', h('h3', { text: 'The fives' }), h('.box', h('.lab', { text: 'Yours' }), h('div', r.five[0].map(function (t) { return h('span.tag.ink', { text: t }); })), h('.lab', { text: them === 'CPU' ? 'CPU' : 'Theirs', style: 'margin-top:8px' }), h('div', r.five[1].map(function (t) { return h('span.tag', { text: t }); }))))] : null,
       h('.row.acts', btn('Delete', function () { confirmSheet('Delete this game?', 'Its box score is removed from this phone.', 'Delete', function () { lsSet('sl2.log', history().filter(function (x) { return x.id !== r.id; })); }); }), btn('Close', function () { closeSheet(); }, '.go')));
   }
-  function confirmSheet(title, note, yes, fn) {
-    sheet(h('h2', { text: title }), h('p', { text: note }), h('.row', { style: 'margin-top:16px' }, btn('Keep it', function () { closeSheet(true); render(); }), btn(yes, function () { fn(); closeSheet(true); render(); }, '.go.warn')));
+  function confirmSheet(title, note, yes, fn, no) {
+    sheet(h('h2', { text: title }), h('p', { text: note }), h('.row', { style: 'margin-top:16px' }, btn(no || 'Keep it', function () { closeSheet(true); render(); }), btn(yes, function () { fn(); closeSheet(true); render(); }, '.go.warn')));
   }
   function cpuSheet(g) {
     var sc = g.teams ? 'You ' + g.score[0] + ', CPU ' + g.score[1] : 'Before tip-off';
@@ -965,6 +994,16 @@
   var tut = BB.Learn({ V: function () { return V; }, G: function () { return G; }, ui: ui, go: go, render: function () { render(); }, $: $, setup: practice, begin: function (id) { tut.start(id); },
     sheetOpen: function () { return $('#overlay').classList.contains('show'); }, cleanup: function () { dropTmpPlays(); if (ui.pid && !myPlays().concat(C.PLAYS).some(function (p) { return p.id === ui.pid; })) ui.pid = null; } });
   dropTmpPlays(); lsSet('sideline.prog', null); // a lesson cut short by closing the app, and the old tour's stars
+  // Back (the browser's, or Android's inside the native app) works like the in-app Back: it closes a sheet, or goes up one screen.
+  // One extra history entry is kept under every screen but Home, so Back never drops out of the game by surprise.
+  var trap = false;
+  function armBack() { if (!window.history || !history.pushState) return; if (V !== 'home' && !trap) { try { history.pushState({ sl: 1 }, ''); trap = true; } catch (e) { /* sandboxed */ } } }
+  window.addEventListener('popstate', function () {
+    trap = false;
+    if ($('#overlay').classList.contains('show')) closeSheet();
+    else { var bk = document.querySelector('#hud .back'); if (bk) bk.click(); else if (V !== 'home') go('home'); }
+    armBack();
+  });
   var gq = (location.search.match(/[?&]g=([A-Za-z]{4,6})/) || [])[1];
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (V !== 'watch' && V !== 'draw') render(); });
   if (gq) netOpen(gq, false); else { render(true); if (window.sidelineFb) setTimeout(function () { window.sidelineFb(); }, 1200); }
