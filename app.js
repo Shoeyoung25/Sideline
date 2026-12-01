@@ -268,14 +268,26 @@
     add(sc, h('.sec', h('h3', { text: 'The other coach' }), seg('lvl', [[0, 'Easy'], [1, 'Normal'], [2, 'Hard']]),
       h('p.muted.small', { text: st.lvl === 0 ? 'Calls plays at random and always plays you straight up.' : st.lvl === 1 ? 'Sets real matchups and changes its defense to fit your team.' : 'Hunts its best mismatch, remembers what you run, and takes your hot hand away.' })),
       h('.sec', h('h3', { text: 'Possessions each' }), seg('n', [[5, '5'], [7, '7'], [10, '10']]), h('p.muted.small', { text: st.n === 5 ? 'About 5 minutes.' : st.n === 7 ? 'About 8 minutes.' : 'About 12 minutes.' })),
-      h('.sec', h('h3', { text: 'Your team' }), seg('teams', [['auction', 'Auction'], ['deal', 'Deal me a team']]),
-        h('p.muted.small', { text: st.teams === 'auction' ? '$20 each, three rounds of secret bids: four guards, four forwards, two big men. You leave each round with half of them.' : 'Two matched teams, position by position: two guards, two forwards and a big man each.' })));
-    foot(btn(st.teams === 'auction' ? 'Open the auction' : 'Deal the teams', function () { startCpu(); }, '.go'));
+      h('.sec', h('h3', { text: 'Your team' }), seg('teams', [['auction', 'Auction'], ['deal', 'Deal'], ['real', 'NBA teams']]),
+        h('p.muted.small', { text: st.teams === 'auction' ? '$20 each, three rounds of secret bids: four guards, four forwards, two big men. You leave each round with half of them.' : st.teams === 'deal' ? 'Two matched teams, position by position: two guards, two forwards and a big man each.' : 'Pick a real team. Each plays its two best guards, two best forwards and best big man.' }),
+        st.teams === 'real' ? realPick(st) : null));
+    foot(btn(st.teams === 'auction' ? 'Open the auction' : st.teams === 'deal' ? 'Deal the teams' : 'Tip off', function () { startCpu(); }, '.go'));
   };
+  function realPick(st) { // two team lists: yours, and the computer's (or a random one)
+    var T = C.realTeams(); if (!T.some(function (t) { return t.code === st.mine; })) st.mine = T[0].code;
+    if (st.theirs !== 'rand' && (!T.some(function (t) { return t.code === st.theirs; }) || st.theirs === st.mine)) st.theirs = 'rand';
+    function pick(key, label, extra) {
+      var sel = h('select.pick', { 'aria-label': label, onchange: function () { st[key] = sel.value; render(); } }, (extra ? [h('option', { value: 'rand', text: 'Any team, at random' })] : []).concat(T.filter(function (t) { return key === 'mine' || t.code !== st.mine; }).map(function (t) { return h('option', { value: t.code, text: t.name + ' · ' + t.ovr }); })));
+      sel.value = st[key]; return h('.pickrow', h('.lab', { text: label }), sel);
+    }
+    var mine = T.filter(function (t) { return t.code === st.mine; })[0];
+    return h('div', pick('mine', 'You coach'), h('p.small.five', { text: mine.ids.map(function (id) { return C.P(id).tag; }).join(' · ') }), pick('theirs', 'The computer coaches', true));
+  }
   function newGame(mode, n, lvl, seed) { var now = Date.now(); return { mode: mode, gid: (mode === 'cpu' ? 'c' : 'f') + now.toString(36) + (seed % 1296).toString(36), at: now, n: n, lvl: lvl, seed: seed, phase: 'auction', auc: null, teams: null, off: seed % 2, pos: 0, total: n * 2, score: [0, 0], hist: [], hot: {}, calls: [[], []] }; }
   function startCpu() {
     var st = ui.setup, seed = Math.floor(Math.random() * 1e9) + 1; ME = 0; G = newGame('cpu', st.n, st.lvl, seed); G.deal = st.teams === 'deal'; ui.perms = {}; ui.pid = null; ui.call = null; ui.bids = {};
     if (st.teams === 'deal') { G.teams = C.deal(seed); G.phase = 'play'; saveCpu(); go('teams'); }
+    else if (st.teams === 'real') { var T = C.realTeams().filter(function (t) { return t.code !== st.mine; }), th = st.theirs !== 'rand' ? st.theirs : T[seed % T.length].code; G.real = [st.mine, th]; G.teams = [C.starters(st.mine), C.starters(th)]; G.phase = 'play'; saveCpu(); go('teams'); }
     else { G.auc = C.aucNew(seed); saveCpu(); go('auction'); }
   }
 
@@ -353,7 +365,7 @@
   VIEWS.teams = function (sc, hud) {
     hudGame(hud, 'The teams');
     [ME, 1 - ME].forEach(function (t) {
-      add(sc, h('.sec', h('h2', h('span.under' + (t === ME ? '' : '.red'), { text: t === ME ? 'Your five' : (G.mode === 'friend' ? 'Their five' : 'The computer\'s five') })),
+      add(sc, h('.sec', h('h2', h('span.under' + (t === ME ? '' : '.red'), { text: G.real ? C.TEAMNAME[G.real[t]] : t === ME ? 'Your five' : (G.mode === 'friend' ? 'Their five' : 'The computer\'s five') })),
         h('.box', G.teams[t].map(function (pid, i) { return playerLine(C.P(pid), { mini: true, lead: h('span.mag' + (t === ME ? '' : '.red'), { text: i + 1 }) }); }))));
     });
     add(sc, h('p.muted.small', { text: 'Numbers 1 to 5 run from your smallest player to your biggest. ' + who(G.off) + (G.off === ME ? ' have' : ' has') + ' the ball first.', style: 'margin-top:12px' }));
