@@ -1,4 +1,4 @@
-// Plays the real screens in headless Chromium: every challenge level, two full games against the computer, and the
+// Plays the real screens in headless Chromium: a practice game, two full games against the computer, and the
 // late-game calls. Saves screenshots of the new screens. Serve the repo first: python3 -m http.server 8765
 // node tests/browser.js [shots folder]
 const { chromium } = require('playwright'), fs = require('fs');
@@ -8,14 +8,13 @@ const OUT = process.argv[2] || '/tmp/shots'; fs.mkdirSync(OUT, { recursive: true
   pg.on('pageerror', e => errs.push(String(e))); await pg.route('**/*gstatic.com/firebasejs/**', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
   await pg.goto('http://localhost:8765/index.html'); await pg.waitForFunction('window.__sl'); await pg.evaluate('localStorage.clear()');
   const V = () => pg.evaluate('__sl.state().V'), wait = ms => pg.waitForTimeout(ms), shot = n => pg.screenshot({ path: OUT + '/' + n + '.png' });
-  // every challenge level, a fixed rotation of plays
-  const ids = await pg.evaluate('BB.LEVELS.map(function(L){return L.id})'), plays = ['hpnr', 'pin', 'dnk', 'gng', 'post', 'iso', 'flare', 'horns'], lv = [];
-  for (const lid of ids) {
-    await pg.evaluate(`__sl.level("${lid}")`); await wait(50); let k = 0;
-    while (await V() !== 'chalEnd' && k < 12) { await pg.evaluate(`__sl.pick("${plays[k % plays.length]}")`); await pg.evaluate('__sl.run()'); await wait(50); await pg.evaluate('__sl.skip()'); await wait(30); await pg.evaluate('__sl.next()'); await wait(30); k++; }
-    const r = await pg.evaluate('__sl.state().G.chal'); lv.push(lid + (r.res && r.res.won ? 'W' : 'L') + r.used);
-  }
-  console.log('levels: ' + lv.join(' ') + '  (cleared ' + lv.filter(x => x.indexOf('W') > 0).length + ' of ' + lv.length + ')');
+  const plays = ['hpnr', 'pin', 'dnk', 'gng', 'post', 'iso', 'flare', 'horns'];
+  // a practice game (what the lessons run in): both ends, three trips each, and nothing saved into your games
+  await pg.evaluate('__sl.practice("off")'); await wait(80); let pk = 0;
+  while (await V() !== 'final' && pk < 30) { const v = await V(); pk++;
+    if (v === 'off') { await pg.evaluate(`__sl.pick("${plays[pk % plays.length]}")`); await pg.evaluate('__sl.run()'); } else if (v === 'def') await pg.getByText('Set it').click(); else if (v === 'watch') { await pg.evaluate('__sl.skip()'); await wait(40); await pg.evaluate('__sl.next()'); } await wait(50); }
+  const pr = await pg.evaluate('(function(){var G=__sl.state().G;return {score:G.score,phase:G.phase,mode:G.mode,saved:JSON.parse(localStorage.getItem("sl2.games")||"[]").length+JSON.parse(localStorage.getItem("sl2.log")||"[]").length}})()');
+  console.log('practice game: ' + JSON.stringify(pr)); if (pr.phase !== 'final' || pr.saved) errs.push('practice game did not finish cleanly or was saved: ' + JSON.stringify(pr));
   // two full games against the computer
   for (const [lvl, mode] of [[2, 'deal'], [1, 'auction']]) {
     await pg.evaluate('__sl.go("home")'); await pg.evaluate(`__sl.ui.setup={lvl:${lvl},n:5,teams:"${mode}"}; __sl.go("setup")`); await pg.locator('.foot .btn').click(); await wait(120);

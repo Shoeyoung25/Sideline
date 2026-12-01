@@ -1,5 +1,5 @@
 /* Sideline offline support. Always tries the network first so a new build shows up at once;
-   falls back to the last copy it saw, so Challenges and games against the computer work with no signal. */
+   falls back to the last copy it saw, so lessons and games against the computer work with no signal. */
 var CACHE = 'sideline-v4';
 self.addEventListener('install', function (e) { self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });

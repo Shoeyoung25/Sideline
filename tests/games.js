@@ -65,7 +65,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   await newCpu(A, 0); await playTrips(A, 0); if (await V() === 'teams') await A.locator('.foot .btn.go').click(); await wait(100);
   if (await V() !== 'off') { await playTrips(A, 1); }
   if (await V() === 'off') { const card = A.locator('.hand .pc[role=button]').nth(3); await card.focus(); await A.keyboard.press('Enter'); await wait(150); ok(await A.locator('.hand .pc[aria-pressed=true]').count() === 1, 'play card is a button with a pressed state, picked by Enter'); }
-  const roleless = await A.evaluate("[...document.querySelectorAll('#app .pc, #app .pl, #app .tile, #app .box.tap, #app .lvt')].filter(e => e.onclick && e.tagName !== 'BUTTON' && e.getAttribute('role') !== 'button').length"); ok(roleless === 0, 'no tappable box left without a button role');
+  const roleless = await A.evaluate("[...document.querySelectorAll('#app .pc, #app .pl, #app .tile, #app .box.tap')].filter(e => e.onclick && e.tagName !== 'BUTTON' && e.getAttribute('role') !== 'button').length"); ok(roleless === 0, 'no tappable box left without a button role');
   await A.evaluate('__sl.go("home")');
 
   // 6. friend game, dealt teams: create, join, both see the teams, then one coach ends it for both

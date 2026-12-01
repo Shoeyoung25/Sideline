@@ -27,6 +27,12 @@ description: Rules for any player-facing change in Sideline (app.js, board.js, i
 - Accessibility: `h()` makes any non-button with `onclick` a button (role, tab stop, Enter and Space). `ariaState` keeps `aria-pressed` in step with `.on`. Sheets are modal dialogs (focus in, Escape, focus back, `#app` inert). `say()` speaks results through the `#say` live region. Give every new court canvas an `aria-label`; unlabeled canvases are hidden from screen readers. Double-tap zoom is off on every element (`touch-action: manipulation`).
 - `tests/games.js` covers all of this, including keyboard-only use.
 
+## Lessons (Dec 1 2026, replaced the Tour)
+- `learn.js` holds `BB.LESSONS` (eight walk-throughs: first play, spots, draw, edit, shot call and leash, defense, auction, your games and friends) and `BB.Learn`, the runner. Each lesson runs in a practice game (`G.mode = 'learn'`, dealt teams, 3 trips each, never saved) or opens a screen, and a navy note points at the real control with an orange ring.
+- A step is data: `t` (selector or finder), `say`, `doit` + `wait` (waits for the player), `next`, `enter`, `v`. A new control gets a new step in the lesson it belongs to; new defense controls go in `defense`.
+- Leaving for home or the lesson list ends a lesson quietly. Finished lessons are kept in `sl2.learn`. A new player's home button is Start here (lesson 1); after that it is Play.
+- `tests/learn.js` runs every lesson with real taps at 390x800, 320x568 and 844x390. It fails when a step's control is missing, when a try-it step does not move on, or when the note goes off screen. Run it after changing any screen a lesson visits.
+
 ## Design system rules
 Painted courts:
 - The court is the world.

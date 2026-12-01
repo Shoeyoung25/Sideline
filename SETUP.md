@@ -27,7 +27,7 @@ After that, only `rooms/t-<code>/g` can be read or written, and only as text.
 | File | What it is |
 |---|---|
 | `data.js` | Players: season stats and 2K27 attributes, reduced to nine ratings and up to two traits each. Playbook. |
-| `levels.js` | The 24 challenges. |
+| `learn.js` | The lessons: each step of each walk-through, and the coach's note that points at the real screen. |
 | `engine.js` | Plays one possession on a court. No screen code. |
 | `coach.js` | Turns calls into engine plans, the computer coach, the auction. No screen code. |
 | `board.js` | Everything drawn on a canvas: court, magnets, notation, playback, the drawing tool. |
