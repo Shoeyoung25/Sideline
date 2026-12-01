@@ -561,6 +561,7 @@
   Sim.prototype.offBall = function (H) {
     var o = this.o, d = this.d; if (o.phase !== 'run' || this.ball.fly || this.t < (o.obAt || 0)) return; o.obAt = this.t + 0.3;
     var self = this, hp = hoop(this.offTeam), off = this.offTeam, t = this.t, drawn = o.beats && !o.gen, busy = false, cands = [];
+    if (this.findGap(H)) return;
     this.offs().forEach(function (q) { // cutters who are done head back out
       if (q === H) return;
       if (q.cutUntil && t > q.cutUntil) { q.cutUntil = 0; if (pd(q, hp) < 12 && (!o.movers || o.movers.indexOf(q) < 0)) { var bk = null, bd = 1e9; SPOTS.forEach(function (sp) { var w = h2w(off, sp[0], sp[1]), ok = true; self.offs().forEach(function (z) { if (z !== q && dist(z.tx, z.ty, w.x, w.y) < 9) ok = false; }); var dd = dist(q.x, q.y, w.x, w.y); if (ok && dd < bd) { bd = dd; bk = w; } }); if (bk) { q.tx = bk.x; q.ty = bk.y; q.sp = 0.8; q.path = null; } } }
@@ -582,6 +583,41 @@
     GQ.reactUntil = t + clamp(0.1 + (Q.r.oiq - GQ.r.diq) / 250 + (c[2] ? 0.15 : 0.05), 0.03, 0.45);
     if (H) H.scanAt = Math.min(H.scanAt || 0, t + 0.3);
     this.ev(Q.name + (c[2] ? ' goes backdoor on ' + GQ.name + '.' : ' cuts behind ' + GQ.name + ', who is watching the ball.'), 'play');
+  };
+  // IMPROVISING OFF THE BALL: a smart player reads where the defense is not and goes there. Against a zone he flashes into its
+  // seams (the middle, an elbow, a short corner); against a man defense he relocates to the spot the help just left. Where he
+  // goes is his kind of player: shooters find open threes, bigs and slashers the short corner and the dunker spot, passers and
+  // mid-range scorers the elbows and the middle. How often he sees it is his IQ, the coach's leash and the Zone Buster trait.
+  var GAPS = [['the middle', 0, 15, 'mid'], ['the left elbow', -7, 19, 'mid'], ['the right elbow', 7, 19, 'mid'], ['the left short corner', -13, 5, 'in'], ['the right short corner', 13, 5, 'in'], ['the dunker spot', -6, 3.5, 'in'], ['the dunker spot', 6, 3.5, 'in'],
+    ['the left corner', -22.5, 6.5, '3'], ['the right corner', 22.5, 6.5, '3'], ['the left wing', -18.5, 22, '3'], ['the right wing', 18.5, 22, '3'], ['the top', 0, 27, '3']];
+  Sim.prototype.findGap = function (H) {
+    var o = this.o, d = this.d, t = this.t, off = this.offTeam, self = this, zone = d.style === 'zone'; if (!H || this.sc < 3.5 || H.post || o.forced) return false;
+    var nb = o.beats && !o.gen ? o.beats[o.bi + 1] : null, best = null;
+    var openMan = this.offs().some(function (q) { if (q === H) return false; var n = 99; self.defs().forEach(function (z) { n = Math.min(n, pd(z, q)); }); return n >= 7 && self.passRisk(H, q) <= 0.15 && self.catchEV(H, q) >= 1.25; }); if (openMan) return false; // the pass is already there: hold your spot, don't walk through the lane
+    this.offs().forEach(function (q) {
+      if (q === H || q.scrPending || q.scrUntil > t || (q.cutNext || 0) > t || (q.gapNext || 0) > t || q.driving || dist(q.x, q.y, q.tx, q.ty) > 1.5) return;
+      if (o.beats && o.movers && o.movers.indexOf(q) >= 0) return; // he has a job in this step
+      if (nb && nb.some(function (a) { return a.s === q.slot || a.to === q.slot; })) return; // and the next step needs him where the play put him
+      var iq = Math.min(1, iqQ(q)), see = (0.03 + 0.16 * iq * iq + (zone ? 0.05 * bg(q, 'zon') : 0) + (o.seenD ? 0.03 * iq : 0)) * (o.fr === 0 ? 0.35 : o.fr > 1 ? 1.4 : 1) * (o.beats && !o.gen ? 0.6 : 1);
+      q.gapNext = t + 0.9; if (self.rand() > see) return;
+      var here = 99; self.defs().forEach(function (z) { here = Math.min(here, pd(z, q)); });
+      if (here >= 6) return; // already open where he is: stay in the passer's sight line
+      var r = q.r, fit = { '3': clamp((r.three - 70) / 22, 0, 1.2) + (r.t3 || 0.35), mid: clamp((r.mid - 70) / 22, 0, 1.1) * 0.7 + clamp((r.pas - 70) / 25, 0, 1) * (zone ? 0.6 : 0.3), 'in': clamp((r.ins - 70) / 22, 0, 1.1) * 0.6 + (r.size >= 3.5 ? 0.4 : 0) + (r.tr || 0.25) };
+      GAPS.forEach(function (g) {
+        if (!zone && g[3] === 'mid' && g[1] === 0) return; // the middle is a zone seam; against a man it is just traffic
+        var w = h2w(off, g[1], g[2]), go = dist(q.x, q.y, w.x, w.y); if (go < 5 || go > 24) return;
+        var nd = 99, crowd = false; self.defs().forEach(function (z) { nd = Math.min(nd, dist(z.x, z.y, w.x, w.y)); });
+        self.offs().forEach(function (z) { if (z !== q && (dist(z.x, z.y, w.x, w.y) < 9 || dist(z.tx, z.ty, w.x, w.y) < 9)) crowd = true; });
+        if (crowd || nd < 7 || nd < here + 3) return;
+        var v = fit[g[3]] * clamp((nd - 5) / 7, 0, 1.2) - go * 0.012;
+        if (v > 0.45 && (!best || v > best.v)) best = { q: q, g: g, w: w, v: v };
+      });
+    });
+    if (!best) return false;
+    var Q = best.q; Q.tx = best.w.x; Q.ty = best.w.y; Q.sp = 0.95; Q.path = null; Q.cutNext = t + 3.5; Q.gapNext = t + 3.5; if (best.g[3] === 'in') Q.cutUntil = t + 2;
+    if (H) H.scanAt = Math.min(H.scanAt || 0, t + 0.3);
+    this.ev(Q.name + (zone ? ' reads the zone and flashes to ' : best.g[3] === '3' ? ' sees the help leave and relocates to ' : ' finds the open spot at ') + best.g[0] + '.', 'play');
+    return true;
   };
   Sim.prototype.styleAction = function () {
     var o = this.o, off = this.offTeam, H = this.holder(), self = this, offs = this.offs(), beats = [], busy = [H.slot];
@@ -781,24 +817,34 @@
       if (T === H) return;
       var nd = 99; self.defs().forEach(function (q) { nd = Math.min(nd, pd(q, T)); });
       var dT = pd(T, hp), w = w2h(self.offTeam, T.x, T.y), three = dT >= 23.75 || (Math.abs(w.hx) >= 22 && w.hy < 14.2);
-      if (nd < 6 || !(three || dT < 6) || T.driving) o.openT[T.slot] = null; else if (!o.openT[T.slot]) o.openT[T.slot] = { t: self.t, three: three };
+      if (nd < 5 || !(three || dT < 6 || (dT < 19 && T.r.mid >= 80)) || T.driving) o.openT[T.slot] = null; else if (!o.openT[T.slot]) o.openT[T.slot] = { t: self.t, three: three }; // open: nobody within 5 feet, at a spot he scores from
     });
   };
   // he commits (a shot, a pass, a drive) with a man open for a while: say why he passed him up, from the numbers he used (at most two a possession)
   Sim.prototype.commitWhy = function (H, kind, T2) {
-    var o = this.o; if (!o || !H || !o.openT || o.wH !== H.i || (o.whyN || 0) >= 2 || this.sc < 1.5 || o.phase === 'adv') return;
+    var o = this.o; if (!o || !H || !o.openT || o.wH !== H.i || (o.whyN || 0) >= 3 || this.sc < 1.5 || o.phase === 'adv') return;
     var self = this, pick = null; o.told = o.told || {};
-    this.offs().forEach(function (T) { var s0 = o.openT[T.slot]; if (T === H || T === T2 || o.told[T.slot] || !s0 || self.t - s0.t < 0.7) return; if (!pick || s0.t < o.openT[pick.slot].t) pick = T; });
+    this.offs().forEach(function (T) { var s0 = o.openT[T.slot]; if (T === H || T === T2 || o.told[T.slot] || !s0 || self.t - s0.t < 0.45) return; if (!pick || s0.t < o.openT[pick.slot].t) pick = T; });
     if (!pick) return;
-    o.told[pick.slot] = 1; var why = this.whyNot(H, pick, o.openT[pick.slot].three, kind, T2); if (!why) return;
+    o.told[pick.slot] = 1; var why = this.whyNot(H, pick, o.openT[pick.slot].three, kind, T2, this.t - o.openT[pick.slot].t); if (!why) return;
     o.whyN = (o.whyN || 0) + 1; if (why[0]) this.tag(why[0], pick); this.ev(why[1], 'why'); this.st.why = this.st.why || {}; this.st.why[why[2]] = (this.st.why[why[2]] || 0) + 1;
   };
-  Sim.prototype.whyNot = function (H, T, three, kind, T2) {
+  Sim.prototype.whyNot = function (H, T, three, kind, T2, openFor) {
     var o = this.o, L = o.look && o.look[T.slot]; if (L && (L.h !== H.i || this.t - L.t > 1.2)) L = null;
     var cv = L ? L.cv : this.catchEV(H, T), sp = this.spotName(T), hn = H.name, tn = T.name;
     if (three && T.r.three < 72 && cv < 1.05) return this.doubled(H) || H.driving ? [12, 'They leave ' + tn + ' alone ' + sp + ': he is not a shooter.', 'poor shooter'] : null; // worth saying only when the help came and he was the man left
-    if (cv < 1.1) return null; // not a look worth a pass: nothing to explain
-    if (!L || !L.seen) return [9, hn + ' never sees ' + tn + ' open ' + sp + '.', 'not seen'];
+    if (cv < 1.0) return null; // not a look worth a pass: nothing to explain
+    var G0 = this.guardOf(H), hp0 = hoop(this.offTeam), fx = H.driving ? H.tx - H.x : hp0.x - H.x, fy = H.driving ? H.ty - H.y : hp0.y - H.y, tx = T.x - H.x, ty = T.y - H.y;
+    var facing = (fx * tx + fy * ty) / (Math.sqrt(fx * fx + fy * fy) * Math.sqrt(tx * tx + ty * ty) + 1e-6), far = Math.sqrt(tx * tx + ty * ty);
+    if (openFor != null && openFor < 0.9 && (kind === 'sh' || kind === 'drv')) return [21, tn + ' comes open ' + sp + ' just as ' + hn + ' commits. A beat too late.', 'too late']; // the window opened after he had already decided
+    if (!L || !L.seen) { // why he never saw him: the reason a coach would name
+      if (G0 && pd(G0, H) < 4 && G0.r.hgt - H.r.hgt >= 5) return [23, hn + ' cannot see over ' + G0.name + ' to find ' + tn + ' ' + sp + '.', 'not seen'];
+      if (this.doubled(H)) return [9, hn + '\u2019s eyes are on the trap. He never finds ' + tn + ' ' + sp + '.', 'not seen'];
+      if (H.r.oiq < 72 && (kind === 'sh' || kind === 'drv')) return [22, hn + ' has tunnel vision: he is going to score and never looks at ' + tn + ' ' + sp + '.', 'not seen'];
+      if (facing < -0.35) return [9, tn + ' is open behind ' + hn + ' ' + sp + ', and he never turns to look.', 'not seen'];
+      if (far > 30) return [9, tn + ' is a skip pass away ' + sp + ', and ' + hn + ' never looks that far.', 'not seen'];
+      return [9, hn + ' never sees ' + tn + ' open ' + sp + '.', 'not seen'];
+    }
     if (L.per > 0.2 || L.risk > 0.2) {
       var lane = null, bd = 2.6; this.defs().forEach(function (q) { if (q.stun > 0.1 || pd(q, H) < 4) return; var sd = segDist(q.x, q.y, H.x, H.y, T.x, T.y, 0.22); if (sd < bd) { bd = sd; lane = q; } });
       if (this.doubled(H)) return [10, hn + ' is trapped and cannot get it out to ' + tn + ' ' + sp + (pasQ(H) < 0.5 ? ': not enough of a passer.' : '.'), 'cannot pass'];
@@ -969,7 +1015,10 @@
       if (H && H.slot === o.defer.s) { var da = o.defer; o.defer = null; if (!this.doDrive(da, H)) return; o.bt = this.t; return; }
       if (el > 3.4) { o.defer = null; this.breakPlay(); } return;
     }
-    for (k = 0; k < o.movers.length; k++) { var p = o.movers[k]; if (dist(p.x, p.y, p.tx, p.ty) > 1.3) all = false; if (p.scrPending) all = false; }
+    for (k = 0; k < o.movers.length; k++) { var p = o.movers[k], away = dist(p.x, p.y, p.tx, p.ty) > 1.3;
+      if (away && Math.sqrt(p.vx * p.vx + p.vy * p.vy) < 1.2) { if (!p.stkT) p.stkT = this.t; } else p.stkT = 0; // held up: a body or a screen in his way
+      var stuck = p.stkT && this.t - p.stkT > 0.45 + 0.8 * (1 - Math.min(1, iqQ(p))); // a smart player settles where he is and plays on; a poor one waits to get there
+      if ((away || p.scrPending) && !stuck) all = false; }
     var cap = 3.2; for (k = 0; k < o.movers.length; k++) if (o.movers[k].path) cap = Math.max(cap, o.movers[k].path.len / 9 + 1.2);
     if (this.ball.fly && el < 6) return; // let the catch happen before the step is judged
     if ((all && el >= o.minT) || el > Math.min(cap, 6)) {

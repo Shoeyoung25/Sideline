@@ -27,6 +27,24 @@ const { chromium } = require('playwright');
   if (!bt.some(a => a.k === 'ho' && a.s === 4 && a.to === 0)) { bad++; console.log('OUT: no handoff from 5 to 1'); }
   if (!bt.some(a => a.k === 'drv' && a.s === 0)) { bad++; console.log('OUT: the taker cannot dribble on'); }
   if (!bt.some(a => (a.k === 'scr' || a.k === 'mv') && a.s === 4)) { bad++; console.log('OUT: the giver cannot screen or cut after the handoff'); }
+  // swap two players: places, moves and passes all trade over; swapping back gives the same play
+  const before = await pg.evaluate(() => JSON.stringify(P));
+  const sw = await pg.evaluate(() => { ED.swap(0, 4); return JSON.parse(JSON.stringify(P)); }), b0 = JSON.parse(before);
+  if (JSON.stringify(sw.setup[0]) !== JSON.stringify(b0.setup[4]) || JSON.stringify(sw.setup[4]) !== JSON.stringify(b0.setup[0])) { bad++; console.log('OUT: swap did not trade the starting spots'); }
+  if (sw.ball !== 4) { bad++; console.log('OUT: swap did not move the ball to the new 5'); }
+  if (!sw.beats[0].some(a => a.k === 'pass' && a.s === 4 && a.to === 0)) { bad++; console.log('OUT: swap did not trade the pass'); }
+  if (await pg.evaluate(() => { ED.swap(4, 0); return JSON.stringify(P); }) !== before) { bad++; console.log('OUT: swapping back does not give the same play'); }
+  // flip: every spot, route and bend mirrors across the middle; flipping twice gives the same play
+  const fl = await pg.evaluate(() => { ED.flip(); return JSON.parse(JSON.stringify(P)); });
+  if (fl.setup.some((q, i) => q[0] !== (-b0.setup[i][0] || 0) || q[1] !== b0.setup[i][1])) { bad++; console.log('OUT: flip did not mirror the starting spots'); }
+  if (fl.beats[0].some((a, i) => a.x != null && a.x !== (-b0.beats[0][i].x || 0))) { bad++; console.log('OUT: flip did not mirror a route'); }
+  if (await pg.evaluate(() => { ED.flip(); return JSON.stringify(P); }) !== before) { bad++; console.log('OUT: flipping twice does not give the same play'); }
+  // the coach's reads: set on a step, owned by whoever has the ball when it ends, and carried along by a swap
+  const rd = await pg.evaluate(() => { ED.go(1); ED.setReads([{ k: 'pass', to: 1 }, { k: 'pass', to: 4 }, { k: 'sh' }]); return JSON.parse(JSON.stringify(P.beats[0].filter(a => a.k === 'opt')[0] || null)); });
+  if (!rd || rd.s !== 4 || rd.list.length !== 2 || rd.list[0].to !== 1 || rd.list[1].k !== 'sh') { bad++; console.log('OUT: reads not set for the man with the ball (' + JSON.stringify(rd) + ')'); }
+  const rd2 = await pg.evaluate(() => { ED.swap(1, 2); const o = JSON.parse(JSON.stringify(P.beats[0].filter(a => a.k === 'opt')[0])); ED.swap(1, 2); return o; });
+  if (rd2.list[0].to !== 2) { bad++; console.log('OUT: a swap did not carry the reads'); }
+  if (await pg.evaluate(() => { ED.setReads([]); return P.beats[0].some(a => a.k === 'opt'); })) { bad++; console.log('OUT: clearing the reads left them in'); }
   await pg.screenshot({ path: (process.argv[2] || '/tmp/shots') + '/editor_handoff.png', clip: { x: 0, y: 0, width: 390, height: 420 } });
   if (errs.length) { bad++; console.log('PAGE ERRORS:\n' + errs.join('\n')); }
   console.log(bad ? bad + ' check(s) failed.' : 'All editor checks pass.'); process.exitCode = bad ? 1 : 0; await b.close();
