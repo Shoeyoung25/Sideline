@@ -191,6 +191,19 @@ Each decision gives the basketball reason, what the game now does, and why it fi
 - **Measured.** Great open looks (worth 1.3 points or more) are found 70% of the time by the best readers, 48% by average ones and 30% by the poorest (`tests/openman.js`). Better readers make the right read 98% of the time, poor ones 82% (`tests/reads.js`). Passed-up open men get a line about 28 times per 100 possessions. All 14 league gates stay in band (10,000 possessions): 1.27 points per possession, 3P% 37.7, rim 69.4%, mid-range 46.9%, 45% of shots threes. To keep shooting at or above the NBA against the smarter defense, `RIM0` is 0.705, `MID0` 0.44, `THREE0` 0.306, and `FOUL_RIM` 0.36.
 - **Watch.** The computer's drawn plays end in a read off the play about 40% of the time (mostly its smart handlers); those possessions score as well as the ones that stay on script, so this is a choice rather than a leak. About two in three threes come from the corners (NBA: about one in four). Challenge level 4-2 is a little harder (best play clears about 75%, was about 90%) because defenders now rotate to the kick-out shooter.
 
+### 16. Flow, the coach's calls, memory, dunks and strength (Dec 1)
+
+- **Flow.** A drawn step no longer has to finish before the ball moves. A man who catches it open (or when the play's shot is there) shoots in rhythm, and a ball handler who has his man beaten takes the lane the moment it opens (`live`). Passing to a man who comes open mid-step stays with the open-man scan (`scan`): an early pass to a cutter mid-route was tried and cost about 0.1 points per possession, because the catch came before the cut was done.
+- **Shot clock.** 30 seconds from the moment the ball is in the half court. Players work it: early in the clock they hold out for a better look (`decide` thresholds, the `live` catch-and-shoot bar).
+- **Shot call** (offense, every trip): Best look (default), Try for 2, Try for 3, Must get 2, Must get 3. "Try" leans the value of every option (`selB`). "Must" forbids the other shot until the last second (`need3Now`, `must2Now`). Down three on the last trip, Must get 3 is preselected and the defense knows it is coming.
+- **Memory.** `C.memory` reads the game so far. Defense: how often this team has run this play (or one of the same kind). A defender who has seen it may read it, with odds rising with defensive IQ (`d.knows`). Right, he sits in the passing lane (`d.sit`) or beats the cutter to his spot. Wrong, he is caught leaning and his man comes open. Offense: how this kind of play has scored against this defensive look before. When it was stopped, smart players are quicker to leave it; when it worked, they trust it (`leash`). Against a defense they have seen, smart players cut more readily.
+- **Leash** (coach setting, both ends): Stick to it, Balanced (default), Freedom. On offense, Stick to it makes everyone hold the play longer and forget it less, and Freedom makes everyone read and improvise more (poor readers force more). On defense, Stick to it means nobody guesses. Freedom has everyone play on instinct: smart defenders mostly read it right, poor ones mostly guess wrong (`tests/memory.js`).
+- **Dunks.** 2K27 driving and standing dunk (`r.dnk`). Near the rim, how often he gets all the way up depends on his dunking against the defender's size, strength and rim protection. A dunk goes in about 90% of the time or more, and a contest touches it far less. The look is valued as the blend; `shoot` rolls which one it was ("throws it down"). About 1 in 8 shots is a dunk in computer games.
+- **Open layups.** A man 6 to 9 feet out with nobody within 5 feet takes a step and lays it in. Before, he was scored as a floater, which is how a wide-open layup could show 49%.
+- **Strength.** Already counted in post-ups, finishing through contact, screens, handoffs and rebounds. Now also in walling off a drive, holding position at the rim, getting up for a dunk through a body, and-ones, and drawing fouls.
+- **Measured.** All 14 league gates in band (10,000 possessions): 1.25 points per possession, 3P% 36.1, rim 69.4%, mid-range 48.0%. `RIM0` is 0.63 and `THREE0` 0.297 to keep shooting at or above the NBA with dunks and the open-layup fix. Shot calls do what they say (`tests/shotcall.js`): Must get 2 takes no threes, Must get 3 only threes, and Try for 3 raises the three share from 50% to 66%.
+- **Watch.** Shots at the rim are about 47% of attempts (NBA: about a third). A read the defense gets right moves points by only a few hundredths, so the memory test checks the mechanism, not points.
+
 ## What was considered and left out
 
 | Idea | Why not now |
@@ -220,6 +233,8 @@ Run these from the repo root:
 | `node tests/balance.js 4000` | League numbers against the bands above. Exits 1 if a gated number is out. |
 | `node tests/lategame.js` | No threes is not worse than plain man. "Need a three" produces threes. Intentional misses happen only on the last trip, and only when making it cannot tie. |
 | `node tests/reads.js` | Better readers make better decisions |
+| `node tests/memory.js` | Defenders read plays they have seen (smart ones right more often), and the leash works on both ends |
+| `node tests/shotcall.js` | The coach's shot call: must means only that shot, try leans the mix |
 | `node tests/openman.js` | Players find great open looks, better readers more often, and passed-up open men are explained without flooding the feed |
 | `node tests/handoff.js` | Handoffs happen, the receiver dribbles on, the giver screens, cuts or rolls |
 | `python3 -m http.server 8765`, then `node tests/editor.js` | The play editor: draw a handoff, dribble out of it, screen after it |
