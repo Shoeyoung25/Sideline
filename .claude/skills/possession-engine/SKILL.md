@@ -1,0 +1,27 @@
+---
+name: possession-engine
+description: How Sideline runs one possession in engine.js: shot clock, shot and foul model, free throws, late-game fouling, seeded RNG. Use before changing anything in engine.js that decides points.
+---
+
+# Possession engine (engine.js, `window.BBEngine`)
+
+One `Sim` runs one possession at a time on a full court (world feet: x 0..50, y 0..94). Plays use half-court feet (`h2w`, `w2h`; hoop at (0, 5.25)).
+
+## Flow of a possession
+1. `startPossession(off, po, pd)`: sideline inbound, setup spots, defense assignments. The shot clock starts at 20 s (the ball is already in the half court).
+2. `step(dt)` each tick: `updBall`, then `updOffense` (plays as beats, then reads in `decide`), then `updDefense`, then `move`.
+3. It ends in `finish(type)`: `make`, `ft`, `dreb`, `to`.
+
+## Rules that are modeled
+- **Shot clock.** 20 s on a new possession. An offensive rebound resets it to 14 (NBA rule), or 2.4 s after an intentional free throw miss late. At 4.2 s the offense is forced to shoot.
+- **Shooting fouls** (`shotInfo` gives `pf`). Common at the rim, rarer on floaters and jump shots. The result is two shots, three on a three, or an and-one (`E.AND1`).
+- **Foul up 3** (`d.foulUp`): `foulUp` then `updFT`. The free throws are a state machine with the shot clock stopped. The shooter misses the last one on purpose when making it cannot tie.
+- **Need a three** (`o.need3`): `shoot` refuses twos while trailing by 3+. `decide` relocates players behind the arc. The defense contests every three harder.
+- There is no game clock, no team fouls and no bonus. Sideline counts possessions, not minutes (see docs/GAMEPLAY_DESIGN.md).
+
+## Rules for changing it
+- **Determinism.** Use `this.rand()` only, never `Math.random`. Friend games and replays rely on the seed. Run `node tests/determinism.js`.
+- **Tuning constants** live on `E` at the bottom of engine.js (`RIM0, SHORT0, MID0, THREE0, CORNER, CONTEST, FOUL_RIM, AND1, PULLUP, RIMC, WALL, ZRIM, ZC, TO_K, FREE`). Tune those, not magic numbers inline.
+- **Counters.** Record new outcomes in `this.st` so `tests/balance.js` can see them.
+- **After any change:** run `node tests/balance.js 4000`, then re-measure the AI table (see the sim-balance skill).
+- **Style:** compact ES5, `var`, long lines, one global per file. No em dashes in comments or text.

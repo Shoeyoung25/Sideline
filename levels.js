@@ -129,7 +129,7 @@
       you: ['Damian Lillard', 'Desmond Bane', 'Michael Porter Jr.', 'Lauri Markkanen', 'Karl-Anthony Towns'],
       them: ['Stephon Castle', 'Amen Thompson', 'OG Anunoby', 'Jaden McDaniels', 'Evan Mobley'],
       stages: [{ goal: { k: 'three' }, def: man({ press: 'tight', pp: { 0: 'deny' }, cover: 'switch' }),
-        clues: ['You need a three and they know it. Two tries.', 'They press up on everyone, switch screens and deny Lillard.', 'A switch puts their center on a shooter. Screen with Towns, then pop him out behind the line.'] }] },
+        clues: ['You need a three and they know it. Three tries.', 'They press up on everyone, switch screens and deny Lillard.', 'A switch puts their center on a shooter. Screen with Towns, then pop him out behind the line.'] }] },
     { id: '4-3', ch: 4, name: 'No stars', tries: 3,
       you: ['Ty Jerome', 'Ayo Dosunmu', 'Saddiq Bey', 'Yaxel Lendeborg', 'Naz Reid'],
       them: ['Stephon Castle', 'Amen Thompson', 'OG Anunoby', 'Scottie Barnes', 'Anthony Davis'],

@@ -1,4 +1,4 @@
-const BB=require('./data.js'), E=require('./engine.js');
+const BB=require('../data.js'), E=require('../engine.js');
 function lineup(ids){return ids.map(i=>BB.players[i]).sort((a,b)=>a.r.size-b.r.size||b.r.ply-a.r.ply);}
 function rnd(seed){let a=seed;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 function draft(r){const pool=BB.players.slice(0,40).map(p=>p.id);const A=[],B=[];for(let k=0;k<10;k++){const i=Math.floor(r()*pool.length);(k%2?B:A).push(pool.splice(i,1)[0]);}return [lineup(A),lineup(B)];}
