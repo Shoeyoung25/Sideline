@@ -48,13 +48,13 @@
     target: SV + '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>',
     board: SV + '<rect x="3" y="4" width="18" height="14" rx="2.5"/><path d="M7 8l3 3M10 8l-3 3"/><circle cx="15.5" cy="12.5" r="2"/><path d="M9 21h6"/></svg>',
     people: SV + '<circle cx="8.5" cy="8" r="3"/><path d="M2.5 19c.6-3.4 3-5 6-5s5.400 1.600 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.200c3 .1 4.900 1.500 5.500 4.300"/></svg>',
-    book: SV + '<rect x="3" y="5" width="7" height="10" rx="1.500"/><rect x="8.500" y="7" width="7" height="10" rx="1.500" fill="#141d31"/><rect x="14" y="9" width="7" height="10" rx="1.500" fill="#141d31"/></svg>', swap: SV + '<path d="M4 9h13l-3.500-3.500M20 15H7l3.500 3.500"/></svg>', shield: SV + '<path d="M12 3l8 3v6c0 4.500-3.200 7.800-8 9-4.800-1.200-8-4.500-8-9V6z"/></svg>', ff: SV + '<path d="M4 6l8 6-8 6zM13 6l8 6-8 6z" fill="currentColor"/></svg>', skip: SV + '<path d="M5 5l10 7-10 7z" fill="currentColor"/><path d="M19 5v14"/></svg>', again: SV + '<path d="M4 12a8 8 0 108-8H6"/><path d="M9 1L6 4l3 3"/></svg>',
+    book: SV + '<rect x="3" y="5" width="7" height="10" rx="1.500"/><rect x="8.500" y="7" width="7" height="10" rx="1.500" fill="#151b2b"/><rect x="14" y="9" width="7" height="10" rx="1.500" fill="#151b2b"/></svg>', swap: SV + '<path d="M4 9h13l-3.500-3.500M20 15H7l3.500 3.500"/></svg>', shield: SV + '<path d="M12 3l8 3v6c0 4.500-3.200 7.800-8 9-4.800-1.200-8-4.500-8-9V6z"/></svg>', ff: SV + '<path d="M4 6l8 6-8 6zM13 6l8 6-8 6z" fill="currentColor"/></svg>', skip: SV + '<path d="M5 5l10 7-10 7z" fill="currentColor"/><path d="M19 5v14"/></svg>', again: SV + '<path d="M4 12a8 8 0 108-8H6"/><path d="M9 1L6 4l3 3"/></svg>',
     pencil: SV + '<path d="M4 20l1-4.500L16.500 4a2.100 2.100 0 013 3L8 18.500z"/><path d="M14.500 6l3 3"/></svg>', plus: SV + '<path d="M12 5v14M5 12h14"/></svg>' };
-  var NOTE = { cut: '<svg viewBox="0 0 44 20" fill="none" stroke="#101826" stroke-width="2.4" stroke-linecap="round"><path d="M3 10h30"/><path d="M41 10l-9-5v10z" fill="#101826" stroke="none"/></svg>',
-    scr: '<svg viewBox="0 0 44 20" fill="none" stroke="#101826" stroke-width="2.4" stroke-linecap="round"><path d="M3 10h34"/><path d="M38 3v14" stroke-width="3"/></svg>',
-    drv: '<svg viewBox="0 0 44 20" fill="none" stroke="#101826" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l4-5 5 10 5-10 5 10 5-10 4 5h3"/><path d="M41 10l-9-5v10z" fill="#101826" stroke="none"/></svg>',
-    pass: '<svg viewBox="0 0 44 20" fill="none" stroke="#101826" stroke-width="2.4" stroke-linecap="round"><path d="M3 10h30" stroke-dasharray="5 5"/><path d="M41 10l-9-5v10z" fill="#101826" stroke="none"/></svg>',
-    ho: '<svg viewBox="0 0 44 20" fill="none" stroke="#101826" stroke-width="2.4" stroke-linecap="round"><path d="M3 10h14"/><path d="M20 4v12M25 4v12"/><circle cx="35" cy="10" r="4.5" fill="#f0832a" stroke="none"/></svg>' };
+  var NOTE = { cut: '<svg viewBox="0 0 44 20" fill="none" stroke="#151b2b" stroke-width="2.4" stroke-linecap="round"><path d="M3 10h30"/><path d="M41 10l-9-5v10z" fill="#151b2b" stroke="none"/></svg>',
+    scr: '<svg viewBox="0 0 44 20" fill="none" stroke="#151b2b" stroke-width="2.4" stroke-linecap="round"><path d="M3 10h34"/><path d="M38 3v14" stroke-width="3"/></svg>',
+    drv: '<svg viewBox="0 0 44 20" fill="none" stroke="#151b2b" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l4-5 5 10 5-10 5 10 5-10 4 5h3"/><path d="M41 10l-9-5v10z" fill="#151b2b" stroke="none"/></svg>',
+    pass: '<svg viewBox="0 0 44 20" fill="none" stroke="#151b2b" stroke-width="2.4" stroke-linecap="round"><path d="M3 10h30" stroke-dasharray="5 5"/><path d="M41 10l-9-5v10z" fill="#151b2b" stroke="none"/></svg>',
+    ho: '<svg viewBox="0 0 44 20" fill="none" stroke="#151b2b" stroke-width="2.4" stroke-linecap="round"><path d="M3 10h14"/><path d="M20 4v12M25 4v12"/><circle cx="35" cy="10" r="4.5" fill="#f4581c" stroke="none"/></svg>' };
   function svg(str) { var d = document.createElement('span'); d.innerHTML = str; return d.firstChild; }
   function backBtn(fn) { return h('button.back', { onclick: fn, 'aria-label': 'Back' }, svg(ICON.back)); }
   function hudGame(hud, title, backFn) {
@@ -100,7 +100,7 @@
     BB.LEVELS.forEach(function (L) { if (!nextL && !pr[L.id]) nextL = L; });
     sc.classList.add('scene');
     var yourMove = turns.filter(function (t) { return (ui.peek || {})[t.code] && ui.peek[t.code].go; }).length; if (turns.length) peek();
-    add(sc, h('.title', h('.logo', h('h1', h('span.under', { text: 'Sideline' })), h('p', { text: 'Draw it up. Watch it run.' })), floor),
+    add(sc, h('.title', h('.logo', h('h1', { text: 'Sideline' }), h('p', h('span', { text: 'Coaching playbook' }), h('span', { text: 'Rev ' + (window.SIDELINE_BUILD || 'dev').replace(/^[A-Za-z]+ /, '') }))), floor),
       h('.dock', saved && saved.teams ? btn('Continue: You ' + saved.score[0] + ', CPU ' + saved.score[1], function () { resumeCpu(); }, '.go') : btn(nextL ? 'Play level ' + nextL.id : 'Play', function () { if (nextL) startLevel(nextL.id); else go('levels'); }, '.go'),
         h('.menu', h('button.dk.c1', { onclick: function () { go('levels'); } }, svg(ICON.target), 'Challenges', h('small', { text: cleared + ' of ' + BB.LEVELS.length })),
           h('button.dk.c2', { onclick: function () { ui.setup = ui.setup || { lvl: 1, n: 7, teams: 'auction' }; go('setup'); } }, svg(ICON.board), 'vs Computer', h('small', { text: saved && saved.teams ? 'Game in progress' : 'New game' })),
@@ -118,7 +118,7 @@
       h('div', { style: 'margin-top:14px' }, btn('Got it', function () { closeSheet(); })));
   }
   function strokeOn(c, pts, kind) { // small sample of each notation mark
-    c.strokeStyle = '#16181d'; c.fillStyle = '#16181d'; c.lineWidth = 1.8; c.lineCap = 'round'; c.beginPath();
+    c.strokeStyle = '#151b2b'; c.fillStyle = '#151b2b'; c.lineWidth = 1.8; c.lineCap = 'round'; c.beginPath();
     if (kind === 'pass') c.setLineDash([5, 4]);
     if (kind === 'drv') { c.moveTo(4, 7); for (var x = 4; x <= 46; x += 2) c.lineTo(x, 7 + Math.sin(x / 2.4) * 3); c.lineTo(52, 7); } else { c.moveTo(4, 7); c.lineTo(52, 7); }
     c.stroke(); c.setLineDash([]);
@@ -134,7 +134,7 @@
   VIEWS.levels = function (sc, hud) {
     add(hud, backBtn(function () { go('home'); }), h('.ttl', { text: 'Challenges' }));
     var pr = prog(), nextId = null, stars = 0, k; BB.LEVELS.forEach(function (L) { if (!nextId && !pr[L.id]) nextId = L.id; }); for (k in pr) stars += pr[k];
-    add(hud, h('.sb', h('b', { text: '★ ' + stars, style: 'color:#ffc56b;font-size:16px' }), h('span.t', '/ ' + BB.LEVELS.length * 3)));
+    add(hud, h('.sb', h('b', { text: '★ ' + stars, style: 'font-size:16px' }), h('span.t', '/ ' + BB.LEVELS.length * 3)));
     BB.CHAPTERS.forEach(function (ch) {
       add(sc, h('div', h('.chap', h('h2', { text: ch.name }), h('span', { text: ch.note })), h('.lvgrid', BB.LEVELS.filter(function (L) { return L.ch === ch.n; }).map(function (L) {
         return h('button.lvt' + (unlocked(L) ? '' : '.lock') + (L.id === nextId ? '.next' : ''), { onclick: function () { levelSheet(L); } }, h('b', { text: L.id }), h('span', { text: L.name }), starRow(pr[L.id] || 0));
@@ -295,7 +295,7 @@
     var theirLast = G.calls && G.calls[1 - ME] && G.calls[1 - ME].length ? G.calls[1 - ME][G.calls[1 - ME].length - 1] : null, st = chal ? chalL().stages[G.chal.stage] : null, shown = st ? Math.min(st.clues.length, 1 + G.chal.miss) : 0;
     var cv = h('canvas'), stage = h('.stage', cv, h('.tl', h('span.pill.dark', { text: base.name }), chal ? h('span.pill.goal', { text: BB.goalText(st.goal, ids.map(tag)).replace(/\.$/, '') }) : null),
       h('.bl', { style: 'pointer-events:auto' }, chal ? h('button.pill.note', { onclick: scoutSheet }, 'Scout: ' + shown + (shown < st.clues.length ? ' of ' + st.clues.length : '') + ' clue' + (shown === 1 ? '' : 's')) : null, chal && G.chal.last ? h('span.pill', { style: 'color:' + (G.chal.last.ok ? 'var(--green)' : 'var(--red)'), text: G.chal.last.ok ? 'That worked. The defense changes.' : 'Missed. A new clue is up.' }) : !chal && theirLast ? h('span.pill.soft', { text: 'Their last defense: ' + C.callText(theirLast, ids) }) : null));
-    var shown2 = B.compile(base, true), hi = {}; if (ui.swapA != null) hi[ui.swapA] = '#f0832a';
+    var shown2 = B.compile(base, true), hi = {}; if (ui.swapA != null) hi[ui.swapA] = '#f4581c';
     var hand = h('.hand', h('.pc.new', { onclick: function () { openDraw(null); } }, svg(ICON.pencil), h('b', { text: 'Draw' })), mine.slice().reverse().concat(C.PLAYS).map(function (p) { return playCard(p, function (q) { ui.pid = q.id; ui.swapA = null; ui.keepScroll = hand.scrollLeft; render(); }, chal); }));
     var fb = fbGet(), lead = roles[0] ? tag(ids[perm[roles[0][0]]]) : tag(ids[perm[base.ball || 0]]);
     add(sc, stage, h('.dock', hand, h('.dkrow', dk('book', 'Plays', playsSheet, plays.length + ' plays'), dk('people', 'Lineup', lineupSheet, lead), dk('swap', 'If it breaks', backupSheet, C.byId(C.STYLES, fb.style).name), dk('pencil', 'Edit', function () { openDraw(base); }, base.mine ? 'Yours' : 'Make a copy')),

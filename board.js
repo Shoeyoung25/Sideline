@@ -4,11 +4,11 @@
 (function (root) {
   'use strict';
   var B = {}, E = root.BBEngine;
-  var INK = '#101826', GREY = '#8d96a1', PRINT = '#b4bcc6', BLUE = '#2457d6', RED = '#d8402f', GREEN = '#1f8f55', ORANGE = '#f0832a', BOARD = '#ffffff';
+  var INK = '#151b2b', GREY = '#8792a6', PRINT = '#151b2b', BLUE = '#151b2c', RED = '#151b2b', GREEN = '#f4581c', ORANGE = '#f4581c', BOARD = '#fbfcfd';
   B.COL = { ink: INK, blue: BLUE, red: RED, green: GREEN };
-  var HAND = '"Kalam", "Comic Relief", "Bradley Hand", "Marker Felt", "Comic Sans MS", cursive';
-  var PRINTF = '"Instrument Sans", "Helvetica Neue", Arial, sans-serif';
-  function label(ctx, txt, x, y, px, col) { ctx.save(); ctx.font = '600 ' + Math.round(px) + 'px ' + PRINTF; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; var w = ctx.measureText(txt).width + px * 0.9, hh = px * 1.5; ctx.fillStyle = 'rgba(255,255,255,0.88)'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - w / 2, y - hh / 2, w, hh, hh / 2); else ctx.rect(x - w / 2, y - hh / 2, w, hh); ctx.fill(); ctx.fillStyle = col || INK; ctx.fillText(txt, x, y + px * 0.05); ctx.restore(); }
+  var HAND = '"Big Shoulders Display", "Roboto Condensed", "Liberation Sans Narrow", "Arial Narrow", Impact, sans-serif';
+  var PRINTF = '"IBM Plex Mono", ui-monospace, Menlo, monospace';
+  function label(ctx, txt, x, y, px, col) { txt = String(txt).toUpperCase(); px = px * 0.86; ctx.save(); ctx.font = '600 ' + Math.round(px) + 'px ' + PRINTF; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; var w = ctx.measureText(txt).width + px * 0.8, hh = px * 1.45; ctx.fillStyle = BOARD; ctx.fillRect(x - w / 2, y - hh / 2, w, hh); ctx.fillStyle = col || INK; ctx.fillText(txt, x, y + px * 0.06); ctx.restore(); }
   B.DEPTH = 37; // feet of court shown, from the baseline out
 
   function fit(cv, wCss, hCss) {
@@ -23,8 +23,12 @@
   // ---------- the printed court ----------
   function court(ctx, V) {
     var X = V.X, Y = V.Y, s = V.s, d = V.depth || B.DEPTH;
-    ctx.save(); ctx.fillStyle = 'rgba(36,87,214,0.045)'; ctx.fillRect(X(-8), Y(0), 16 * s, 19 * s);
-    ctx.strokeStyle = PRINT; ctx.lineWidth = Math.max(1, s * 0.15); ctx.lineJoin = 'round';
+    ctx.save(); ctx.strokeStyle = 'rgba(74,144,205,0.38)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.rect(X(-8), Y(0), 16 * s, 19 * s); ctx.save(); ctx.clip(); for (var hk = -40; hk < 40; hk++) { ctx.moveTo(X(-8) + hk * s * 1.1, Y(0)); ctx.lineTo(X(-8) + hk * s * 1.1 + 19 * s, Y(19)); } ctx.stroke(); ctx.restore();
+    ctx.strokeStyle = 'rgba(21,27,43,0.5)'; ctx.fillStyle = 'rgba(21,27,43,0.55)'; ctx.font = '500 ' + Math.max(7, Math.round(s * 1.05)) + 'px ' + PRINTF; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.beginPath();
+    for (var tk = -25; tk <= 25; tk += 5) { ctx.moveTo(X(tk), Y(0)); ctx.lineTo(X(tk), Y(0) - s * (tk % 25 === 0 ? 0.9 : 0.55)); } ctx.stroke();
+    if (s > 5) { ctx.fillText("50'", X(0), Y(0) - s * 0.5); }
+    ctx.beginPath(); ctx.moveTo(X(0) - s * 0.8, Y(28)); ctx.lineTo(X(0) + s * 0.8, Y(28)); ctx.moveTo(X(0), Y(28) - s * 0.8); ctx.lineTo(X(0), Y(28) + s * 0.8); ctx.stroke();
+    ctx.strokeStyle = PRINT; ctx.lineWidth = Math.max(1, s * 0.13); ctx.lineJoin = 'miter';
     ctx.beginPath(); ctx.moveTo(X(-25), Y(d)); ctx.lineTo(X(-25), Y(0)); ctx.lineTo(X(25), Y(0)); ctx.lineTo(X(25), Y(d)); ctx.stroke();
     ctx.strokeRect(X(-8), Y(0), 16 * s, 19 * s);
     ctx.beginPath(); ctx.arc(X(0), Y(19), 6 * s, 0, Math.PI); ctx.stroke();
@@ -87,19 +91,17 @@
   }
   function magnet(ctx, x, y, r, col, label, o) {
     o = o || {}; ctx.save();
-    if (!o.flat && !o.ghost) { ctx.fillStyle = 'rgba(16,24,38,0.13)'; ctx.beginPath(); ctx.ellipse(x, y + r * 0.42, r * 0.95, r * 0.62, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, r * 1.13, 0, Math.PI * 2); ctx.fill(); }
-    
-    if (o.ghost) { ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, r * 0.14); ctx.setLineDash([r * 0.35, r * 0.3]); ctx.beginPath(); ctx.arc(x, y, r * 0.9, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); return; }
-    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-    
-    if (o.ring) { ctx.strokeStyle = o.ring; ctx.lineWidth = Math.max(1.5, r * 0.22); ctx.beginPath(); ctx.arc(x, y, r * 1.32, 0, Math.PI * 2); ctx.stroke(); }
-    ctx.fillStyle = '#fff'; ctx.font = '700 ' + Math.round(r * 1.1) + 'px ' + PRINTF; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    if (o.x) { ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.5, r * 0.26); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x - r * 0.42, y - r * 0.42); ctx.lineTo(x + r * 0.42, y + r * 0.42); ctx.moveTo(x + r * 0.42, y - r * 0.42); ctx.lineTo(x - r * 0.42, y + r * 0.42); ctx.stroke(); }
-    else if (label != null) ctx.fillText(String(label), x, y + r * 0.06);
+    if (o.ghost) { ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, r * 0.12); ctx.setLineDash([r * 0.3, r * 0.3]); ctx.beginPath(); ctx.arc(x, y, r * 0.9, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); return; }
+    ctx.fillStyle = BOARD; ctx.beginPath(); ctx.arc(x, y, r * 1.18, 0, Math.PI * 2); ctx.fill(); // knock the drawing out behind him
+    if (o.ring) { ctx.strokeStyle = o.ring; ctx.lineWidth = Math.max(1.5, r * 0.2); ctx.beginPath(); ctx.arc(x, y, r * 1.36, 0, Math.PI * 2); ctx.stroke(); }
+    if (o.x) { ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.4, r * 0.2); ctx.lineCap = 'butt'; ctx.beginPath(); ctx.arc(x, y, r * 0.92, 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = Math.max(1.6, r * 0.26); ctx.beginPath(); ctx.moveTo(x - r * 0.4, y - r * 0.4); ctx.lineTo(x + r * 0.4, y + r * 0.4); ctx.moveTo(x + r * 0.4, y - r * 0.4); ctx.lineTo(x - r * 0.4, y + r * 0.4); ctx.stroke(); ctx.restore(); return; }
+    var solid = col !== RED || col === BLUE; if (col === RED && col !== BLUE) solid = false;
+    if (solid) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); } else { ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.4, r * 0.2); ctx.beginPath(); ctx.arc(x, y, r * 0.92, 0, Math.PI * 2); ctx.stroke(); }
+    if (label != null) { ctx.fillStyle = solid ? BOARD : col; ctx.font = '800 ' + Math.round(r * 1.35) + 'px ' + HAND; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(label), x, y + r * 0.1); }
     ctx.restore();
   }
   function ball(ctx, x, y, r) { ctx.save(); ctx.fillStyle = ORANGE; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#8a3d05'; ctx.lineWidth = Math.max(1, r * 0.18); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x + r, y); ctx.stroke(); ctx.restore(); }
-  function write(ctx, txt, x, y, px, col, align, w) { ctx.save(); ctx.font = (w || 700) + ' ' + Math.round(px) + 'px ' + HAND; ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = px * 0.32; ctx.strokeStyle = BOARD; ctx.lineJoin = 'round'; ctx.strokeText(txt, x, y); ctx.fillStyle = col || INK; ctx.fillText(txt, x, y); ctx.restore(); }
+  function write(ctx, txt, x, y, px, col, align, w) { txt = String(txt).toUpperCase(); ctx.save(); ctx.font = '800 ' + Math.round(px) + 'px ' + HAND; ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = px * 0.32; ctx.strokeStyle = BOARD; ctx.lineJoin = 'round'; ctx.strokeText(txt, x, y); ctx.fillStyle = col || INK; ctx.fillText(txt, x, y); ctx.restore(); }
   B.magnet = magnet; B.write = write;
 
   // ---------- play diagrams ----------
@@ -163,7 +165,7 @@
   // where each defender stands in a zone: spots[j] for defender j, chase = { j: label } for a man who follows one player
   B.zoneView = function (cv, spots, names, wCss, chase, dp) {
     var depth = dp || 31, hCss = B.size(wCss, depth), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss, depth); V.depth = depth; ctx.clearRect(0, 0, wCss, hCss); court(ctx, V);
-    spots.forEach(function (p, j) { if (chase && chase[j] != null) return; ctx.fillStyle = 'rgba(36,87,214,0.07)'; ctx.beginPath(); ctx.arc(V.X(p[0]), V.Y(p[1]), V.s * 7, 0, Math.PI * 2); ctx.fill(); });
+    spots.forEach(function (p, j) { if (chase && chase[j] != null) return; ctx.strokeStyle = 'rgba(244,88,28,0.8)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(V.X(p[0]), V.Y(p[1]), V.s * 7, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); });
     spots.forEach(function (p, j) { var x = V.X(p[0]), y = V.Y(p[1]); magnet(ctx, x, y, V.s * 1.5, BLUE, j + 1); label(ctx, names[j] + (chase && chase[j] != null ? ' chases ' + chase[j] : ''), x, y + V.s * 2.6, Math.max(9.5, V.s * 1.3), INK); });
   };
 
@@ -191,7 +193,7 @@
       // marker ghosts: where the offense has just been
       if (!trail.length || i0 !== trail[trail.length - 1].f) { trail.push({ f: i0, p: P.slice(off * 5, off * 5 + 5).map(function (q) { return q.slice(); }), b: [bx, by] }); if (trail.length > 26) trail.shift(); }
       ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1.2, V.s * 0.26);
-      for (i = 0; i < 5; i++) { ctx.strokeStyle = 'rgba(22,24,29,0.22)'; ctx.beginPath(); trail.forEach(function (tr, k) { var q = tr.p[i]; if (k) ctx.lineTo(V.X(q[0]), V.Y(q[1])); else ctx.moveTo(V.X(q[0]), V.Y(q[1])); }); ctx.stroke(); }
+      for (i = 0; i < 5; i++) { ctx.strokeStyle = 'rgba(74,144,205,0.6)'; ctx.beginPath(); trail.forEach(function (tr, k) { var q = tr.p[i]; if (k) ctx.lineTo(V.X(q[0]), V.Y(q[1])); else ctx.moveTo(V.X(q[0]), V.Y(q[1])); }); ctx.stroke(); }
       ctx.restore();
       // defenders under, offense over
       var mineOff = meta.mine === off;
@@ -208,7 +210,7 @@
       if (a[54] >= 0 && a[55] > 0) { // a shot is in the air: show who was on him and how close, so the result is no mystery
         if (shotSeen !== a[54] * 1000 + Math.floor(i0 / 30)) { shotSeen = a[54] * 1000 + Math.floor(i0 / 30); slowUntil = performance.now() + 620; shotFrom = P[a[54]].slice(); }
         var sx = V.X(shotFrom[0]), sy = V.Y(shotFrom[1]), cdi = a[56], cd = a[57] / 10;
-        ctx.save(); ctx.strokeStyle = 'rgba(240,131,42,0.55)'; ctx.setLineDash([V.s * 0.7, V.s * 0.7]); ctx.lineWidth = Math.max(1.2, V.s * 0.22); ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(V.X(0), V.Y(5.25)); ctx.stroke(); ctx.restore();
+        ctx.save(); ctx.strokeStyle = 'rgba(244,88,28,0.9)'; ctx.setLineDash([V.s * 0.7, V.s * 0.7]); ctx.lineWidth = Math.max(1.2, V.s * 0.22); ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(V.X(0), V.Y(5.25)); ctx.stroke(); ctx.restore();
         if (cdi >= 0) { var dq = P[cdi], dx = V.X(dq[0]), dy = V.Y(dq[1]), ux = sx - dx, uy = sy - dy, ul = Math.hypot(ux, uy) || 1; ux /= ul; uy /= ul; var hx0 = dx + ux * Math.min(ul - R * 0.9, R * 2.1), hy0 = dy + uy * Math.min(ul - R * 0.9, R * 2.1), tight = cd < 3.2;
           ctx.save(); ctx.strokeStyle = RED; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(2, V.s * 0.42); ctx.globalAlpha = tight ? 1 : 0.55; ctx.beginPath(); ctx.moveTo(dx + ux * R, dy + uy * R); ctx.lineTo(hx0, hy0); ctx.moveTo(hx0 - uy * R * 0.75, hy0 + ux * R * 0.75); ctx.lineTo(hx0 + uy * R * 0.75, hy0 - ux * R * 0.75); ctx.stroke(); ctx.restore();
           write(ctx, a[58] ? 'BLOCKED!' : tight ? 'hand in his face' : 'late contest', dx, dy - R * 2.0, Math.max(12, V.s * (a[58] ? 2.6 : 1.8)), RED); }
