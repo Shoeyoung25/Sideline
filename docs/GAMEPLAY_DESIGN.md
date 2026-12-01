@@ -239,7 +239,7 @@ Before this pass, bigs dominated and ball-handling stars played far under their 
 
 The engine's outcome numbers are protected: `tests/feel.js` replays 6,000 seeded possessions and compares them to `tests/feel-baseline.json`. Re-save the baseline only when Shu asks for a mechanics change.
 
-**Play editor.** "Swap two players" trades two players' spots without redrawing; every action, pass target and read follows the player. "Flip the play" mirrors it left to right. Both round-trip in `tests/editor.js`.
+**Play editor.** "Swap two players" trades two players' spots without redrawing; every action, pass target and read follows the player. "Flip the play" mirrors it left to right. Both round-trip in `tests/editor.js`. A cut, screen route or drive can be drawn free hand with as many curves as you like: the stroke is kept as up to six waypoints (Douglas-Peucker), the board draws a smooth line through them and the player runs that line (`setPath`). `tests/editor.js` draws an S-shaped cut and checks the player passes within 3 ft of every bend.
 
 **Coach reads per step.** The player who ends a step with the ball can be given an ordered list of looks (pass to a teammate, shoot, go to the rim). He checks them in order and takes the first one that is there. It only tells him where to look; it never makes a look better. Stored as an `opt` action on the step, owned by whoever holds the ball at its end, and kept in sync by the editor when the play changes.
 
@@ -283,7 +283,7 @@ Run these from the repo root:
 | `node tests/shotcall.js` | The coach's shot call: must means only that shot, try leans the mix |
 | `node tests/openman.js` | Players find great open looks, better readers more often, and passed-up open men are explained without flooding the feed |
 | `node tests/handoff.js` | Handoffs happen, the receiver dribbles on, the giver screens, cuts or rolls |
-| `python3 -m http.server 8765`, then `node tests/editor.js` | The play editor: draw a handoff, dribble out of it, screen after it |
+| `python3 -m http.server 8765`, then `node tests/editor.js` | The play editor: draw a handoff, dribble out of it, screen after it, a free-form cut with two curves |
 | `node tests/determinism.js` | Same seed, same possession, frame for frame |
 | `node tests/lvltest.js 60` | How clearable each challenge level is with the best and the median play |
 | `node tests/matrix.js 150`, then `python3 tests/settable.py` | Re-measures the play-versus-look table the computer coach uses. Rerun it after any engine change. |
