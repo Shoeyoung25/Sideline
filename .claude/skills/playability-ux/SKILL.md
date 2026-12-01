@@ -16,7 +16,7 @@ description: Rules for any player-facing change in Sideline (app.js, board.js, i
   - Offense: `VIEWS.off` shows a `.seg.late` "Best shot / Need a three" when `C.lateSpot(G)` says it is the final possession and you trail by 3+.
   - Defense: `VIEWS.def` shows "Straight / No threes" when you lead by 2 or 3 on the final possession. There is no Foul call (removed on Shu's request).
   - Play editor: after a handoff, Dribble at the handoff spot grabs the receiver and Screen or Cut grabs the giver. `tests/editor.js` drives it with real pointer drags.
-  - The yellow fill means the one decision that matters now.
+  - The orange fill means the one decision that matters now.
 - Result card (`VIEWS.watch`, `shotLine`): the quality meter, then "worth N pts" (`res.xp`), with and-ones, three-shot fouls and intentional fouls in words.
 - Coach's report (`coachReport`): points per trip, shot quality vs shot making for both sides, best call, best defense. It reads `G.hist[].xp`, `.st` and `.look`.
 
@@ -24,8 +24,8 @@ description: Rules for any player-facing change in Sideline (app.js, board.js, i
 Painted courts:
 - The court is the world.
 - One white tray holds the decision.
-- Orange is the ball only.
-- Yellow is your next tap.
+- Night navy is Sideline itself; basketball orange is the ball and every next tap.
+- Yellow only on the court canvas, as the spotlight on the ball handler.
 - Every pressable thing has a lip.
 - Archivo only.
 - Motion animates transform and opacity only.

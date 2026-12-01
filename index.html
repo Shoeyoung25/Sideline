@@ -5,7 +5,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Sideline</title>
-<meta name="theme-color" content="#0d5a5e">
+<meta name="theme-color" content="#0b1531">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -20,13 +20,14 @@
 /* SIDELINE: painted courts.
    The court is the world and fills the screen. The interface is equipment sitting on it: chips up top, one white tray at the bottom.
    Color has fixed jobs. Court paint (--out, --floor, --key, set per gym by board.js) = where you are. White = yours. Dark = theirs.
-   Orange = the ball. Yellow = the next tap. Nothing else gets a hue.
+   Basketball orange = the ball, and the ball is what you play: every next tap is orange. Night navy = Sideline itself (the front door, menus).
+   Yellow lives only on the court canvas, as the spotlight on the man with the ball. Nothing else gets a hue.
    Shape: everything pressable has a solid lip under it and sinks when pressed. Radii: 10 small, 16 controls, 24 trays. Grid: 4px.
    Type: Archivo only. Wide and black for names and calls, condensed for numbers, regular for sentences. */
 :root {
-  --out: #0d5a5e; --floor: #1e8f8a; --key: #f2684a; --arc: #187d79;
+  --out: #0b1531; --floor: #13234c; --key: #1c3270; --arc: #162956; --navy: #0b1531; --navy2: #13234c;
   --ink: #14151c; --ink2: #5d6070; --ink3: #9a9dab; --white: #fffdf8; --card: #f3f0e8; --lip: #d6d1c3; --line: #e6e2d6;
-  --go: #ffd23f; --go-d: #c79700; --ball: #ff7a1a; --blue: #c79700; --orange: #ff7a1a; --green: #15875a; --red: #cf3b25;
+  --go: #ff7a1a; --go-d: #c2500c; --go-soft: rgba(255,122,26,.32); --hi: #ffd23f; --ball: #ff7a1a; --blue: #c2500c; --orange: #ff7a1a; --green: #15875a; --red: #cf3b25;
   --f: "Archivo", "Roboto", "Helvetica Neue", Arial, sans-serif;
   --ease: cubic-bezier(.2,.8,.2,1); --spring: cubic-bezier(.3,1.6,.5,1); --quick: 120ms; --base: 220ms; --slow: 420ms;
 }
@@ -49,7 +50,7 @@ button { font-family: var(--f); cursor: pointer; touch-action: manipulation; }
 .sb .t { font: 800 9px/1 var(--f); letter-spacing: .08em; text-transform: uppercase; color: rgba(255,253,248,.62); padding: 0 6px; } .sb .t i, .sb .dash { display: none; }
 .sb b { font: 900 24px/1 var(--f); font-stretch: 78%; min-width: 34px; text-align: center; padding: 6px 5px 4px; border-radius: 10px; color: var(--white); font-variant-numeric: tabular-nums; transition: background-color var(--base), transform var(--base) var(--spring); }
 .sb b.me { background: var(--white); color: var(--ink); } .sb b.bump { background: var(--go); color: var(--ink); transform: scale(1.18); }
-.dots { display: flex; gap: 3px; } .dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,253,248,.3); display: block; } .dots i.d { background: var(--white); } .dots i.n { background: var(--go); box-shadow: 0 0 0 2.5px rgba(255,210,63,.3); }
+.dots { display: flex; gap: 3px; } .dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,253,248,.3); display: block; } .dots i.d { background: var(--white); } .dots i.n { background: var(--go); box-shadow: 0 0 0 2.5px var(--go-soft); }
 #hud .prog { display: none; }
 
 #screen { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 6px calc(14px + env(safe-area-inset-right)) calc(110px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); color: var(--white); }
@@ -164,11 +165,22 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
 .bid b { font: 900 21px/1 var(--f); font-stretch: 78%; min-width: 48px; display: flex; align-items: center; justify-content: center; background: var(--go); color: var(--ink); font-variant-numeric: tabular-nums; } .bid b.zero { background: var(--line); color: var(--ink3); }
 
 /* home: the wordmark is painted on the floor */
-.title { flex: 1; min-height: 0; display: flex; flex-direction: column; } .title .wm { flex: 0 0 auto; color: var(--white); font: 900 clamp(48px, 16.4vw, 78px)/.86 var(--f); font-stretch: 125%; text-align: center; letter-spacing: -.01em; padding: calc(18px + env(safe-area-inset-top)) 0 6px; text-shadow: 0 5px 0 rgba(0,0,0,.25); }
-.title .court { flex: 1; min-height: 0; overflow: hidden; background: var(--floor); } .title canvas { display: block; }
-.home { background: none; box-shadow: none; color: var(--white); margin-top: -150px; padding-top: 0; } .home .sub { text-align: center; font: 700 12.5px/1.2 var(--f); margin: -2px 0 2px; text-shadow: 0 2px 0 rgba(0,0,0,.25); }
-.menu { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 9px; } .menu .dk { background: var(--white); box-shadow: 0 5px 0 rgba(0,0,0,.3); padding: 11px 4px 10px; font-size: 12.5px; } .menu .dk:active { transform: translateY(5px); box-shadow: none; } .menu .dk svg { display: none; }
-.icons { display: flex; justify-content: center; gap: 2px; flex-wrap: wrap; } .home .btn.plain { color: rgba(255,253,248,.85); }
+.title { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.title .brand { flex: 0 0 auto; text-align: center; padding: calc(18px + env(safe-area-inset-top)) 16px 12px; }
+.title .wm { color: var(--white); font: 900 clamp(48px, 16.4vw, 78px)/.86 var(--f); font-stretch: 125%; letter-spacing: -.01em; margin: 0; text-shadow: 0 5px 0 rgba(0,0,0,.3); }
+.title .stripe { width: 56px; height: 6px; margin: 12px auto 0; border-radius: 3px; background: var(--ball); box-shadow: 0 3px 0 rgba(0,0,0,.3); animation: paint var(--slow) var(--ease) 120ms backwards; transform-origin: left; } /* the sideline, painted */
+@keyframes paint { from { transform: scaleX(0); } }
+.title .tagline { margin: 10px 0 0; font: 800 clamp(9.5px, 2.9vw, 11px)/1 var(--f); font-stretch: 108%; letter-spacing: .14em; white-space: nowrap; text-transform: uppercase; color: rgba(255,253,248,.58); }
+.title .court { flex: 1; min-height: 0; overflow: hidden; background: var(--floor); position: relative; } .title canvas { display: block; }
+.title .court::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(120% 60% at 50% 0%, rgba(255,253,248,.09), transparent 70%); } /* arena lights over the floor */
+.title .court::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 62%; z-index: 1; pointer-events: none; background: linear-gradient(rgba(11,21,49,0), rgba(11,21,49,.82) 52%, var(--out) 74%); } /* the floor runs into the dark, so the menu sits on the arena */
+.home { background: none; box-shadow: none; color: var(--white); margin-top: -168px; padding-top: 0; gap: 10px; } .home .sub { text-align: center; font: 700 12.5px/1.2 var(--f); margin: -2px 0 2px; color: rgba(255,253,248,.78); }
+.home .btn.go { box-shadow: 0 6px 0 var(--go-d), 0 14px 30px rgba(255,122,26,.22); }
+.resume { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 4px; } .resume .lab { color: rgba(255,253,248,.62); white-space: nowrap; }
+.mini { display: flex; align-items: center; gap: 4px; background: rgba(0,0,0,.32); border-radius: 12px; padding: 3px; } .mini b { font: 900 18px/1 var(--f); font-stretch: 78%; min-width: 28px; text-align: center; padding: 5px 4px 3px; border-radius: 9px; font-variant-numeric: tabular-nums; } .mini b.me { background: var(--white); color: var(--ink); } .mini i { padding: 0 4px; font: 800 8.5px/1 var(--f); letter-spacing: .07em; text-transform: uppercase; font-style: normal; color: rgba(255,253,248,.6); }
+.menu { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 9px; } .menu .dk { background: var(--white); box-shadow: 0 5px 0 rgba(0,0,0,.34); padding: 11px 4px 10px; font-size: 12.5px; gap: 3px; } .menu .dk:active { transform: translateY(5px); box-shadow: none; } .menu .dk svg { color: var(--ball); width: 22px; height: 22px; stroke-width: 2.3; }
+.menu .pbar { display: block; width: 64%; height: 4px; border-radius: 2px; background: var(--line); margin-top: 3px; overflow: hidden; } .menu .pbar i { display: block; height: 100%; min-width: 4px; border-radius: 2px; background: var(--ball); }
+.icons { display: flex; justify-content: center; gap: 2px; flex-wrap: wrap; } .home .btn.plain { color: rgba(255,253,248,.78); }
 /* the big moments */
 .fin { text-align: center; padding: 34px 0 6px; } .fin p { color: rgba(255,253,248,.85); margin: 14px auto 0; max-width: 300px; }
 .stamp { display: inline-block; max-width: 100%; font: 900 min(46px, 11vw)/1 var(--f); font-stretch: 122%; color: var(--white); -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; text-shadow: 0 6px 0 var(--ink); transform: rotate(-4deg); animation: slam 520ms var(--spring) backwards; padding: 0 8px; }
@@ -186,7 +198,7 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
 .lvt { border: 0; border-radius: 14px; background: var(--card); color: var(--ink); padding: 10px 8px 9px; text-align: left; box-shadow: 0 4px 0 var(--lip); position: relative; transition: transform var(--quick), box-shadow var(--quick); } .lvt:active { transform: translateY(4px); box-shadow: none; }
 .lvt > b { display: block; font: 900 26px/.9 var(--f); font-stretch: 80%; } .lvt span { display: block; font: 700 10px/1.2 var(--f); color: var(--ink2); margin: 4px 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lvt.lock { background: none; box-shadow: inset 0 0 0 2px var(--line); color: var(--ink3); pointer-events: none; } .lvt.lock span { color: var(--ink3); } .lvt.lock .stars { visibility: hidden; }
-.lvt.next { background: var(--go); box-shadow: 0 4px 0 var(--go-d); animation: nudge 1.6s var(--ease) infinite; } .lvt.next span { color: var(--ink); } @keyframes nudge { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-4px); } }
+.lvt.next { background: var(--go); box-shadow: 0 4px 0 var(--go-d); animation: nudge 1.6s var(--ease) infinite; } .lvt.next span { color: var(--ink); } .lvt.next .stars { color: rgba(20,21,28,.34); } @keyframes nudge { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-4px); } }
 
 #overlay { position: fixed; inset: 0; z-index: 20; display: none; background: rgba(8,9,12,.6); align-items: flex-end; justify-content: center; } #overlay.show { display: flex; animation: fade var(--base); } @keyframes fade { from { opacity: 0; } }
 #overlay .sheet { width: 100%; max-width: 480px; max-height: 90%; overflow: auto; background: var(--white); color: var(--ink); border-radius: 26px 26px 0 0; padding: 12px 16px calc(20px + env(safe-area-inset-bottom)); animation: up var(--slow) var(--ease); position: relative; }
@@ -224,17 +236,27 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
   body:has(#screen.scene) .foot > div { max-width: 980px; }
   body:has(#screen.scene .dock.scroll) .foot > div { margin-right: 0; width: min(400px, 46%); border-radius: 24px 0 0 0; }
   /* home: the wordmark and its court on the left, the menu on the right */
-  #screen.scene > .title { flex: 1 1 auto; min-width: 0; } .title .wm { font-size: clamp(38px, 9vh, 64px); padding-top: calc(10px + env(safe-area-inset-top)); }
+  #screen.scene > .title { flex: 1 1 auto; min-width: 0; } .title .wm { font-size: clamp(38px, 9vh, 64px); } .title .brand { padding-top: calc(10px + env(safe-area-inset-top)); padding-bottom: 8px; } .title .tagline { display: none; } .title .court::after { display: none; }
   #screen.scene > .dock.home { margin: 0; flex: 0 0 340px; justify-content: center; background: none; box-shadow: none; }
   #overlay .sheet { max-height: 94%; }
   .dock .hint { display: block; min-height: 0; -webkit-line-clamp: unset; overflow: visible; }
 }
+/* first paint, before the game files arrive: the wordmark on the arena */
+.boot { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; } .boot b { font: 900 clamp(44px, 14vw, 72px)/.9 var(--f); font-stretch: 125%; text-transform: uppercase; color: var(--white); }
+.boot i { width: 56px; height: 6px; border-radius: 3px; background: var(--ball); animation: load 900ms var(--ease) infinite alternate; transform-origin: left; } @keyframes load { from { transform: scaleX(.25); } }
+/* the shot clock: orange and ticking in the last five */
+.stage .tr .pill.late { background: var(--ball); color: var(--ink); animation: tick 1s steps(2, jump-none) infinite; } @keyframes tick { 50% { transform: scale(1.1); } }
+/* final: one chip per trip */
+.trips { margin: 20px auto 0; max-width: 360px; } .trips .lab { color: rgba(255,253,248,.62); margin-bottom: 8px; }
+.chips2 { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; } .chips2 span { width: 26px; height: 26px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font: 900 14px/1 var(--f); font-stretch: 80%; animation: rise var(--base) var(--ease) backwards; }
+.chips2 .me { background: var(--ball); color: var(--ink); box-shadow: 0 3px 0 var(--go-d); } .chips2 .op { background: var(--white); color: var(--ink); box-shadow: 0 3px 0 rgba(0,0,0,.35); } .chips2 .none { box-shadow: inset 0 0 0 2px rgba(255,253,248,.28); } .chips2 .none.th { box-shadow: inset 0 0 0 2px rgba(255,253,248,.14); }
+.legend2 { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; font: 600 11px/1 var(--f); color: rgba(255,253,248,.7); } .legend2 span { display: inline-flex; align-items: center; gap: 5px; } .legend2 i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; } .legend2 i.me { background: var(--ball); } .legend2 i.op { background: var(--white); } .legend2 i.none { box-shadow: inset 0 0 0 1.5px rgba(255,253,248,.4); }
 </style>
 </head>
 <body>
 <div id="app">
   <header id="hud"></header>
-  <main id="screen"></main>
+  <main id="screen"><div class="boot"><b>Sideline</b><i></i></div></main>
 </div>
 <div id="overlay"></div>
 <script>
@@ -242,7 +264,7 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
    (bypassing the cache) which build is current, reloads if this page is older, and loads the game files
    under that build's name so a stale copy can never be used. */
 (function () {
-  var BUILD = 'Dec 1 01:07'; window.SIDELINE_BUILD = BUILD;
+  var BUILD = 'Dec 1 07:45'; window.SIDELINE_BUILD = BUILD;
   // Every file downloads at once and still runs in order (async = false), and nothing blocks the first paint.
   // The friend-game library starts first, so it has run before app.js needs it.
   function add(src) { var s = document.createElement('script'); s.src = src; s.async = false; document.body.appendChild(s); }
