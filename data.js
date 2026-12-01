@@ -308,6 +308,9 @@
       var midZ = 44 + (midP - 0.42) * 110 + (z.s2 + z.s3) * 45 + (ft - 0.75) * 70 + usg * 0.35 + (size <= 3 ? 2 : 0);
       r.ins = cl(r.ins * 0.45 + insZ * 0.55); r.mid = cl(r.mid * 0.5 + midZ * 0.5);
     }
+    // shot tendencies: where he actually takes his shots, so a volume shooter hunts threes and a slasher hunts the rim even when the numbers are close
+    var t3 = Math.min(0.75, Math.max(0.02, vol3 / Math.max(1, fga)));
+    r.t3 = t3; r.tr = z ? z.s0 * (1 - t3) / Math.max(0.05, z.s0 + z.s1 + z.s2 + z.s3) : (1 - t3) * (size >= 4 ? 0.55 : 0.4); r.tm = z ? (z.s2 + z.s3) * (1 - t3) / Math.max(0.05, z.s0 + z.s1 + z.s2 + z.s3) : (1 - t3) * 0.25;
     r.bpm = bpm; r.ppm = s.pts / Math.max(1, s.mp);
     return r;
   }
@@ -501,7 +504,7 @@
       r.pas = cl(c.vis + m.pas - M.vis); r.oiq = cl(c.vis + m.oiq - M.vis); r.pd = cl(c.per + m.pd - M.per); r.stl = cl(c.per + m.stl - M.per);
       r.rim = cl(c.rmd + m.rim - M.rmd); r.blk = cl(c.rmd + m.blk - M.rmd); r.diq = cl(Math.max(c.per + m.pd - M.per, c.rmd + m.rim - M.rmd) + m.diq - (m.pd + m.rim) / 2 - 6);
       r.reb = c.rbd; r.spd = c.spd; r.str = c.pwr; r.cmp = 78; r.vert = 75; r.wgt = Math.round(m.wgt + (c.pwr - M.pwr) * 2.2);
-      r.ft = Math.max(0.5, Math.min(0.93, (0.6 + (c.sht - 60) * 0.008) * 0.4 + (p.s.ft || 0.75) * 0.6 + 0.02)); r.ftr = Math.round(r.ft * 100); r.fta = Math.max(0, Math.min(10, (c.ins - 68) / 3)); // free throws: this season's real FT% (small samples, so blended with his shooting)
+      r.ft = Math.max(0.5, Math.min(0.93, (0.6 + (c.sht - 60) * 0.008) * 0.4 + (p.s.ft || 0.75) * 0.6 + 0.05)); r.ftr = Math.round(r.ft * 100); r.fta = Math.max(0, Math.min(10, (c.ins - 68) / 3)); // free throws: this season's real FT% (small samples, so blended with his shooting)
       r.ply = Math.round(r.hnd * 0.5 + r.pas * 0.5);
       p.traits = (got[p.id] || []).sort(function (a, b) { return a[0] - b[0]; }).slice(0, 2).map(function (x) { return x[1]; });
       r.b = {}; r.tn = {};
