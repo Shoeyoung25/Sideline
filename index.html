@@ -5,10 +5,10 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Sideline</title>
-<meta name="theme-color" content="#f4f5f1">
+<meta name="theme-color" content="#0c1322">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Sideline">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -150,6 +150,55 @@ input.txt:focus { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
 #overlay .sheet { width: 100%; max-width: 480px; max-height: 90%; overflow: auto; background: var(--board); border-radius: 24px 24px 0 0; padding: 10px 16px calc(18px + env(safe-area-inset-bottom)); animation: up .36s var(--ease); box-shadow: 0 -10px 40px rgba(16,24,38,.25); }
 #overlay .sheet::before { content: ""; display: block; width: 38px; height: 4px; border-radius: 2px; background: var(--print); margin: 0 auto 14px; }
 @keyframes up { from { transform: translateY(40px); opacity: 0; } }
+
+/* ---------- the game shell ----------
+   A dark arena around a lit whiteboard. The board is the stage: it sits edge to edge under the scoreboard and stays put
+   while the control deck scrolls beneath it. Controls are chunky and pressable. Light surfaces (cards, sheets) keep dark ink. */
+:root { --arena: #0c1322; --arena2: #141d31; --fg: #f1f4f9; --fg2: #9aa6ba; --go1: #ffa246; --go2: #f0832a; --go3: #a9540f; }
+body { background: #070b14; color: var(--fg); }
+#app { background-color: var(--arena); background-image: radial-gradient(120% 50% at 50% 0%, #1b2a4a 0%, rgba(12,19,34,0) 70%), radial-gradient(rgba(255,255,255,.035) 1px, transparent 1.2px); background-size: auto, 18px 18px; }
+.muted, .lab { color: var(--fg2); } .hero p { color: var(--fg2); } .hero h1 { color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.25); }
+.box, .pc, .tile, .result, .cvwrap, #overlay .sheet, .chip, .note, input.txt { color: var(--ink); }
+.box .muted, .box .lab, .result .muted, .sheet .muted, .sheet .lab, .cvwrap .muted, .pc .muted { color: var(--ink2); }
+.box, .result { border: 0; box-shadow: 0 1px 0 rgba(255,255,255,.5) inset, 0 10px 24px -14px rgba(0,0,0,.7); }
+#hud { background: rgba(12,19,34,.82); border-bottom: 1px solid rgba(255,255,255,.07); }
+#hud .ttl { color: var(--fg); } #hud .ttl small { color: var(--fg2); }
+#hud .back { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.1); color: #fff; box-shadow: none; }
+.sb { background: #050912; box-shadow: inset 0 0 0 1px rgba(255,255,255,.1), 0 6px 14px -6px rgba(0,0,0,.8); padding: 6px 12px; } .sb b { font-size: 21px; }
+.sb b.me { color: #8fb2ff; } .sb b.op { color: #ff9c90; } #hud .prog i { background: linear-gradient(90deg, var(--blue), #7ea6ff); }
+.seg { background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); } .seg button { color: var(--fg2); } .seg button.on { background: #fff; color: var(--ink); box-shadow: 0 2px 0 rgba(0,0,0,.25); }
+.box .seg, .sheet .seg { background: rgba(16,24,38,.07); box-shadow: none; } .box .seg button, .sheet .seg button { color: var(--ink2); } .box .seg button.on, .sheet .seg button.on { color: var(--ink); box-shadow: 0 1px 2px rgba(16,24,38,.14), 0 2px 6px -2px rgba(16,24,38,.14); }
+.chip { border: 0; box-shadow: 0 2px 0 rgba(0,0,0,.28); } .chip:active { transform: translateY(2px); box-shadow: none; } .chip.on { background: var(--blue); box-shadow: 0 2px 0 #153a95; } .chip.dash { border: 1.5px dashed rgba(255,255,255,.3); color: var(--fg2); box-shadow: none; }
+.sheet .chip, .box .chip { box-shadow: 0 0 0 1px var(--edge), 0 2px 0 rgba(16,24,38,.1); }
+.banner { color: #ff8f82; }
+/* chunky, pressable buttons */
+.btn { border: 0; border-radius: 16px; min-height: 54px; font-family: var(--disp); font-weight: 700; font-size: 17px; letter-spacing: -0.01em; box-shadow: 0 4px 0 #b9c1cc, 0 12px 20px -10px rgba(0,0,0,.6); transition: transform .07s, box-shadow .07s; }
+.btn:active { transform: translateY(4px); box-shadow: 0 0 0 #b9c1cc, 0 4px 10px -6px rgba(0,0,0,.6); }
+.btn.go { background: linear-gradient(var(--go1), var(--go2)); color: #2a1400; border: 0; box-shadow: 0 4px 0 var(--go3), 0 14px 26px -10px rgba(240,131,42,.7), inset 0 1px 0 rgba(255,255,255,.45); text-shadow: 0 1px 0 rgba(255,255,255,.3); }
+.btn.go:active { box-shadow: 0 0 0 var(--go3), 0 4px 10px -6px rgba(240,131,42,.6), inset 0 1px 0 rgba(255,255,255,.45); }
+.btn.plain { box-shadow: none; color: var(--fg2); font-family: var(--ui); font-weight: 600; font-size: 14px; min-height: 40px; background: none; } .btn.plain:active { transform: none; box-shadow: none; opacity: .6; }
+.sheet .btn.plain { color: var(--ink2); }
+.btn.sm { min-height: 36px; font-family: var(--ui); font-weight: 600; font-size: 13.5px; border-radius: 11px; box-shadow: 0 2px 0 #c3cad3; background: #eef1f4; } .btn.sm:active { transform: translateY(2px); box-shadow: none; }
+.foot > div { background: linear-gradient(rgba(12,19,34,0), rgba(12,19,34,.97) 36%); padding-top: 26px; }
+/* the stage: the board, edge to edge, pinned under the scoreboard */
+#screen > .cvwrap { position: sticky; top: calc(54px + env(safe-area-inset-top)); z-index: 4; margin: -18px -16px 0; border: 0; border-radius: 0 0 26px 26px; box-shadow: 0 18px 30px -18px rgba(0,0,0,.9), 0 2px 0 rgba(255,255,255,.08); background: linear-gradient(#ffffff, #f5f7fa); }
+#screen > .cvwrap + * { margin-top: 16px; }
+.hero + .cvwrap, #screen > .cvwrap.float { position: relative; top: 0; margin: 14px 4px 0; border-radius: 20px; transform: rotate(-1.2deg); box-shadow: 0 24px 40px -20px rgba(0,0,0,.9), 0 0 0 6px rgba(255,255,255,.06); }
+.cvhead h3 { color: var(--ink); }
+/* cards in the hand */
+.pc { border: 0; box-shadow: 0 3px 0 rgba(0,0,0,.3); } .pc.on { box-shadow: 0 0 0 3px var(--go2), 0 3px 0 rgba(0,0,0,.3); transform: translateY(-4px); } .pc.new { background: rgba(255,255,255,.06); border: 1.5px dashed rgba(255,255,255,.35); color: #fff; }
+.tile { border: 0; box-shadow: 0 3px 0 rgba(0,0,0,.3); } .tile:active { transform: translateY(2px); } .tile.key { background: #fff; box-shadow: 0 0 0 2px #7ea6ff, 0 3px 0 rgba(0,0,0,.3); }
+.note { box-shadow: 0 3px 0 rgba(0,0,0,.25); }
+.mode .ico { width: 52px; height: 52px; border-radius: 15px; } .mode .ico svg { width: 27px; height: 27px; } .mode h3 { font-size: 18px; }
+.box.tap { box-shadow: 0 4px 0 #b9c1cc, 0 14px 22px -12px rgba(0,0,0,.7); } .box.tap:active { transform: translateY(4px); box-shadow: 0 0 0 #b9c1cc; }
+.box.on { box-shadow: 0 0 0 3px var(--go2), 0 4px 0 #b9c1cc; } .sheet .box.tap { box-shadow: 0 0 0 1px var(--edge), 0 3px 0 rgba(16,24,38,.1); } .sheet .box.on { box-shadow: 0 0 0 2.5px var(--ink); }
+.lv .num { background: rgba(16,24,38,.06); } .stars { font-size: 17px; }
+.code { color: #fff; text-shadow: 0 3px 0 rgba(0,0,0,.3); } .cash { color: #5fe39a; } .big { color: #fff; }
+.sheet .big, .box .big { color: var(--ink); }
+.pbp { color: var(--fg); } .pbp .old { color: #5d6a80; }
+.result .q b { color: var(--ink); }
+#overlay .sheet { background: #f4f5f1; }
+.btn.plain.sm { background: none; box-shadow: none; color: var(--fg2); } .sheet .btn.plain.sm { color: var(--ink2); }
 </style>
 </head>
 <body>
@@ -165,7 +214,7 @@ input.txt:focus { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
    (bypassing the cache) which build is current, reloads if this page is older, and loads the game files
    under that build's name so a stale copy can never be used. */
 (function () {
-  var BUILD = 'Nov 30 18:48'; window.SIDELINE_BUILD = BUILD;
+  var BUILD = 'Nov 30 18:56'; window.SIDELINE_BUILD = BUILD;
   function load(v) {
     var files = ['data.js', 'levels.js', 'engine.js', 'coach.js', 'board.js', 'app.js'], i = 0;
     (function next() { if (i >= files.length) return; var s = document.createElement('script'); s.src = files[i++] + '?v=' + encodeURIComponent(v); s.onload = next; s.onerror = next; document.body.appendChild(s); })();

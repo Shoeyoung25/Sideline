@@ -167,6 +167,15 @@
     spots.forEach(function (p, j) { var x = V.X(p[0]), y = V.Y(p[1]); magnet(ctx, x, y, V.s * 1.5, BLUE, j + 1); label(ctx, names[j] + (chase && chase[j] != null ? ' chases ' + chase[j] : ''), x, y + V.s * 2.6, Math.max(9.5, V.s * 1.3), INK); });
   };
 
+  // who guards who, on the floor: their five in red, your defenders in blue next to them
+  B.matchView = function (cv, theirs, mine, match, wCss, hot) {
+    var depth = 34, hCss = B.size(wCss, depth), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss, depth), SP = [[0, 29], [-18, 21.5], [18, 21.5], [-21.5, 7], [9, 9]]; V.depth = depth; ctx.clearRect(0, 0, wCss, hCss); court(ctx, V);
+    SP.forEach(function (p, os) { var dj = match.indexOf(os), x = V.X(p[0]), y = V.Y(p[1]), l = Math.hypot(p[0], p[1] - 5.25) || 1, dx = V.X(p[0] - p[0] / l * 4.6), dy = V.Y(p[1] - (p[1] - 5.25) / l * 4.6);
+      ctx.strokeStyle = 'rgba(16,24,38,.18)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(dx, dy); ctx.stroke();
+      magnet(ctx, dx, dy, V.s * 1.35, BLUE, dj + 1, { ring: hot === dj ? ORANGE : null }); label(ctx, mine[dj], dx, dy - V.s * 2.35, Math.max(9, V.s * 1.2), BLUE);
+      magnet(ctx, x, y, V.s * 1.5, RED, os + 1); label(ctx, theirs[os], x, y + V.s * 2.6, Math.max(9.5, V.s * 1.3), RED); });
+  };
+
   // ---------- the recording player ----------
   var TAG = { 1: 'screened', 2: 'switch', 3: 'beats him', 4: 'cut off', 5: 'double!', 6: 'open', 7: 'denied', 8: 'trap!', 14: 'hot', 15: 'over him', 16: 'open lane!' };
   // rec: { frames: ['a,b,c', ...], log: [[frame, text, kind]], off }, meta: { names: [10], mine: 0|1, trait: function (i, code) }

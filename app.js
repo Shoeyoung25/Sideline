@@ -131,11 +131,11 @@
     add(hud, backBtn(function () { go('home'); }), h('.ttl', { text: 'Challenges' }));
     var pr = prog(), nextId = null; BB.LEVELS.forEach(function (L) { if (!nextId && !pr[L.id]) nextId = L.id; });
     BB.CHAPTERS.forEach(function (ch) {
-      add(sc, h('.sec', h('h2', h('span.under', { text: ch.name })), h('p.muted.small', { text: ch.note }),
+      add(sc, h('.sec', h('h2', { text: ch.name }), h('p.muted.small', { text: ch.note }), h('.box',
         BB.LEVELS.filter(function (L) { return L.ch === ch.n; }).map(function (L) {
           return h('.lv' + (unlocked(L) ? '' : '.lock') + (L.id === nextId ? '.next' : ''), { onclick: function () { startLevel(L.id); } }, h('.num', { text: L.id }),
             h('.nm', L.name, h('small', { text: goalLine(L) + ' · ' + L.tries + ' tries' })), starRow(pr[L.id] || 0));
-        })));
+        }))));
     });
   };
   function goalLine(L) { var tags = L.you.map(function (n) { return C.byName(n).tag; }); return L.stages.map(function (s) { return BB.goalText(s.goal, tags).replace(/\.$/, ''); }).join(', then '); }
@@ -278,12 +278,6 @@
     var base = findPlay(ui.pid), perm = permFor(base), ids = G.teams[ME], names = perm.map(function (s) { return tag(ids[s]); }), roles = C.ROLES[base.id] || [], mineHist = G.hist.filter(function (x) { return x.off === ME; });
     hudGame(hud, chal ? chalL().id + ' ' + chalL().name : 'Your ball');
     if (G.mode === 'friend' && net.pend[ME]) { add(sc, waitBox('Your play is in.', 'When the other coach sets a defense, it plays out. Come back any time to watch.')); return; }
-    add(sc, h('div', h('h2', { text: chal ? BB.goalText(chalL().stages[G.chal.stage].goal, ids.map(tag)) : 'Call your play' }), chal ? h('.lab', { text: situation(), style: 'margin-top:4px' }) : lastLine()));
-    if (chal) {
-      var st = chalL().stages[G.chal.stage], shown = Math.min(st.clues.length, 1 + G.chal.miss);
-      if (G.chal.last) add(sc, h('.banner', { style: 'color:' + (G.chal.last.ok ? 'var(--green)' : 'var(--red)'), text: G.chal.last.ok ? 'That worked. Next step: the defense changes.' : 'Not what you needed. A new clue is up.' }));
-      add(sc, h('div', st.clues.slice(0, shown).map(function (c, i) { return h('.note' + (i % 2 ? '.blue' : ''), h('b', { text: 'Scout: ' }), c); }), shown < st.clues.length ? h('p.muted.small', { text: (st.clues.length - shown) + ' more clue' + (st.clues.length - shown === 1 ? '' : 's') + ' if this try misses.', style: 'margin:8px 2px 0' }) : null));
-    }
     // the board: the play as called, with your players on it
     var theirLast = G.calls && G.calls[1 - ME] && G.calls[1 - ME].length ? G.calls[1 - ME][G.calls[1 - ME].length - 1] : null;
     var cv = h('canvas'), wrap = h('.cvwrap', h('.cvhead', h('h3', { text: base.name }), h('button.btn.sm', { onclick: function () { openDraw(base); } }, svg(ICON.pencil), 'Edit')), cv);
@@ -306,7 +300,14 @@
       if (ro) { var dj = theirLast && theirLast.match ? theirLast.match.indexOf(slot) : slot, d = C.P(G.teams[1 - ME][dj < 0 ? slot : dj]), e = C.edge(p, d)[0]; if (e) { sub = e[1] > 0 ? e[0] + ' than ' + d.tag : e[0] === 'smaller' ? 'smaller than ' + d.tag : d.tag + ' has him'; cls = e[1] > 0 ? '.good' : '.bad'; } }
       return h('.tile' + (ro ? '.key' : ''), { onclick: function () { pickSpot(base, k, ro ? ro[1] : 'Spot ' + (k + 1)); } }, h('span.mag.sm', { text: slot + 1 }), h('b', { text: p.tag }), h('small' + cls, { text: sub }));
     }));
-    add(sc, h('div', wrap, tiles, h('p.small.muted', { text: (base.note ? base.note + ' ' : '') + 'Tap a name to change who plays that spot.', style: 'margin:8px 2px 0' })));
+    add(sc, wrap);
+    add(sc, h('div', h('h2', { text: chal ? BB.goalText(chalL().stages[G.chal.stage].goal, ids.map(tag)) : 'Call your play' }), chal ? h('.lab', { text: situation(), style: 'margin-top:4px' }) : lastLine()));
+    if (chal) {
+      var st = chalL().stages[G.chal.stage], shown = Math.min(st.clues.length, 1 + G.chal.miss);
+      if (G.chal.last) add(sc, h('.banner', { style: 'color:' + (G.chal.last.ok ? 'var(--green)' : 'var(--red)'), text: G.chal.last.ok ? 'That worked. Next step: the defense changes.' : 'Not what you needed. A new clue is up.' }));
+      add(sc, h('div', st.clues.slice(0, shown).map(function (c, i) { return h('.note' + (i % 2 ? '.blue' : ''), h('b', { text: 'Scout: ' }), c); }), shown < st.clues.length ? h('p.muted.small', { text: (st.clues.length - shown) + ' more clue' + (st.clues.length - shown === 1 ? '' : 's') + ' if this try misses.', style: 'margin:8px 2px 0' }) : null));
+    }
+    add(sc, h('div', tiles, h('p.small.muted', { text: (base.note ? base.note + ' ' : '') + 'Tap a name to change who plays that spot.', style: 'margin:8px 2px 0' })));
     // plays: yours first, then the playbook sorted by what the play does
     var tab = ui.tab || 'mine', grp = ui.grp || 'all';
     function card(p) {
@@ -401,7 +402,7 @@
         add(finEl, h('.sec', h('h3', { text: 'When the play ends, ' + names[ed.endHolder()] }), h('.seg', [['read', 'Reads it'], ['shoot', 'Shoots'], ['rim', 'Goes to the rim']].map(function (o) { return h('button' + (fin === o[0] ? '.on' : ''), { text: o[1], onclick: function () { p.fin = o[0]; ed.draw(); refresh(ed); } }); })),
           h('p.small.muted', { style: 'margin:8px 2px 0', text: fin === 'read' ? 'He takes what the defense gives: the shot, the drive or the open man.' : fin === 'shoot' ? 'A shot the play was drawn for is taken in rhythm and goes in more often. If he is smothered, the play breaks down.' : 'He attacks the basket and finishes if it is there.' }))); }
     }
-    add(sc, nameIn, wrap, stepsEl, say, toolsEl, msgEl, ctxEl, finEl);
+    add(sc, wrap, stepsEl, say, toolsEl, msgEl, ctxEl, finEl, h('.sec', h('.lab', { text: 'Name' }), h('div', { style: 'margin-top:6px' }, nameIn)));
     setTimeout(function () { ed = B.editor(cv, p, { step: ui.drawStep, nums: [1, 2, 3, 4, 5], names: names, defs: G.mode === 'chal' ? chalDefs(p, [0, 1, 2, 3, 4]) : null, onChange: function (api) { msgEl.textContent = ''; refresh(api); }, onTool: function () { refresh(ed); }, onMsg: function (t) { msgEl.textContent = t; } }); refresh(ed); ui.ed = ed; }, 0);
     foot(btn('Walk through', function () { if (ed) ed.walk(); }, '.side'),
       btn('Save', function () {
@@ -417,15 +418,15 @@
     var call = ui.call, mine = G.teams[ME], theirs = G.teams[1 - ME]; call.cover = call.cover || 'drop'; call.zone = call.zone || 'z23';
     hudGame(hud, 'Their ball');
     if (G.mode === 'friend' && net.pend[ME]) { add(sc, waitBox('Your defense is set.', 'When the other coach calls a play, it plays out. Come back any time to watch.')); return; }
-    add(sc, h('div', h('h2', { text: 'Set your defense' }), lastLine()));
+    var sv = h('canvas'), sw = h('.cvwrap', sv); add(sc, sw, h('div', h('h2', { text: 'Set your defense' }), lastLine()));
+    setTimeout(function () { var w = sw.clientWidth || 340; if (call.sch === 'zone') { var pz = C.defPlan(call, mine), cz = {}; if (pz.zone.man) for (var jz in pz.zone.man) cz[jz] = tag(theirs[pz.zone.man[jz]]); B.zoneView(sv, pz.zone.spots, mine.map(tag), w, cz); } else B.matchView(sv, theirs.map(tag), mine.map(tag), call.match, w, ui.swap); }, 0);
     var cur = C.byId(C.SCHEMES, call.sch), zone = call.sch === 'zone', box1 = zone && call.zone === 'box1';
     function seg(list, val, fn) { return h('.seg', list.map(function (s) { return h('button' + (val === s.id ? '.on' : ''), { text: s.name, onclick: function () { fn(s.id); buzz(); render(); } }); })); }
     var opt = null;
     if (call.sch === 'man') opt = h('.box', h('.lab', { text: 'On ball screens' }), h('div', { style: 'margin-top:8px' }, seg(C.COVERS, call.cover, function (v) { call.cover = v; })), h('p.small.muted', { text: C.byId(C.COVERS, call.cover).note, style: 'margin:8px 2px 0' }));
     else if (zone) {
-      var zc = h('canvas'), zw = h('.cvwrap', { style: 'box-shadow:none;margin-top:10px' }, zc); if (box1 && call.chase == null) { var st = 0; theirs.forEach(function (pid, i) { if (C.P(pid).r.ovr > C.P(theirs[st]).r.ovr) st = i; }); call.chase = st; }
-      opt = h('.box', h('.lab', { text: 'Shape' }), h('div', { style: 'margin-top:8px' }, seg(C.ZONES, call.zone, function (v) { call.zone = v; })), h('p.small.muted', { text: C.byId(C.ZONES, call.zone).note, style: 'margin:8px 2px 0' }), zw);
-      setTimeout(function () { var pd = C.defPlan(call, mine), ch = {}; if (pd.zone.man) for (var j in pd.zone.man) ch[j] = tag(theirs[pd.zone.man[j]]); B.zoneView(zc, pd.zone.spots, mine.map(tag), zw.clientWidth || 300, ch); }, 0);
+      var zw = null; if (box1 && call.chase == null) { var st = 0; theirs.forEach(function (pid, i) { if (C.P(pid).r.ovr > C.P(theirs[st]).r.ovr) st = i; }); call.chase = st; }
+      opt = h('.box', h('.lab', { text: 'Shape' }), h('div', { style: 'margin-top:8px' }, seg(C.ZONES, call.zone, function (v) { call.zone = v; })), h('p.small.muted', { text: C.byId(C.ZONES, call.zone).note, style: 'margin:8px 2px 0' }));
     }
     add(sc, h('.sec', h('h3', { text: 'Scheme' }), seg(C.SCHEMES, call.sch, function (v) { call.sch = v; }), h('p.small.muted', { text: cur.note, style: 'margin:8px 2px 0' }), opt));
     add(sc, h('.sec', h('.row', h('h3.grow', { text: zone ? 'Their five' : 'Who guards who' }), zone ? null : btn('Best fit', function () { call.match = C.bestMatch(mine, theirs); ui.swap = null; render(); }, '.sm')),
@@ -483,7 +484,7 @@
     hudGame(hud, mineOff ? 'Your ball' : 'Their ball');
     var hs = $('#hud .sb'); if (hs && G.mode !== 'chal') { hs.querySelector('.me').textContent = rep.pre[ME]; hs.querySelector('.op').textContent = rep.pre[1 - ME]; }
     var cv = h('canvas'), clock = h('.clock'), wrap = h('.cvwrap', cv, clock), pbp = h('.pbp'), lines = [];
-    add(sc, h('p', { style: 'font-weight:600;margin:0 2px', text: (mineOff ? 'You: ' : who(rep.off) + ': ') + rep.pname + (rep.dtxt && G.mode !== 'chal' ? '  vs  ' + rep.dtxt : '') }), wrap, pbp);
+    add(sc, wrap, h('p', { style: 'font-weight:600;margin:14px 2px 0', text: (mineOff ? 'You: ' : who(rep.off) + ': ') + rep.pname + (rep.dtxt && G.mode !== 'chal' ? '  vs  ' + rep.dtxt : '') }), pbp);
     function showLog() { pbp.innerHTML = ''; lines.slice(-2).forEach(function (l, i, a) { add(pbp, h('div' + (i < a.length - 1 ? '.old' : ''), { text: l })); }); }
     function finish() {
       var good = (r.pts > 0) === mineOff, txt = r.pts > 0 ? '+' + r.pts : r.type === 'to' ? (r.label === 'Steal' ? 'Stolen' : r.label === 'Shot clock' ? 'No shot' : 'Turnover') : 'No good';
@@ -491,7 +492,7 @@
       if (hs && G.mode !== 'chal') { hs.querySelector('.me').textContent = rep.pre[ME] + (mineOff ? r.pts : 0); hs.querySelector('.op').textContent = rep.pre[1 - ME] + (mineOff ? 0 : r.pts); }
       var sh = r.shot, sl = shotLine(rep), three = sh && sh.type === 'three';
       add(sc, h('.result', sh && !sh.foul ? [h('.q', h('b', { text: sh.pm + '%' }), h('span', { style: 'color:' + (sh.pm >= (three ? 35 : 50) ? 'var(--green)' : 'var(--red)'), text: three ? (sh.pm >= 42 ? 'Great look' : sh.pm >= 35 ? 'Good look' : sh.pm >= 29 ? 'Tough shot' : 'Bad shot') : (sh.pm >= 62 ? 'Great look' : sh.pm >= 50 ? 'Good look' : sh.pm >= 40 ? 'Tough shot' : 'Bad shot') }), h('span.muted', { style: 'font-weight:500', text: three ? 'three' : sh.type === 'rim' ? 'at the rim' : sh.type === 'short' ? 'in the paint' : 'mid-range' })),
-        h('.track', h('i', { style: 'left:calc(' + Math.max(2, Math.min(98, sh.pm)) + '% - 2px)' }))] : h('.q', h('b', { text: txt })), sl ? h('p', { text: sl }) : null));
+        h('.track', h('i', { style: 'left:calc(' + Math.max(2, Math.min(98, Math.round(30 + (three ? (sh.pm - 29) / 6 : (sh.pm - 40) / 10) * 20))) + '% - 2px)' }))] : h('.q', h('b', { text: txt })), sl ? h('p', { text: sl }) : null));
       var f = document.querySelector('.foot'); if (f) f.remove();
       foot(btn('Again', function () { render(); }, '.side'), btn(G.mode === 'chal' ? 'Continue' : G.phase === 'final' && G.mode !== 'friend' ? 'Final score' : 'Next', function () { var a = ui.after; ui.after = null; if (a) a(); }, '.go'));
     }
