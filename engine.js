@@ -214,7 +214,7 @@
         x = rc1 * 0.09 * bg(p, 'phy'); rc1 -= x; add(p, 'phy', x + 0.004 * bg(p, 'phy'));
         x = 0.02 * bg(n1, 'wal'); rc1 += x; add(n1, 'wal', x);
       }
-      var craft = clamp((r.ins * 0.4 + r.hnd * 0.6 - 82) / 40, 0, 0.3); // finishing craft: the guard's reverse, euro step and floater-touch layup get it around a hand that a straight-up finish does not
+      var craft = clamp((r.ins * 0.4 + r.hnd * 0.6 - 82) / 40, 0, 0.3) * (0.5 + 0.5 * clamp((E.SKFADE - P) / 0.35, 0, 1)); // a body takes half of it away: the reverse and the euro step still get around some of it // finishing craft: the guard's reverse, euro step and floater-touch layup get it around a hand that a straight-up finish does not
       cost = (rc1 + rc2) * (1 - craft); pm -= cost + (this.d && this.d.style === 'zone' ? E.ZRIM * (this.d.zlow || 1) : 0);
       if (p.dribbled && d1 < 4) pm += add(p, 'pos', 0.012 * bg(p, 'pos'));
       if (!p.dribbled) pm += add(p, 'ris', 0.016 * bg(p, 'ris'));
@@ -238,10 +238,11 @@
       var c = 0, pm0 = 0;
       if (P <= 0) c = -0.03;
       else { // a hand up costs a few points, a body in his chest costs a lot (NBA tracking: wide open threes go in about eight points more often than very tight ones)
-        c = Math.pow(P, 1.2) * (type === 'short' ? 0.6 : 1) * E.CONTEST - 0.03 * open;
+        c = (Math.pow(P, 1.2) * E.CONTEST + E.SMOT * clamp((P - 0.7) / 0.3, 0, 1)) * (type === 'short' ? 0.6 : 1) - 0.03 * open; // a body in his chest (smothered) costs extra on top of the hand
         var skr = type === 'three' ? r.three : type === 'mid' ? r.mid : (r.mid + r.ins) / 2; // shooting over a hand is a shooting skill: a quick, high release, and for a creator off the bounce, the handle to rise into it
-        c *= 1 - (p.dribbled ? clamp((skr * 0.6 + r.hnd * 0.4 - 78) / 50, 0, 0.35) : clamp((skr - 80) / 80, 0, 0.15));
-        x = c * 0.14 * bg(p, 'ded'); c -= x; add(p, 'ded', x);
+        var fade = clamp((E.SKFADE - P) / 0.35, 0, 1); // skill beats a hand, not a body: a quick release still gets over a contest, but the closer he is the less it helps, and smothered takes it away
+        c *= 1 - fade * (p.dribbled ? clamp((skr * 0.6 + r.hnd * 0.4 - 78) / 50, 0, 0.35) : clamp((skr - 80) / 80, 0, 0.15));
+        x = c * 0.14 * fade * bg(p, 'ded'); c -= x; add(p, 'ded', x);
         x = c * 0.25 * bg(n1, 'cha'); c += x; add(n1, 'cha', x);
         if (d1 < 5 && n1.r.hgt - r.hgt >= 3) pm0 += add(p, 'mini', 0.014 * bg(p, 'mini'));
       }
@@ -1571,7 +1572,7 @@
   };
 
   var E = { Sim: Sim, h2w: h2w, w2h: w2h, hoop: hoop, CW: CW, CL: CL, RIMY: RIMY, BADGE_IDS: BADGE_IDS, BADGE_BASE: 0.025, TO_K: 1.6, ZC: 0.008, ZRIM: 0.014, FREE: 0.05,
-    RIM0: 0.70, RIMC: 0.16, RIMK: 0.30, WALL: 0.3, TAG: 0.12, SHORT0: 0.47, MID0: 0.41, THREE0: 0.344, CORNER: 0.085, CONTEST: 0.155, PULLUP: 0.3, FOUL_RIM: 0.29, AND1: 0.4, TEND: 0.9, HAB3: 0.15, HABM: 0.07, KICK: 0, PLAYB: 0.1, BREAK: 1.3, CONT: 1.1, STICK: 0.25, OGATE: 0.85, OSLOPE: 0.004, OFLOOR: 0.78,
+    RIM0: 0.70, RIMC: 0.16, RIMK: 0.30, WALL: 0.3, TAG: 0.12, SHORT0: 0.47, MID0: 0.41, THREE0: 0.344, SKFADE: 0.9, SMOT: 0.04, CORNER: 0.085, CONTEST: 0.155, PULLUP: 0.3, FOUL_RIM: 0.29, AND1: 0.4, TEND: 0.9, HAB3: 0.15, HABM: 0.07, KICK: 0, PLAYB: 0.1, BREAK: 1.3, CONT: 1.1, STICK: 0.25, OGATE: 0.85, OSLOPE: 0.004, OFLOOR: 0.78,
     SPOTS: 3, SPOTCOST: 0.005, JUMP: 0.15, DENY: 0.08, DENYD1: 1.5, DENYRIM: 1.0, GAMBLE: 0.75, SCRSEE: 0.35, OVERPLAY: 0.09 }; // shot and foul constants, calibrated by tests/balance.js
   root.BBEngine = E;
   if (typeof module !== 'undefined') module.exports = E;

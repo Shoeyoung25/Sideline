@@ -52,7 +52,7 @@ console.log('\nMaking it: the shooter\'s own chance, then openness');
 const BB0 = E.BADGE_BASE, w3 = S3({}, {}, 8), t3 = S3({}, {}, 2.2); // the test strips badges; an average set of badges gives BADGE_BASE back
 ok(w3.pm + BB0 >= 0.37 && w3.pm + BB0 <= 0.43, 'a shooter of this game\'s average (80) makes a wide open three ' + ((w3.pm + BB0) * 100).toFixed(0) + '% before rhythm (NBA wide open: about 39%)');
 ok(S3({ three: 95 }, {}, 8).pm + BB0 >= 0.45, 'an elite shooter (95) makes a wide open three ' + ((S3({ three: 95 }, {}, 8).pm + BB0) * 100).toFixed(0) + '%');
-ok(w3.pm - t3.pm >= 0.07 && w3.pm - t3.pm <= 0.16, 'smothered costs ' + ((w3.pm - t3.pm) * 100).toFixed(0) + ' points off his wide open three (NBA tracking: about 9 points from wide open to very tight)');
+ok(w3.pm - t3.pm >= 0.07 && w3.pm - t3.pm <= 0.2, 'smothered costs ' + ((w3.pm - t3.pm) * 100).toFixed(0) + ' points off his wide open three (NBA tracking: about 9 points from wide open to very tight; Shu wants a body in his chest to hurt more, Dec 1)');
 ok(S3({ three: 95 }, {}, 3.5).pm > S3({ three: 60 }, {}, 3.5).pm + 0.1, 'at the same openness, the better shooter makes more');
 const wl = SR({}, {}, 8), tl = SR({}, { rim: 90, blk: 88, hgt: 85 }, 1.9);
 ok(wl.pm + BB0 >= 0.8, 'a wide open layup goes in ' + ((wl.pm + BB0) * 100).toFixed(0) + '% (never a coin flip)');
