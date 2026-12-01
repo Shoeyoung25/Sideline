@@ -9,8 +9,19 @@
     (m[2].match(/[.#][^.#]+/g) || []).forEach(function (t) { if (t[0] === '.') el.classList.add(t.slice(1)); else el.id = t.slice(1); });
     if (a && typeof a === 'object' && !a.nodeType && !Array.isArray(a)) { i = 2; for (k in a) { if (a[k] == null || a[k] === false) continue; if (k === 'text') el.textContent = a[k]; else if (k === 'html') el.innerHTML = a[k]; else if (k.slice(0, 2) === 'on') el[k] = a[k]; else if (k === 'style') el.style.cssText = a[k]; else el.setAttribute(k, a[k]); } }
     for (; i < arguments.length; i++) add(el, arguments[i]);
+    if (a && a.onclick && !a.nodeType && !Array.isArray(a) && !/^(BUTTON|A|INPUT|CANVAS)$/.test(el.tagName)) pressable(el); // only when the attributes said onclick, not a child that has one
     return el;
   }
+  // a tappable box that is not a <button> still has to be one for a keyboard and a screen reader: a role, a tab stop, Enter and Space
+  function pressable(el) { el.setAttribute('role', 'button'); el.tabIndex = 0; el.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target === el) { e.preventDefault(); el.click(); } }); return el; }
+  // a toggle says whether it is on, not just with its colour; runs after every change to the page
+  function ariaState(root) {
+    Array.prototype.forEach.call(root.querySelectorAll('.seg button, .pc, .box.tap, .chip'), function (el) { var on = el.classList.contains('on'); if (el.classList.contains('chip')) { if (on) el.setAttribute('aria-current', 'true'); else el.removeAttribute('aria-current'); } else el.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    Array.prototype.forEach.call(root.querySelectorAll('canvas:not([aria-label]):not([aria-hidden])'), function (cv) { cv.setAttribute('aria-hidden', 'true'); }); // decoration unless it was given words
+  }
+  var ariaQ = 0; if (window.MutationObserver) new MutationObserver(function () { if (ariaQ) return; ariaQ = 1; requestAnimationFrame(function () { ariaQ = 0; ariaState(document.body); }); }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  // one polite voice for screen readers: results and scores that would otherwise only be seen
+  function say(t) { var el = document.getElementById('say'); if (!el) return; el.textContent = ''; setTimeout(function () { el.textContent = t; }, 60); }
   function add1(el, c) { if (c == null || c === false) return; if (Array.isArray(c)) { c.forEach(function (x) { add1(el, x); }); return; } el.appendChild(c.nodeType ? c : document.createTextNode(String(c))); }
   function add(el) { for (var i = 1; i < arguments.length; i++) add1(el, arguments[i]); }
   function ls(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
@@ -49,15 +60,19 @@
   function go(v) { V = v; render(true); }
   function render(enter) {
     if (player && V !== 'watch') { player.stop(); player = null; }
-    var sc = $('#screen'), hud = $('#hud'); sc.innerHTML = ''; sc.className = ''; hud.innerHTML = ''; closeSheet(true);
+    var sc = $('#screen'), hud = $('#hud'), keepY = enter ? 0 : sc.scrollTop; sc.innerHTML = ''; sc.className = ''; hud.innerHTML = ''; closeSheet(true);
     var old = document.querySelector('.foot'); if (old) old.remove();
     var flip = !!G && (V === 'def' || (V === 'watch' && ui.rep && ui.rep.off !== ME)), gymId = gymNow(); B.theme(gymId, flip);
     (VIEWS[V] || VIEWS.home)(sc, hud);
     if (enter && G && ui.wasFlip != null && ui.wasFlip !== flip && (V === 'def' || V === 'off')) { var stg = sc.querySelector('.stage'); if (stg) { stg.classList.add('swing'); sfx('swing'); } }
     ui.wasFlip = G ? flip : null;
     fitText(document.getElementById('app'));
+    if (!enter && keepY) sc.scrollTop = keepY; // redrawn in place (a toggle, a status that came in): stay where you were
     if (enter) { sc.scrollTop = 0; sc.classList.add('enter'); setTimeout(function () { sc.classList.remove('enter'); }, 240); }
+    if (enter && booted) { var tt = document.querySelector('#hud .ttl') || document.querySelector('#screen h1'); if (tt) { tt.tabIndex = -1; try { tt.focus({ preventScroll: true }); } catch (e) { /* old browser */ } } } // a new screen: a screen reader starts at its title
+    booted = true;
   }
+  var booted = false;
   // a name that does not fit its box gets a smaller size, never cut off: Sideline's long names (Gilgeous-Alexander, Antetokounmpo) on the smallest phones
   function fitText(root) {
     Array.prototype.forEach.call(root.querySelectorAll('.tile b, .tile small, .dk small, .pill.dark, .p5 b'), function (el) {
@@ -77,9 +92,20 @@
   var GYM_OF = ['rec', 'annex', 'top', 'gym'];
   function gymNow() { if (G && G.mode === 'chal') return GYM_OF[(BB.level(G.chal.id).ch || 1) - 1] || 'rec'; if (G) return 'gym'; if (V === 'setup' || V === 'friend' || V === 'lobby') return 'gym'; return 'home'; }
   function foot() { var f = h('.foot', h('div')); for (var i = 0; i < arguments.length; i++) add(f.firstChild, arguments[i]); document.body.appendChild(f); return f; }
-  function btn(txt, fn, cls) { return h('button.btn' + (cls || ''), { text: txt, onclick: fn }); }
-  function sheet() { var o = $('#overlay'); o.innerHTML = ''; var s = h('.sheet'); for (var i = 0; i < arguments.length; i++) add(s, arguments[i]); o.appendChild(s); o.classList.add('show'); fitText(s); o.onclick = function (e) { if (e.target === o) closeSheet(); }; }
-  function closeSheet(quiet) { var o = $('#overlay'), was = o.classList.contains('show'); o.classList.remove('show'); o.innerHTML = ''; if (!quiet && was && !net.hold && (V === 'off' || V === 'def')) { render(); return; } if (!quiet && net.hold) { var d = net.hold; net.hold = null; onDoc(d); } }
+  function btn(txt, fn, cls, at) { var b = h('button.btn' + (cls || ''), { text: txt, onclick: fn }); if (at) for (var k in at) b.setAttribute(k, at[k]); return b; }
+  // a bottom sheet is a modal dialog: focus moves into it, the screen behind goes inert, Escape closes it, and focus goes back to what opened it
+  var opener = null;
+  function sheet() {
+    var o = $('#overlay'), wasOpen = o.classList.contains('show'); if (!wasOpen) opener = document.activeElement;
+    o.innerHTML = ''; var s = h('.sheet', { role: 'dialog', 'aria-modal': 'true', tabindex: '-1' }); for (var i = 0; i < arguments.length; i++) add(s, arguments[i]);
+    var hd = s.querySelector('h2'); if (hd) { hd.id = 'sheet-h'; s.setAttribute('aria-labelledby', 'sheet-h'); }
+    o.appendChild(s); o.classList.add('show'); behind(true); fitText(s); o.onclick = function (e) { if (e.target === o) closeSheet(); };
+    try { s.focus({ preventScroll: true }); } catch (e) { s.focus(); }
+  }
+  function behind(off) { var app = $('#app'), f = document.querySelector('.foot'); if (app) app.inert = off; if (f) f.inert = off; }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('#overlay').classList.contains('show')) { e.preventDefault(); closeSheet(); } });
+  function closeSheet(quiet) { var o = $('#overlay'), was = o.classList.contains('show'); o.classList.remove('show'); o.innerHTML = ''; behind(false);
+    if (was && opener && opener.isConnected && opener.focus) { try { opener.focus({ preventScroll: true }); } catch (e) { /* gone */ } } if (was) opener = null; if (!quiet && was && !net.hold && (V === 'off' || V === 'def')) { render(); return; } if (!quiet && net.hold) { var d = net.hold; net.hold = null; onDoc(d); } }
   function who(team) { return team === ME ? 'You' : G && G.mode === 'friend' ? 'Them' : 'CPU'; }
   var SV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
   var ICON = { back: SV + '<path d="M15 5l-7 7 7 7"/></svg>', chev: SV + '<path d="M9 5l7 7-7 7"/></svg>', play: SV + '<path d="M7 5l12 7-12 7z" fill="currentColor"/></svg>',
@@ -87,7 +113,8 @@
     board: SV + '<rect x="3" y="4" width="18" height="14" rx="2.5"/><path d="M7 8l3 3M10 8l-3 3"/><circle cx="15.5" cy="12.5" r="2"/><path d="M9 21h6"/></svg>',
     people: SV + '<circle cx="8.5" cy="8" r="3"/><path d="M2.5 19c.6-3.4 3-5 6-5s5.400 1.600 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.200c3 .1 4.900 1.500 5.500 4.300"/></svg>',
     book: SV + '<rect x="3" y="5" width="7" height="10" rx="1.500"/><rect x="8.500" y="7" width="7" height="10" rx="1.500" fill="#151b2b"/><rect x="14" y="9" width="7" height="10" rx="1.500" fill="#151b2b"/></svg>', swap: SV + '<path d="M4 9h13l-3.500-3.500M20 15H7l3.500 3.500"/></svg>', shield: SV + '<path d="M12 3l8 3v6c0 4.500-3.200 7.800-8 9-4.800-1.200-8-4.500-8-9V6z"/></svg>', ff: SV + '<path d="M4 6l8 6-8 6zM13 6l8 6-8 6z" fill="currentColor"/></svg>', skip: SV + '<path d="M5 5l10 7-10 7z" fill="currentColor"/><path d="M19 5v14"/></svg>', again: SV + '<path d="M4 12a8 8 0 108-8H6"/><path d="M9 1L6 4l3 3"/></svg>',
-    pencil: SV + '<path d="M4 20l1-4.500L16.500 4a2.100 2.100 0 013 3L8 18.500z"/><path d="M14.500 6l3 3"/></svg>', flag: SV + '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5" fill="currentColor" fill-opacity=".25"/></svg>', hoop: SV + '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3 3 3 9.800 0 12.800M18.400 5.600c-3 3-3 9.800 0 12.800"/></svg>', plus: SV + '<path d="M12 5v14M5 12h14"/></svg>' };
+    pencil: SV + '<path d="M4 20l1-4.500L16.500 4a2.100 2.100 0 013 3L8 18.500z"/><path d="M14.500 6l3 3"/></svg>', flag: SV + '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5" fill="currentColor" fill-opacity=".25"/></svg>', hoop: SV + '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3 3 3 9.800 0 12.800M18.400 5.600c-3 3-3 9.800 0 12.800"/></svg>', plus: SV + '<path d="M12 5v14M5 12h14"/></svg>', dots: SV + '<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg>',
+    list: SV + '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/></svg>' };
   var NOTE = { cut: '<svg viewBox="0 0 44 20" fill="none" stroke="#151b2b" stroke-width="2.4" stroke-linecap="round"><path d="M3 10h30"/><path d="M41 10l-9-5v10z" fill="#151b2b" stroke="none"/></svg>',
     scr: '<svg viewBox="0 0 44 20" fill="none" stroke="#151b2b" stroke-width="2.4" stroke-linecap="round"><path d="M3 10h34"/><path d="M38 3v14" stroke-width="3"/></svg>',
     drv: '<svg viewBox="0 0 44 20" fill="none" stroke="#151b2b" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l4-5 5 10 5-10 5 10 5-10 4 5h3"/><path d="M41 10l-9-5v10z" fill="#151b2b" stroke="none"/></svg>',
@@ -99,9 +126,9 @@
     var inGame = G && G.mode !== 'chal' && G.teams && G.phase !== 'auction';
     add(hud, backBtn(backFn || function () { leave(); }), h('.ttl', title || '', sub ? h('small', { text: sub }) : inGame ? h('small', { text: situation() }) : null));
     if (inGame) { var dots = []; if (G.total <= 24) for (var di = 0; di < G.total; di++) dots.push(h('i' + (di < G.pos ? '.d' : di === G.pos ? '.n' : '')));
-      add(hud, h('.sbw', h('.sb', h('span.t', 'You'), h('b.me', { text: G.score[ME], 'data-l': 'You' }), h('b.op', { text: G.score[1 - ME], 'data-l': who(1 - ME) }), h('span.t.op', who(1 - ME))), dots.length ? h('.dots', dots) : null)); }
+      add(hud, h('.sbw', { role: 'img', 'aria-label': 'Score: you ' + G.score[ME] + ', ' + who(1 - ME) + ' ' + G.score[1 - ME] + '. ' + situation() }, h('.sb', h('span.t', 'You'), h('b.me', { text: G.score[ME], 'data-l': 'You' }), h('b.op', { text: G.score[1 - ME], 'data-l': who(1 - ME) }), h('span.t.op', who(1 - ME))), dots.length ? h('.dots', dots) : null)); }
   }
-  function leave() { var chal = G && G.mode === 'chal'; if (G && G.mode === 'cpu') saveCpu(); if (net.ref) netClose(); G = null; go(chal ? 'levels' : 'home'); }
+  function leave() { var chal = G && G.mode === 'chal'; if (G && G.mode === 'cpu' && G.phase !== 'final') saveCpu(); if (net.ref) netClose(); G = null; go(chal ? 'levels' : 'home'); }
   function dk(ic, label, fn, small, dot) { return h('button.dk', { onclick: function () { buzz(); fn(); } }, svg(ICON[ic]), label, small ? h('small', { text: small }) : null, dot ? h('span.dot', { text: dot }) : null); }
   function fitBoard(stage) { // the biggest court that fits the stage
     var w = stage.clientWidth || 360, hg = (stage.clientHeight || 320) - (parseFloat(getComputedStyle(stage).paddingTop) || 0), depth = Math.max(27, Math.min(92, hg / (w / 53) - 2.5));
@@ -140,21 +167,21 @@
   function starRow(n) { return h('.stars', [1, 2, 3].map(function (i) { return i <= n ? h('b', { text: '★' }) : '☆'; })); }
   var VIEWS = {};
   VIEWS.home = function (sc) {
-    var pr = prog(), cleared = Object.keys(pr).length, saved = ls('sl2.game', null), turns = ls('sl2.turns', []), nextL = null, cv = h('canvas'), stars = 0, k;
+    var pr = prog(), cleared = Object.keys(pr).length, going = cpuGames(), saved = going[0] || null, turns = ls('sl2.turns', []), nextL = null, cv = h('canvas'), stars = 0, k;
     BB.LEVELS.forEach(function (L) { if (!nextL && !pr[L.id]) nextL = L; }); for (k in pr) stars += pr[k];
     sc.classList.add('scene');
     var yourMove = turns.filter(function (t) { return (ui.peek || {})[t.code] && ui.peek[t.code].go; }).length; if (turns.length) peek();
-    var resume = saved && saved.teams, total = BB.LEVELS.length * 3, title = h('.title', h('.brand', h('h1.wm', { text: 'Sideline' }), h('.stripe'), h('p.tagline', { text: 'Draw the play. Beat the defense.' })), h('.court', cv));
+    var resume = !!saved, nGoing = going.length + turns.length, total = BB.LEVELS.length * 3, title = h('.title', h('.brand', h('h1.wm', { text: 'Sideline' }), h('.stripe'), h('p.tagline', { text: 'Draw the play. Beat the defense.' })), h('.court', cv));
     function tile(ic, name, small, fn, extra) { return h('button.dk', { onclick: function () { buzz(); fn(); } }, svg(ICON[ic]), name, h('small', { text: small }), extra || null); }
     add(sc, title,
       h('.dock.home',
-        resume ? h('.resume', h('span.lab', { text: 'Your game' }), h('.mini', h('i', { text: 'You' }), h('b.me', { text: saved.score[0] }), h('b', { text: saved.score[1] }), h('i', { text: 'CPU' })), h('span.lab', { text: 'Trip ' + Math.min(saved.n, Math.floor(saved.pos / 2) + 1) + ' of ' + saved.n })) : null,
-        resume ? btn('Continue', function () { resumeCpu(); }, '.go') : btn(nextL ? 'Play ' + nextL.id : 'Play', function () { if (nextL) startLevel(nextL.id); else go('levels'); }, '.go'),
+        resume ? h('.resume', h('span.lab', { text: going.length > 1 ? 'Latest of ' + going.length : 'Your game' }), saved.teams ? h('.mini', { role: 'img', 'aria-label': 'You ' + saved.score[0] + ', CPU ' + saved.score[1] }, h('i', { text: 'You' }), h('b.me', { text: saved.score[0] }), h('b', { text: saved.score[1] }), h('i', { text: 'CPU' })) : null, h('span.lab', { text: saved.teams ? 'Trip ' + Math.min(saved.n, Math.floor(saved.pos / 2) + 1) + ' of ' + saved.n : 'Auction' })) : null,
+        resume ? btn('Continue', function () { resumeCpu(saved.gid); }, '.go') : btn(nextL ? 'Play ' + nextL.id : 'Play', function () { if (nextL) startLevel(nextL.id); else go('levels'); }, '.go'),
         resume ? null : h('.sub', { text: nextL ? nextL.name + ' · ' + B.GYMS[GYM_OF[(nextL.ch || 1) - 1]].name : 'Every gym cleared' }),
         h('.menu', tile('flag', 'Tour', '★ ' + stars + ' of ' + total, function () { go('levels'); }, h('span.pbar', h('i', { style: 'width:' + Math.round(stars / total * 100) + '%' }))),
-          tile('hoop', 'Quick game', resume ? 'In progress' : 'vs computer', function () { ui.setup = ui.setup || { lvl: 1, n: 7, teams: 'auction' }; go('setup'); }),
+          tile('hoop', 'Quick game', 'vs computer', function () { ui.setup = ui.setup || { lvl: 1, n: 7, teams: 'auction' }; go('setup'); }),
           tile('people', 'Friend', yourMove ? 'Your move' : turns.length ? turns.length + ' game' + (turns.length === 1 ? '' : 's') : 'Turn-based', function () { go('friend'); }, yourMove ? h('span.dot', { text: yourMove }) : null)),
-        h('.icons', btn('How it works', howSheet, '.plain.sm'), btn('Players', poolSheet, '.plain.sm'), btn(ls('sideline.sound', true) ? 'Sound on' : 'Sound off', function () { lsSet('sideline.sound', !ls('sideline.sound', true)); render(); }, '.plain.sm'))));
+        h('.icons', btn(nGoing ? 'Games · ' + nGoing : 'Games', function () { go('games'); }, '.plain.sm'), btn('How it works', howSheet, '.plain.sm'), btn('Players', poolSheet, '.plain.sm'), btn(ls('sideline.sound', true) ? 'Sound on' : 'Sound off', function () { lsSet('sideline.sound', !ls('sideline.sound', true)); render(); }, '.plain.sm'))));
     var wm = title.querySelector('.wm'), fitWm = function () { if (!wm.isConnected) return; wm.style.fontSize = ''; var fs = parseFloat(getComputedStyle(wm).fontSize), probe = h('span', { text: 'Sideline', style: 'font:inherit;font-stretch:inherit;text-transform:uppercase;white-space:nowrap;position:absolute;visibility:hidden' }); wm.appendChild(probe); var tw = probe.offsetWidth; probe.remove(); var room = wm.clientWidth - 28; if (tw > room) wm.style.fontSize = Math.floor(fs * room / tw) + 'px'; }; fitWm(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitWm);
     setTimeout(function () { var box = title.querySelector('.court'), w = box.clientWidth || 360, depth = Math.max(30, Math.min(92, (box.clientHeight || 400) / (w / 53) - 2.5)); var L = ['hpnr', 'pin', 'back', 'dho'].map(function (id) { return C.PLAYS.filter(function (p) { return p.id === id; })[0]; });
       B.inkOn(cv, L[0], w, { depth: depth, noName: true }, 620, L); }, 30); // the wordmark is already up top, so the floor stays clean under the menu
@@ -244,14 +271,43 @@
         h('p.muted.small', { text: st.teams === 'auction' ? '$20 each, three rounds of secret bids: four guards, four forwards, two big men. You leave each round with half of them.' : 'Two matched teams, position by position: two guards, two forwards and a big man each.' })));
     foot(btn(st.teams === 'auction' ? 'Open the auction' : 'Deal the teams', function () { startCpu(); }, '.go'));
   };
-  function newGame(mode, n, lvl, seed) { return { mode: mode, n: n, lvl: lvl, seed: seed, phase: 'auction', auc: null, teams: null, off: seed % 2, pos: 0, total: n * 2, score: [0, 0], hist: [], hot: {}, calls: [[], []] }; }
+  function newGame(mode, n, lvl, seed) { var now = Date.now(); return { mode: mode, gid: (mode === 'cpu' ? 'c' : 'f') + now.toString(36) + (seed % 1296).toString(36), at: now, n: n, lvl: lvl, seed: seed, phase: 'auction', auc: null, teams: null, off: seed % 2, pos: 0, total: n * 2, score: [0, 0], hist: [], hot: {}, calls: [[], []] }; }
   function startCpu() {
-    var st = ui.setup, seed = Math.floor(Math.random() * 1e9) + 1; ME = 0; G = newGame('cpu', st.n, st.lvl, seed); ui.perms = {}; ui.pid = null; ui.call = null; ui.bids = {};
+    var st = ui.setup, seed = Math.floor(Math.random() * 1e9) + 1; ME = 0; G = newGame('cpu', st.n, st.lvl, seed); G.deal = st.teams === 'deal'; ui.perms = {}; ui.pid = null; ui.call = null; ui.bids = {};
     if (st.teams === 'deal') { G.teams = C.deal(seed); G.phase = 'play'; saveCpu(); go('teams'); }
     else { G.auc = C.aucNew(seed); saveCpu(); go('auction'); }
   }
-  function saveCpu() { if (G && G.mode === 'cpu') lsSet('sl2.game', G.phase === 'final' ? null : G); }
-  function resumeCpu() { var s = ls('sl2.game', null); if (!s) return; G = s; ME = 0; ui.perms = {}; ui.pid = null; ui.call = null; ui.bids = {}; route(); }
+
+  // ---------- your games: computer games still going (several at once) and the history of finished ones, all on this phone ----------
+  var MAXCPU = 10, MAXLOG = 60, MAXTURNS = 20;
+  function cpuGames() {
+    var L = ls('sl2.games', null);
+    if (!Array.isArray(L)) { // first open after the update: the one game the old version kept carries over
+      L = []; var old = ls('sl2.game', null); if (old && old.phase && old.phase !== 'final') { old.gid = old.gid || 'c' + Date.now().toString(36); old.at = old.at || Date.now(); old.mode = 'cpu'; L.push(old); }
+      lsSet('sl2.games', L); lsSet('sl2.game', null);
+    }
+    return L.filter(function (g) { return g && g.gid && g.phase; }).sort(function (a, b) { return (b.up || b.at || 0) - (a.up || a.at || 0); });
+  }
+  function saveCpu() {
+    if (!G || G.mode !== 'cpu') return; G.up = Date.now(); if (!G.gid) { G.gid = 'c' + G.up.toString(36); G.at = G.up; }
+    var L = cpuGames().filter(function (g) { return g.gid !== G.gid; });
+    if (G.phase === 'final') logGame(G, 0); else L.unshift(G);
+    while (L.length > MAXCPU) logGame(endIt(L.pop()), 0); // too many going at once: the oldest is ended and kept in the history, never lost
+    lsSet('sl2.games', L);
+  }
+  function endIt(g) { g.phase = 'final'; g.ended = g.ended || { by: 0 }; return g; }
+  function dropCpu(gid) { lsSet('sl2.games', cpuGames().filter(function (g) { return g.gid !== gid; })); }
+  function resumeCpu(gid) { var L = cpuGames(), s = L.filter(function (g) { return !gid || g.gid === gid; })[0]; if (!s) return; G = s; G.mode = 'cpu'; ME = 0; ui.perms = {}; ui.pid = null; ui.call = null; ui.bids = {}; route(); }
+  function history() { var L = ls('sl2.log', []); return Array.isArray(L) ? L : []; }
+  // a finished game, kept small: the score, each trip, the scorers and both fives
+  function logGame(g, me, code) {
+    code = code || net.code; var id = g.gid || ('f-' + code + '-' + g.seed), a = g.score[me], b = g.score[1 - me], opp = g.mode === 'friend' ? 'Friend' : 'CPU';
+    function scorers(t) { var pts = [0, 0, 0, 0, 0]; g.hist.forEach(function (x) { if (x.off === t && x.whoSlot >= 0) pts[x.whoSlot] += x.pts; }); return g.teams ? g.teams[t].map(function (pid, i) { return [tag(pid), pts[i]]; }).filter(function (x) { return x[1] > 0; }).sort(function (x, y) { return y[1] - x[1]; }) : []; }
+    var rec = { id: id, mode: g.mode, opp: opp, code: g.mode === 'friend' ? code : null, lvl: g.lvl, n: g.n, deal: !!g.deal, at: g.at || null, end: Date.now(), score: [a, b],
+      res: g.ended ? 'ended' : a > b ? 'win' : a < b ? 'loss' : 'tie', endedBy: g.ended ? (g.ended.by === me ? 'you' : 'them') : null, trips: g.hist.map(function (x) { return [x.off === me ? 1 : 0, x.pts]; }),
+      sc: [scorers(me), scorers(1 - me)], five: g.teams ? [g.teams[me].map(tag), g.teams[1 - me].map(tag)] : null };
+    var L = history().filter(function (r) { return r.id !== id; }); L.unshift(rec); lsSet('sl2.log', L.slice(0, MAXLOG));
+  }
   function route() { // where a game in this state belongs
     if (!G) { go('home'); return; }
     if (G.phase === 'auction') go('auction'); else if (G.phase === 'final') go('final'); else go(G.off === ME ? 'off' : 'def');
@@ -268,7 +324,7 @@
     add(sc, h('.sec', h('h3', { text: 'On the block' }), h('div', C.aucOpen(A).map(function (pid) {
       var p = C.P(pid), b = bids[pid] || 0;
       function set(v) { v = Math.max(0, v); var t = {}; for (var q in bids) t[q] = bids[q]; t[pid] = v; if (!v) delete t[pid]; var err = C.aucCheck(A, ME, t); if (err && v > b) { ui.err = err; render(); return; } ui.err = ''; ui.bids = t; render(); }
-      return h('.box.lot', playerLine(p, { tail: h('.bid', h('button', { text: '−', onclick: function (e) { e.stopPropagation(); set(b - 1); } }), h('b' + (b ? '' : '.zero'), { text: '$' + b }), h('button', { text: '+', onclick: function (e) { e.stopPropagation(); set(b + 1); } })) }), miniGrid(p));
+      return h('.box.lot', playerLine(p, { tail: h('.bid', h('button', { text: '−', 'aria-label': 'Lower bid on ' + p.name, onclick: function (e) { e.stopPropagation(); set(b - 1); } }), h('b' + (b ? '' : '.zero'), { text: '$' + b, 'aria-label': 'Bid $' + b }), h('button', { text: '+', 'aria-label': 'Raise bid on ' + p.name, onclick: function (e) { e.stopPropagation(); set(b + 1); } })) }), miniGrid(p));
     }))));
     if (ui.err) add(sc, h('.banner', { text: ui.err }));
     foot(btn(n ? 'Lock in $' + sum : 'Bid nothing this round', function () { lockBids(); }, '.go'));
@@ -347,7 +403,7 @@
     if (G.mode === 'friend' && net.pend[ME]) { add(sc, waitBox('Your play is in.', 'When the other coach sets a defense, it plays out. Come back any time to watch.')); return; }
     sc.classList.add('scene');
     var theirLast = G.calls && G.calls[1 - ME] && G.calls[1 - ME].length ? G.calls[1 - ME][G.calls[1 - ME].length - 1] : null, st = chal ? chalL().stages[G.chal.stage] : null, shown = st ? Math.min(st.clues.length, 1 + G.chal.miss) : 0;
-    var cv = h('canvas'), stage = h('.stage', cv, h('.tl', h('span.pill.dark', { text: base.name })),
+    var cv = h('canvas', { role: 'img', 'aria-label': 'The court: ' + base.name + '. ' + names.map(function (n, k) { return n + ' at spot ' + (k + 1); }).join(', ') + '. Tap two players to swap them.' }), stage = h('.stage', cv, h('.tl', h('span.pill.dark', { text: base.name })),
       h('.bl', { style: 'pointer-events:auto' }, chal ? h('button.pill.note', { onclick: scoutSheet }, 'Scout: ' + shown + (shown < st.clues.length ? ' of ' + st.clues.length : '') + ' clue' + (shown === 1 ? '' : 's')) : null, chal && G.chal.last ? h('span.pill', { style: 'color:' + (G.chal.last.ok ? 'var(--green)' : 'var(--red)'), text: G.chal.last.ok ? 'That worked. The defense changes.' : 'Missed. A new clue is up.' }) : !chal && theirLast ? h('span.pill.soft', { text: 'Their last defense: ' + C.callText(theirLast, ids) }) : null));
     var shown2 = B.compile(base, true), hi = {}; if (ui.swapA != null) hi[ui.swapA] = '#ffd23f';
     var hand = h('.hand', h('.pc.new', { onclick: function () { openDraw(null); } }, svg(ICON.pencil), h('b', { text: 'Draw' })), mine.slice().reverse().concat(C.PLAYS).map(function (p) { return playCard(p, function (q) { ui.pid = q.id; ui.swapA = null; ui.keepScroll = hand.scrollLeft; render(); }, chal); }));
@@ -406,11 +462,6 @@
     sheet(h('h2', { text: label }), h('p.muted.small', { text: 'Who plays this spot in ' + base.name + '?' }),
       h('.box', ids.map(function (pid, slot) { var p = C.P(pid); return playerLine(p, { lead: h('span.mag' + (perm[k] === slot ? '' : '.ghost'), { text: slot + 1 }), onclick: function () { ui.perms[base.id] = C.swapPerm(perm, k, slot); lineupSheet(); } }); })));
   }
-  function goToSheet(fb) {
-    var ids = G.teams[ME], cur = fbFocus(fb);
-    sheet(h('h2', { text: 'Go-to man' }), h('p.muted.small', { text: 'Who gets the ball when the play is stopped?' }),
-      h('.box', ids.map(function (pid, slot) { return playerLine(C.P(pid), { lead: h('span.mag' + (cur === slot ? '' : '.ghost'), { text: slot + 1 }), onclick: function () { lsSet('sl2.fb', { style: fb.style, focus: slot }); closeSheet(true); render(); } }); })));
-  }
   function renameSheet(p) {
     var inp = h('input.txt', { value: p.name, maxlength: 22, style: 'font-size:17px;letter-spacing:0;text-transform:none' });
     sheet(h('h2', { text: 'Rename play' }), h('div', { style: 'margin-top:12px' }, inp), h('div', { style: 'margin-top:12px' }, btn('Save', function () { var L = myPlays(); L.forEach(function (q) { if (q.id === p.id) q.name = inp.value.trim() || q.name; }); savePlays(L); closeSheet(true); render(); }, '.go')));
@@ -452,7 +503,7 @@
     var p = ui.draw, ids = G.teams[ME], names = ids.map(tag), ed = null;
     add(hud, backBtn(function () { go('off'); }), h('.ttl', { text: 'Draw a play' }));
     var nameIn = h('input.txt', { value: p.name, maxlength: 22, style: 'font-size:17px;letter-spacing:0;text-transform:none', oninput: function () { p.name = this.value; } });
-    var stepsEl = h('.chips'), toolsEl = h('div'), cv = h('canvas'), wrap = h('.stage.fit', cv), say = h('p', { style: 'min-height:42px;margin:12px 2px 0;font-weight:600' }), ctxEl = h('div', { style: 'min-height:40px' }), finEl = h('div'), msgEl = h('.banner', { style: 'min-height:18px;margin:6px 2px 0' });
+    var stepsEl = h('.chips'), toolsEl = h('div'), cv = h('canvas', { role: 'img', 'aria-label': 'Drawing board. Drag from a player to draw his move.' }), wrap = h('.stage.fit', cv), say = h('p', { style: 'min-height:42px;margin:12px 2px 0;font-weight:600' }), ctxEl = h('div', { style: 'min-height:40px' }), finEl = h('div'), msgEl = h('.banner', { style: 'min-height:18px;margin:6px 2px 0' });
     var TOOLS = [['cut', 'Cut'], ['scr', 'Screen'], ['drv', 'Dribble'], ['pass', 'Pass'], ['ho', 'Handoff']];
     var HELP = { cut: 'Drag from a player without the ball to where he runs.', scr: 'Drag from a player to where he sets the screen. Screens are set before anyone else in the step moves.', drv: 'Drag from the man with the ball to where he dribbles.', pass: 'Drag from the man with the ball onto a teammate, or onto the spot the teammate is cutting to.', ho: 'Drag a teammate onto the man with the ball. He takes it as he runs past. Then drag him again to dribble on, and drag the man who handed it off to screen or cut. Left alone, he screens for him and then rolls or pops.' };
     function chip(txt, on, fn, ic) { return h('button.chip' + (on ? '.on' : ''), { onclick: fn }, ic ? svg(NOTE[ic]) : null, txt); }
@@ -494,7 +545,7 @@
     sc.classList.add('scene');
     var zone = call.sch === 'zone', box1 = zone && call.zone === 'box1', f = !zone && call.focus ? call.focus : null, hst = G.hist[G.hist.length - 1];
     if (box1 && call.chase == null) { var st = 0; theirs.forEach(function (pid, i) { if (C.P(pid).r.ovr > C.P(theirs[st]).r.ovr) st = i; }); call.chase = st; }
-    var cv = h('canvas'), stage = h('.stage', cv, h('.tl', h('span.pill.dark', { text: C.callText(call, theirs) })), h('.bl', hst ? h('span.pill.soft', { text: 'Last: ' + who(hst.off) + (hst.pts ? ' scored ' + hst.pts : ' came up empty') + (hst.off !== ME ? ' with ' + hst.name : '') }) : null));
+    var cv = h('canvas', { role: 'img', 'aria-label': 'The court: ' + C.callText(call, theirs) + (zone ? '' : '. ' + call.match.map(function (os, dj) { return tag(mine[dj]) + ' guards ' + tag(theirs[os]); }).join(', ')) }), stage = h('.stage', cv, h('.tl', h('span.pill.dark', { text: C.callText(call, theirs) })), h('.bl', hst ? h('span.pill.soft', { text: 'Last: ' + who(hst.off) + (hst.pts ? ' scored ' + hst.pts : ' came up empty') + (hst.off !== ME ? ' with ' + hst.name : '') }) : null));
     function seg(list, val, fn) { return h('.seg', list.map(function (s) { return h('button' + (val === s.id ? '.on' : ''), { text: s.name, onclick: function () { fn(s.id); buzz(); render(); } }); })); }
     var note = call.sch === 'man' ? C.byId(C.COVERS, call.cover).note : zone ? C.byId(C.ZONES, call.zone).note : C.byId(C.SCHEMES, call.sch).note;
     var ls = C.lateSpot(G), late = ls.final && ls.lead >= 2 && ls.lead <= 3, lopts = [{ id: '', name: 'Straight' }, { id: 'no3', name: 'No threes' }];
@@ -555,7 +606,7 @@
   function shotLine(rep) { // who took it and who was on him; the quality is on the meter above
     var r = rep.res, s = r.shot, ids = G.teams[0].concat(G.teams[1]), out = [];
     if (r.why) out.push('The play broke down: ' + r.why + '.');
-    if (r.type === 'to') out.push((r.label === 'Steal' ? 'Stolen' : r.label === 'Shot clock' ? 'The shot clock ran out' : r.label || 'Turnover') + '.');
+    if (r.type === 'to') { var tl = r.log.filter(function (l) { return l[2] === 'to'; }).pop(); out.push(tl ? String(tl[1]) : r.label === 'Shot clock' ? 'The shot clock ran out.' : r.label === 'Steal' ? 'They took it away.' : (r.label || 'Turnover') + '.'); } // the story of the turnover, not the headline again
     else if (s && s.foul && s.tank) out.push(tag(ids[r.who]) + ' was fouled' + (s.by ? ' by ' + s.by : '') + (s.and1 ? ', scored through it' : '') + (s.fta > 1 ? ', made ' + s.ftm + ' of ' + (s.fta - 1) + ',' : '') + ' and missed the last free throw on purpose' + (r.pts > (s.and1 ? s.pts : 0) + s.ftm ? ', and his team scored again off the rebound.' : '. The rebound did not come back.'));
     else if (s && s.and1) out.push(tag(ids[r.who]) + ' scored through the foul' + (s.by ? ' by ' + s.by : '') + (s.ftm ? ' and made the free throw.' : ', missed the free throw.'));
     else if (s && s.foul) out.push(tag(ids[r.who]) + ' was fouled' + (s.by ? ' by ' + s.by : '') + (s.type === 'three' ? ' on a three' : '') + ': ' + s.ftm + ' of ' + s.fta + ' free throws.');
@@ -565,8 +616,8 @@
   VIEWS.watch = function (sc, hud) {
     var rep = ui.rep, r = rep.res, ids = G.teams[0].concat(G.teams[1]), names = ids.map(tag), fast = ls('sl2.fast', false), mineOff = rep.off === ME;
     hudGame(hud, mineOff ? 'Your ball' : 'Their ball'); sc.classList.add('scene');
-    var hs = $('#hud .sb'); if (hs && G.mode !== 'chal') { hs.querySelector('.me').textContent = rep.pre[ME]; hs.querySelector('.op').textContent = rep.pre[1 - ME]; }
-    var cv = h('canvas'), clock = h('span.pill', { text: '' }), stage = h('.stage', cv, h('.tl', h('span.pill.dark', { text: String(rep.pname).replace(/\s*\(.*\)$/, '') })), h('.tr', clock));
+    var hs = $('#hud .sb'); if (hs && G.mode !== 'chal') { hs.querySelector('.me').textContent = rep.pre[ME]; hs.querySelector('.op').textContent = rep.pre[1 - ME]; } var sbw0 = $('#hud .sbw'); if (sbw0) sbw0.setAttribute('aria-label', 'Score before this trip: you ' + rep.pre[ME] + ', ' + who(1 - ME) + ' ' + rep.pre[1 - ME]);
+    var cv = h('canvas', { role: 'img', 'aria-label': 'The possession playing out. The story is read below.' }), clock = h('span.pill', { text: '', 'aria-hidden': 'true' }), stage = h('.stage', cv, h('.tl', h('span.pill.dark', { text: String(rep.pname).replace(/\s*\(.*\)$/, '') })), h('.tr', clock));
     // the tray during play: the matchup (their call against yours), a timeline of the possession, and the story so far
     var nF = Math.max(1, r.frames.length - 1), fill = h('i.fill'), ticks = r.log.filter(function (l) { return l[2] !== 'i'; }).map(function (l) { return h('b.k-' + l[2], { style: 'left:' + (Math.min(1, l[0] / nF) * 100).toFixed(1) + '%' }); }),
       tline = h('.tline', { 'aria-hidden': 'true' }, fill, ticks), feed = h('.feed', { 'aria-live': 'polite' }), lastP = -1,
@@ -582,6 +633,7 @@
       var scr = h('.scrawl.pop' + (good ? '.good' : '.bad') + (r.pts > 0 ? '' : '.word'), { text: txt }); add(stage, scr); var room = stage.clientWidth * 0.9, sw = scr.offsetWidth; if (sw > room) scr.style.fontSize = Math.floor(parseFloat(getComputedStyle(scr).fontSize) * room / sw) + 'px'; if (r.pts <= 0 && r.type === 'to') sfx('bad');
       if (hs && G.mode !== 'chal') { hs.querySelector('.me').textContent = rep.pre[ME] + (mineOff ? r.pts : 0); hs.querySelector('.op').textContent = rep.pre[1 - ME] + (mineOff ? 0 : r.pts); if (r.pts > 0) { var bm = hs.querySelector(mineOff ? '.me' : '.op'); bm.classList.add('bump'); setTimeout(function () { bm.classList.remove('bump'); }, 700); } }
       var sh = r.shot, sl = shotLine(rep), three = sh && sh.type === 'three';
+      var sA = rep.pre[ME] + (mineOff ? r.pts : 0), sB = rep.pre[1 - ME] + (mineOff ? 0 : r.pts); say(txt + '. ' + (sl || '') + (G.mode === 'chal' ? '' : ' Score: you ' + sA + ', ' + who(1 - ME) + ' ' + sB + '.')); var sbw = $('#hud .sbw'); if (sbw) sbw.setAttribute('aria-label', 'Score: you ' + sA + ', ' + who(1 - ME) + ' ' + sB);
       prog(1); dock.classList.remove('live'); dock.innerHTML = ''; add(dock, vs); feed.innerHTML = ''; feed.classList.remove('cut'); feed.classList.add('still');
       add(dock, h('.result', { style: 'margin:0' }, sh && !sh.foul ? [h('.q', h('b', { text: sh.pm + '%' }), h('span', { style: 'color:' + (sh.pm >= (three ? 35 : 50) ? 'var(--green)' : 'var(--red)'), text: three ? (sh.pm >= 42 ? 'Great look' : sh.pm >= 35 ? 'Good look' : sh.pm >= 29 ? 'Tough shot' : 'Bad shot') : (sh.pm >= 62 ? 'Great look' : sh.pm >= 50 ? 'Good look' : sh.pm >= 40 ? 'Tough shot' : 'Bad shot') }), h('span.muted', { style: 'font-weight:500', text: (three ? 'three' : sh.type === 'rim' ? 'at the rim' : sh.type === 'short' ? 'in the paint' : 'mid-range') + (r.xp != null ? ' · worth ' + r.xp.toFixed(1) + ' pts' : '') })),
         h('.track', h('i', { style: 'left:calc(' + Math.max(2, Math.min(98, Math.round(30 + (three ? (sh.pm - 29) / 6 : (sh.pm - 40) / 10) * 20))) + '% - 2px)' }))] : h('.q', h('b', { text: txt })), sl ? h('p', { text: sl }) : null),
@@ -602,22 +654,24 @@
     }, 0);
   };
   VIEWS.final = function (sc, hud) {
-    var a = G.score[ME], b = G.score[1 - ME], won = a > b; hudGame(hud, 'Final');
-    if (!ui.finalSfx) { ui.finalSfx = 1; sfx('buzzer'); setTimeout(function () { sfx(won ? 'win' : a === b ? 'good' : 'bad'); }, 650); if (won) confetti(); }
-    add(sc, h('.fin', h('h1.stamp' + (won ? '.win' : ''), { text: won ? 'You win' : a === b ? 'Tied' : 'You lose' }), h('.bigsb', h('div.me', h('small', { text: 'You' }), h('b', { text: a })), h('div', h('small', { text: who(1 - ME) }), h('b', { text: b }))), tripStrip()));
+    var a = G.score[ME], b = G.score[1 - ME], won = a > b && !G.ended; hudGame(hud, G.ended ? 'Ended early' : 'Final', null, G.ended ? (G.mode === 'friend' ? 'Game ' + net.code : 'vs CPU') : null);
+    if (!ui.finalSfx) { ui.finalSfx = 1; sfx('buzzer'); if (!G.ended) { setTimeout(function () { sfx(won ? 'win' : a === b ? 'good' : 'bad'); }, 650); if (won) confetti(); } say((G.ended ? 'Game ended. ' : won ? 'You win. ' : a === b ? 'Tied. ' : 'You lose. ') + 'You ' + a + ', ' + who(1 - ME) + ' ' + b + '.'); }
+    add(sc, h('.fin', h('h1.stamp' + (won ? '.win' : ''), { text: G.ended ? 'Ended early' : won ? 'You win' : a === b ? 'Tied' : 'You lose' }), h('.bigsb', h('div.me', h('small', { text: 'You' }), h('b', { text: a })), h('div', h('small', { text: who(1 - ME) }), h('b', { text: b }))),
+      G.ended ? h('p', { text: (G.ended.by === ME ? 'You ended this game' : 'The other coach ended this game') + (G.hist.length ? ' after ' + G.hist.length + ' trip' + (G.hist.length === 1 ? '' : 's') + '.' : ' before tip-off.') }) : null, tripStrip(tripsOf(G, ME), who(1 - ME))));
     // who scored
-    [ME, 1 - ME].forEach(function (t) { var pts = [0, 0, 0, 0, 0]; G.hist.forEach(function (x) { if (x.off === t && x.whoSlot >= 0) pts[x.whoSlot] += x.pts; });
+    if (G.teams && G.hist.length) [ME, 1 - ME].forEach(function (t) { var pts = [0, 0, 0, 0, 0]; G.hist.forEach(function (x) { if (x.off === t && x.whoSlot >= 0) pts[x.whoSlot] += x.pts; });
       add(sc, h('.sec', h('h3', { text: t === ME ? 'Your scorers' : 'Theirs' }), h('.box', pts.some(function (v) { return v > 0; }) ? G.teams[t].map(function (pid, i) { return [pid, pts[i]]; }).sort(function (x, y) { return y[1] - x[1]; }).filter(function (x) { return x[1] > 0; }).map(function (x) { return h('.pl', h('.nm', { text: C.P(x[0]).name, style: 'flex:1' }), h('.ov', { text: x[1] })); }) : h('p.muted.small', { text: 'Nobody scored.', style: 'margin:0' })))); });
     add(sc, coachReport());
-    if (G.mode === 'cpu') lsSet('sl2.game', null);
-    foot(btn('Home', function () { ui.finalSfx = 0; leave(); }, '.side'), G.mode === 'cpu' ? btn('New game', function () { ui.finalSfx = 0; G = null; go('setup'); }, '.go') : null);
+    if (G.mode === 'cpu') saveCpu(); else if (G.mode === 'friend') { logGame(G, ME); dropTurn(net.code); } // into the history
+    foot(btn('Home', function () { ui.finalSfx = 0; leave(); }, '.side'), G.mode === 'cpu' ? btn('New game', function () { ui.finalSfx = 0; G = null; go('setup'); }, '.go') : G.mode === 'friend' ? btn('New game', function () { ui.finalSfx = 0; leave(); go('friend'); }, '.go') : null);
   };
 
   // how the game went, one chip per trip: orange when you scored, white when they did, hollow when nobody did
-  function tripStrip() {
-    var L = G.hist.filter(function (x) { return x.off === 0 || x.off === 1; }); if (L.length < 2) return null;
-    return h('.trips', h('.lab', { text: 'Trip by trip' }), h('.chips2', L.map(function (x, i) { var mine = x.off === ME; return h('span' + (x.pts ? (mine ? '.me' : '.op') : '.none') + (mine ? '' : '.th'), { text: x.pts || '', style: 'animation-delay:' + (300 + i * 40) + 'ms', title: (mine ? 'You' : who(1 - ME)) + ': ' + x.pts }); })),
-      h('.legend2', h('span', h('i.me'), 'You scored'), h('span', h('i.op'), who(1 - ME) + ' scored'), h('span', h('i.none'), 'Empty trip')));
+  function tripsOf(g, me) { return g.hist.filter(function (x) { return x.off === 0 || x.off === 1; }).map(function (x) { return [x.off === me ? 1 : 0, x.pts]; }); }
+  function tripStrip(L, them) { // L: [mine 1 or 0, points] per trip
+    if (!L || L.length < 2) return null; var mp = 0, tp = 0; L.forEach(function (x) { if (x[0]) mp += x[1]; else tp += x[1]; });
+    return h('.trips', h('.lab', { text: 'Trip by trip' }), h('.chips2', { role: 'img', 'aria-label': L.length + ' trips. You scored on ' + L.filter(function (x) { return x[0] && x[1]; }).length + ' of ' + L.filter(function (x) { return x[0]; }).length + ', ' + them + ' on ' + L.filter(function (x) { return !x[0] && x[1]; }).length + ' of ' + L.filter(function (x) { return !x[0]; }).length + '.' }, L.map(function (x, i) { var mine = !!x[0]; return h('span' + (x[1] ? (mine ? '.me' : '.op') : '.none') + (mine ? '' : '.th'), { text: x[1] || '', style: 'animation-delay:' + (300 + i * 40) + 'ms', title: (mine ? 'You' : them) + ': ' + x[1] }); })),
+      h('.legend2', { 'aria-hidden': 'true' }, h('span', h('i.me'), 'You scored'), h('span', h('i.op'), them + ' scored'), h('span', h('i.none'), 'Empty trip')));
   }
   // the coach's report: what your calls earned (shot quality) next to what went in (shot making), so a result has a reason
   function coachReport() {
@@ -646,38 +700,47 @@
   function db() { var fb = window.firebase; if (!fb || typeof fb.database !== 'function') return null; try { if (!(fb.apps && fb.apps.length)) fb.initializeApp(FB); return fb.database(); } catch (e) { return null; } }
   function refOf(code) { var d = db(); return d ? d.ref('rooms/t-' + code.toLowerCase() + '/g') : null; }
   function turns() { return ls('sl2.turns', []); }
-  function keep(code, me) { var L = turns().filter(function (t) { return t.code !== code; }); L.unshift({ code: code, me: me }); lsSet('sl2.turns', L.slice(0, 6)); }
+  function keep(code, me) { var L = turns(), old = L.filter(function (t) { return t.code === code; })[0]; L = L.filter(function (t) { return t.code !== code; }); L.unshift({ code: code, me: me, at: (old && old.at) || Date.now() }); lsSet('sl2.turns', L.slice(0, MAXTURNS)); }
+  function dropTurn(code) { lsSet('sl2.turns', turns().filter(function (t) { return t.code !== code; })); if (ui.peek) delete ui.peek[code]; }
   function seen() { return ls('sl2.seen.' + net.code, {}); }
   function markSeen(k, v) { var s = seen(); s[k] = v; lsSet('sl2.seen.' + net.code, s); }
   function docStatus(d, me) {
-    if (!d || d.v !== DOCV) return { txt: 'Old version', go: false }; var g = d.G;
-    if (!g.joined) return { txt: 'Waiting for them to join', go: false };
-    if (g.phase === 'final') return { txt: 'Final: ' + g.score[me] + ' to ' + g.score[1 - me], go: false };
-    if (d.pend[me]) return { txt: 'Waiting on them', go: false };
-    return { txt: g.phase === 'auction' ? 'Auction: your bids' : 'You ' + g.score[me] + ', them ' + g.score[1 - me] + ': your call', go: true };
+    if (!d || d.v !== DOCV) return { txt: 'Made on an older version', go: false, dead: true }; var g = d.G, sc = g.teams ? [g.score[me], g.score[1 - me]] : null;
+    if (g.ended) return { txt: g.ended.by === me ? 'You ended it' : 'They ended it', go: false, fin: true, sc: sc };
+    if (!g.joined) return { txt: 'Waiting for them to join', go: false, lobby: true };
+    if (g.phase === 'final') return { txt: 'Final: watch the end', go: false, fin: true, sc: sc };
+    if (g.phase === 'auction') return { txt: d.pend[me] ? 'Auction: waiting on them' : 'Auction: your bids', go: !d.pend[me], sc: null };
+    if (d.pend[me]) return { txt: 'Waiting on them', go: false, sc: sc };
+    return { txt: 'Your move', go: true, sc: sc };
   }
   function peek() {
     if (ui.peekAt && Date.now() - ui.peekAt < 15000) return; ui.peekAt = Date.now(); ui.peek = ui.peek || {};
-    turns().forEach(function (t) { var r = refOf(t.code); if (!r) return; r.once('value').then(function (sn) { var d = null; try { d = JSON.parse(sn.val()); } catch (e) { d = null; } ui.peek[t.code] = d ? docStatus(d, t.me) : { txt: 'Not found', go: false }; if (V === 'home') render(); }).catch(function () { /* offline */ }); });
+    turns().forEach(function (t) { var r = refOf(t.code); if (!r) return; r.once('value').then(function (sn) { var d = null; try { d = JSON.parse(sn.val()); } catch (e) { d = null; } ui.peek[t.code] = d ? docStatus(d, t.me) : { txt: 'Not found on the server', go: false, dead: true }; var typed = $('#screen input'); if ((V === 'home' || V === 'games' || V === 'friend') && !(typed && typed.value) && !$('#overlay').classList.contains('show')) render(); }).catch(function () { /* offline */ }); });
   }
   VIEWS.friend = function (sc, hud) {
-    add(hud, backBtn(function () { go('home'); }), h('.ttl', { text: 'Game with a friend' }));
-    var st = ui.fsetup = ui.fsetup || { n: 7 }, inp = h('input.txt', { placeholder: 'CODE', maxlength: 6, autocapitalize: 'characters', autocomplete: 'off' });
-    add(sc, h('p', { text: 'Each coach makes his call when he has a minute. When both are in, the possession plays out and you each watch it when you next open the game.' }),
-      h('.sec', h('h3', { text: 'Start one' }), h('.lab', { text: 'Possessions each' }), h('.seg', [5, 7, 10].map(function (n) { return h('button' + (st.n === n ? '.on' : ''), { text: String(n), onclick: function () { st.n = n; render(); } }); })),
-        h('div', { style: 'margin-top:10px' }, btn('Start a game and get a code', function () { netCreate(st.n); }, '.go'))),
+    add(hud, backBtn(function () { ui.err = ''; go('home'); }), h('.ttl', { text: 'Game with a friend' }));
+    var st = ui.fsetup = ui.fsetup || { n: 7, teams: 'auction' }, inp = h('input.txt', { placeholder: 'CODE', maxlength: 6, autocapitalize: 'characters', autocomplete: 'off', 'aria-label': 'Game code' }), mine = turns();
+    function seg(key, opts, label) { return h('.seg', { role: 'group', 'aria-label': label }, opts.map(function (o) { return h('button' + (st[key] === o[0] ? '.on' : ''), { text: o[1], onclick: function () { st[key] = o[0]; render(); } }); })); }
+    if (mine.length) peek();
+    add(sc, h('p', { text: 'Each coach makes a call when they have a minute. When both are in, the possession plays out and you each watch it when you next open the game.' }),
+      mine.length ? h('.sec', h('.row', h('h3.grow', { text: 'Your games', style: 'margin:0' }), btn('All games', function () { go('games'); }, '.plain.sm.lnk')), h('.glist', mine.map(friendRow))) : null,
+      h('.sec', h('h3', { text: 'Start one' }), h('.lab', { text: 'Possessions each' }), seg('n', [[5, '5'], [7, '7'], [10, '10']], 'Possessions each'),
+        h('.lab', { text: 'Teams', style: 'margin-top:12px' }), seg('teams', [['auction', 'Auction'], ['deal', 'Deal the teams']], 'Teams'),
+        h('p.muted.small', { text: st.teams === 'auction' ? '$20 each, three rounds of secret bids. Ties go to whoever has more money left.' : 'Two matched teams, position by position. Tip-off as soon as they join.' }),
+        h('div', { style: 'margin-top:10px' }, btn('Start a game and get a code', function () { netCreate(st.n, st.teams); }, '.go'))),
       h('.sec', h('h3', { text: 'Join one' }), h('.row', h('.grow', inp), btn('Join', function () { netOpen(inp.value, false); }, '.sm'))),
-      ui.err ? h('.banner', { text: ui.err }) : null);
+      ui.err ? h('.banner', { role: 'alert', text: ui.err }) : null);
   };
   function netClose() { if (net.ref) { try { net.ref.off('value'); } catch (e) { /* fine */ } } net = { ref: null, code: '', busy: false, pend: [null, null], rep: null, hold: null, doc: null }; }
-  function netCreate(n, tries) {
+  function netCreate(n, teams, tries) {
     var abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ', code = '', i; for (i = 0; i < 4; i++) code += abc[Math.floor(Math.random() * abc.length)];
     var ref = refOf(code); if (!ref) { ui.err = 'Could not reach the game server. Check your connection.'; render(); return; }
-    var seed = Math.floor(Math.random() * 1e9) + 1, g = newGame('friend', n, 0, seed); g.joined = false; g.auc = C.aucNew(seed);
+    var seed = Math.floor(Math.random() * 1e9) + 1, g = newGame('friend', n, 0, seed); g.joined = false;
+    if (teams === 'deal') { g.deal = true; g.teams = C.deal(seed); g.phase = 'play'; } else g.auc = C.aucNew(seed); // dealt teams skip the auction: The teams comes up as soon as the other coach joins
     var doc = JSON.stringify({ v: DOCV, rev: 1, G: g, pend: [null, null], rep: null });
     ref.transaction(function (cur) { if (cur == null) return doc; return; }, function (err, ok) {
       if (err) { ui.err = 'Could not reach the game server. Check your connection.'; render(); return; }
-      if (!ok) { if ((tries || 0) < 4) netCreate(n, (tries || 0) + 1); return; }
+      if (!ok) { if ((tries || 0) < 4) netCreate(n, teams, (tries || 0) + 1); return; }
       keep(code, 0); netOpen(code, true);
     }, false);
   }
@@ -710,6 +773,7 @@
     net.doc = d; net.pend = d.pend || [null, null]; net.rep = d.rep; net.busy = false; net.hold = null;
     var g = d.G, s = seen(), was = G; G = g; G.mode = 'friend';
     if (!turns().some(function (t) { return t.code === net.code; })) keep(net.code, ME);
+    if (g.ended) { if (d.rep && d.rep.id !== s.rep) { watch(d.rep, afterWatch); return; } go('final'); return; }
     if (!g.joined) { if (ME === 1) { netAct(function (x) { if (x.G.joined) return false; x.G.joined = true; }); return; } go('lobby'); return; }
     var target;
     if (g.auc && g.auc.last && (s.auc || 1) < g.auc.round) target = 'reveal';
@@ -728,12 +792,93 @@
   }
   VIEWS.lobby = function (sc, hud) {
     add(hud, backBtn(function () { leave(); }), h('.ttl', { text: 'Game with a friend' }));
-    add(sc, h('.hero', { style: 'text-align:center' }, h('.lab', { text: 'Game code' }), h('.code', { text: net.code }), h('p', { text: G ? 'Send this to the other coach. The auction opens when they join. You can close the app and come back.' : 'Opening the game…' })), ui.err ? h('.banner', { text: ui.err }) : null);
-    if (G) foot(btn('Send the invite', function () { share('Play me in Sideline. Game code ' + net.code + '.'); }, '.go'));
+    add(sc, h('.hero', { style: 'text-align:center' }, h('.lab', { text: 'Game code' }), h('.code', { text: net.code }), h('p', { text: G ? 'Send this to the other coach. ' + (G.deal ? 'The teams are dealt as soon as they join.' : 'The auction opens when they join.') + ' You can close the app and come back.' : 'Opening the game…' }),
+      G ? h('p.small', { text: G.n + ' possessions each · ' + (G.deal ? 'dealt teams' : 'auction'), style: 'opacity:.75' }) : null), ui.err ? h('.banner', { text: ui.err }) : null);
+    if (G) foot(btn('Cancel', function () { endSheet({ code: net.code, me: ME }, true); }, '.side'), btn('Send the invite', function () { share('Play me in Sideline. Game code ' + net.code + '.'); }, '.go'));
   };
   function waitBox(title, note) {
     return h('div', h('.hero', { style: 'text-align:center;padding-top:30px' }, h('h2', { text: title }), h('p', { text: note })), ui.err ? h('.banner', { text: ui.err }) : null,
       h('div', { style: 'margin-top:16px' }, btn('Tell them it is their move', function () { share('Your move in Sideline, game ' + net.code + '.'); }, '.go')), h('div', { style: 'margin-top:10px' }, btn('Home', function () { leave(); })));
+  }
+
+  // ---------- the games screen: what is still going, and what is finished ----------
+  function when(t) { if (!t) return ''; var d = new Date(t), now = new Date(), day = 864e5, d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), tm = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    return t >= d0 ? 'Today ' + tm : t >= d0 - day ? 'Yesterday' : d.toLocaleDateString([], { month: 'short', day: 'numeric' }); }
+  var LVLN = ['Easy', 'Normal', 'Hard'];
+  function cpuStatus(g) { return g.phase === 'auction' ? 'Auction, round ' + Math.min(g.auc.round, C.ROUNDS) : g.pos >= g.n * 2 ? 'Overtime' : 'Possession ' + Math.min(g.n, Math.floor(g.pos / 2) + 1) + ' of ' + g.n; }
+  // one row: the game itself is one big button (continue), the round button beside it opens what else you can do with it
+  function gameRow(o) {
+    return h('.gr' + (o.hot ? '.hot' : ''), h('button.gmain', { onclick: function () { buzz(); o.open(); }, 'aria-label': o.label },
+        h('.gm', h('.gt', { text: o.title }), h('.gs', o.tag ? h('span.gtag' + (o.tagCls || ''), { text: o.tag }) : null, h('span', { text: o.sub }))),
+        o.score ? h('.gsc', h('b.me', { text: o.score[0] }), h('b', { text: o.score[1] })) : null),
+      o.more ? h('button.more', { onclick: function () { buzz(); o.more(); }, 'aria-label': 'More for ' + o.title }, svg(ICON.dots)) : null);
+  }
+  function cpuRow(g) {
+    var title = 'vs CPU · ' + (LVLN[g.lvl] || 'Normal');
+    return gameRow({ title: title, sub: cpuStatus(g) + ' · ' + when(g.at), score: g.teams ? g.score : null, open: function () { resumeCpu(g.gid); },
+      label: 'Continue ' + title + ', ' + (g.teams ? 'you ' + g.score[0] + ', CPU ' + g.score[1] + ', ' : '') + cpuStatus(g), more: function () { cpuSheet(g); } });
+  }
+  function friendRow(t) {
+    var pk = (ui.peek || {})[t.code], title = 'vs Friend · ' + t.code, sub = pk ? pk.txt : 'Checking…';
+    return gameRow({ title: title, sub: (pk && pk.go ? '' : sub + ' · ') + when(t.at), tag: pk && pk.go ? sub : pk && pk.dead ? 'Gone' : null, tagCls: pk && pk.go ? '' : '.dim', hot: pk && pk.go, score: pk && pk.sc,
+      open: function () { if (pk && pk.dead) { friendSheet(t, pk); return; } netOpen(t.code, false); }, label: (pk && pk.dead ? 'Options for ' : 'Open ') + title + ', ' + sub, more: function () { friendSheet(t, pk); } });
+  }
+  var RESN = { win: 'Won', loss: 'Lost', tie: 'Tied', ended: 'Ended' };
+  function logRow(r) {
+    var title = RESN[r.res] + ' vs ' + (r.mode === 'friend' ? 'Friend' + (r.code ? ' · ' + r.code : '') : 'CPU · ' + (LVLN[r.lvl] || 'Normal'));
+    return gameRow({ title: title, sub: (r.res === 'ended' ? (r.endedBy === 'them' ? 'They ended it' : 'You ended it') + ' · ' : r.trips.length + ' trip' + (r.trips.length === 1 ? '' : 's') + ' · ') + when(r.end), score: r.five ? r.score : null, tag: null,
+      open: function () { logSheet(r); }, label: title + ', ' + r.score[0] + ' to ' + r.score[1] + '. Open the box score' });
+  }
+  VIEWS.games = function (sc, hud) {
+    var cg = cpuGames(), fg = turns(), L = history(), going = cg.length + fg.length;
+    if (fg.length) peek();
+    add(hud, backBtn(function () { go('home'); }), h('.ttl', { text: 'Your games' }, h('small', { text: going + ' still going · ' + L.length + ' finished' })));
+    var fRows = fg.slice().sort(function (a, b) { var pa = (ui.peek || {})[a.code], pb = (ui.peek || {})[b.code]; return (pb && pb.go ? 1 : 0) - (pa && pa.go ? 1 : 0); }); // your move first
+    add(sc, h('.sec', { style: 'margin-top:8px' }, h('h3', { text: 'Still going' }), going ? h('.glist', fRows.map(friendRow), cg.map(cpuRow)) : h('p.small', { text: 'Nothing going. Start a quick game or play a friend.' }),
+        h('.row', { style: 'margin-top:14px' }, btn('Quick game', function () { ui.setup = ui.setup || { lvl: 1, n: 7, teams: 'auction' }; go('setup'); }, '.sm'), btn('Play a friend', function () { go('friend'); }, '.sm'))),
+      h('.sec', h('h3', { text: 'Finished' }), L.length ? h('.glist', L.map(logRow)) : h('p.small', { text: 'Finished games show up here with their box score.' }),
+        L.length ? h('div', { style: 'margin-top:14px' }, btn('Clear finished games', function () { confirmSheet('Clear all ' + L.length + ' finished games?', 'Their box scores are deleted from this phone. Games still going are kept.', 'Clear them', function () { lsSet('sl2.log', []); }); }, '.plain.sm.lnk')) : null));
+  };
+  // a finished game's card: the score, trip by trip, who scored, both fives
+  function logSheet(r) {
+    var them = r.mode === 'friend' ? 'Them' : 'CPU';
+    function scorers(L) { return L && L.length ? L.map(function (x) { return h('.pl', h('.nm', { text: x[0], style: 'flex:1' }), h('.ov', { text: x[1] })); }) : h('p.muted.small', { text: 'Nobody scored.', style: 'margin:0' }); }
+    sheet(h('.eyebrow', { text: (r.mode === 'friend' ? 'vs Friend' + (r.code ? ' · ' + r.code : '') : 'vs CPU · ' + (LVLN[r.lvl] || 'Normal')) + ' · ' + when(r.end) }),
+      h('h2', { text: RESN[r.res] + (r.five ? ', ' + r.score[0] + ' to ' + r.score[1] : '') }),
+      r.res === 'ended' ? h('p', { text: (r.endedBy === 'them' ? 'The other coach ended it' : 'You ended it') + (r.trips.length ? ' after ' + r.trips.length + ' trips.' : ' before tip-off.') }) : h('p', { text: r.n + ' possessions each' + (r.trips.length > r.n * 2 ? ', with overtime' : '') + (r.deal ? ', dealt teams.' : ', auction teams.') }),
+      h('.logtrips', tripStrip(r.trips, them)),
+      r.five ? [h('.sec', h('h3', { text: 'Your scorers' }), h('.box', scorers(r.sc[0]))), h('.sec', h('h3', { text: them === 'CPU' ? 'CPU scorers' : 'Their scorers' }), h('.box', scorers(r.sc[1]))),
+        h('.sec', h('h3', { text: 'The fives' }), h('.box', h('.lab', { text: 'Yours' }), h('div', r.five[0].map(function (t) { return h('span.tag.ink', { text: t }); })), h('.lab', { text: them === 'CPU' ? 'CPU' : 'Theirs', style: 'margin-top:8px' }), h('div', r.five[1].map(function (t) { return h('span.tag', { text: t }); }))))] : null,
+      h('.row.acts', btn('Delete', function () { confirmSheet('Delete this game?', 'Its box score is removed from this phone.', 'Delete', function () { lsSet('sl2.log', history().filter(function (x) { return x.id !== r.id; })); }); }), btn('Close', function () { closeSheet(); }, '.go')));
+  }
+  function confirmSheet(title, note, yes, fn) {
+    sheet(h('h2', { text: title }), h('p', { text: note }), h('.row', { style: 'margin-top:16px' }, btn('Keep it', function () { closeSheet(true); render(); }), btn(yes, function () { fn(); closeSheet(true); render(); }, '.go.warn')));
+  }
+  function cpuSheet(g) {
+    var sc = g.teams ? 'You ' + g.score[0] + ', CPU ' + g.score[1] : 'Before tip-off';
+    sheet(h('.eyebrow', { text: 'vs CPU · ' + (LVLN[g.lvl] || 'Normal') + ' · ' + g.n + ' each' }), h('h2', { text: sc }), h('p', { text: cpuStatus(g) + '. Started ' + when(g.at).toLowerCase() + '.' }),
+      h('div', { style: 'margin-top:14px' }, btn('Continue', function () { closeSheet(true); resumeCpu(g.gid); }, '.go')),
+      h('.row', { style: 'margin-top:12px' }, btn('End the game', function () { confirmSheet('End this game?', 'It goes into your finished games as ended, at ' + (g.teams ? g.score[0] + ' to ' + g.score[1] : 'tip-off') + '. You cannot pick it up again.', 'End it', function () { dropCpu(g.gid); logGame(endIt(g), 0); }); }),
+        btn('Delete', function () { confirmSheet('Delete this game?', 'It is removed from this phone and not kept in your finished games.', 'Delete', function () { dropCpu(g.gid); }); })));
+  }
+  function friendSheet(t, pk) {
+    var dead = pk && pk.dead, fin = pk && pk.fin;
+    sheet(h('.eyebrow', { text: 'vs Friend · code ' + t.code }), h('h2', { text: pk ? pk.txt : 'Game ' + t.code }), h('p', { text: dead ? 'This game cannot be opened any more. Remove it from your list.' : 'Started ' + when(t.at).toLowerCase() + '. Ending it ends it for both of you. Removing it only takes it off this phone.' }),
+      dead ? null : h('div', { style: 'margin-top:14px' }, btn(fin ? 'Open' : 'Continue', function () { closeSheet(true); netOpen(t.code, false); }, '.go')),
+      h('.row', { style: 'margin-top:12px' }, dead || fin ? null : btn(pk && pk.lobby ? 'Cancel the game' : 'End the game', function () { endSheet(t, pk && pk.lobby); }),
+        btn('Remove', function () { confirmSheet('Remove game ' + t.code + '?', 'It comes off your list on this phone. ' + (dead || fin ? '' : 'The game itself carries on, and the other coach still has it.'), 'Remove', function () { dropTurn(t.code); }); }, dead ? '.go' : '')));
+  }
+  // ending a friend game writes it into the shared record, so the other coach sees it ended next time they open it
+  function endSheet(t, lobby) {
+    confirmSheet(lobby ? 'Cancel game ' + t.code + '?' : 'End game ' + t.code + ' for both of you?', lobby ? 'Nobody has joined yet. The code stops working.' : 'It stops at the current score and goes into your finished games. The other coach sees that you ended it.', lobby ? 'Cancel it' : 'End it', function () { netEnd(t.code, t.me); });
+  }
+  function netEnd(code, me) {
+    var ref = refOf(code), open = net.code === code && net.ref; if (!ref) { ui.err = 'Could not reach the game server. Check your connection.'; render(); return; }
+    ref.transaction(function (cur) { if (cur == null) return cur; var d; try { d = JSON.parse(cur); } catch (e) { return; } if (d.G.phase === 'final') return; d.G.phase = 'final'; d.G.ended = { by: me }; d.pend = [null, null]; d.rev = (d.rev || 0) + 1; return JSON.stringify(d); },
+      function (err, ok, snap) { if (err) { ui.err = 'Could not end the game. Check your connection and try again.'; render(); return; }
+        var d = null; try { d = JSON.parse(snap && snap.val ? snap.val() : null); } catch (e) { d = null; }
+        if (open && net.code === code) { ui.finalSfx = 0; var hd = net.hold || d; net.hold = null; if (hd) onDoc(hd, true); return; } // the open game moves to its final screen, which files it
+        if (d && d.G) { var g = d.G; g.mode = 'friend'; logGame(g, me, code); } dropTurn(code); render(); }, false);
   }
 
   // ---------- start ----------

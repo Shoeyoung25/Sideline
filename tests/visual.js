@@ -88,8 +88,13 @@ const AUDIT = () => {
     await ev('__sl.lock()'); await wait(400); await shot('23_reveal');
     // challenge end
     await ev('__sl.level("1-1")'); await wait(200); await ev('(function(){var G=__sl.state().G;G.chal.res={won:true,stars:2};__sl.go("chalEnd")})()'); await wait(400); await shot('24_challenge_end');
+    await ev('localStorage.setItem("sl2.turns", JSON.stringify([{code:"ABCD",me:0,at:Date.now()-864e5}]))');
     await ev('__sl.go("friend")'); await wait(200); await shot('25_friend');
-    await ev('__sl.go("home")'); await wait(200); await tap('.icons .btn >> nth=0'); await shot('26_how_sheet');
+    await ev('__sl.go("home")'); await wait(200); await tap('.icons .btn >> text=How it works'); await shot('26_how_sheet');
+    await ev('__sl.go("home")'); await wait(300); await shot('27_home_games');
+    await ev('__sl.go("games")'); await wait(300); await shot('28_games');
+    await tap('.glist >> nth=1 >> .gmain >> nth=0'); await wait(300); await shot('29_game_card');
+    await ev('__sl.go("games")'); await wait(200); await tap('.gr .more >> nth=0'); await wait(300); await shot('30_game_more');
     if (errs.length) report.push([vid, 'errors', errs]);
     await ctx.close();
   }
