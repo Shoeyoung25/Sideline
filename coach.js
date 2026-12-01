@@ -1,0 +1,286 @@
+/* Sideline: the coaching layer. No DOM. Turns a coach's few calls into engine plans, runs possessions,
+   holds the computer coach and the auction. Works in the browser and in node (for tests). */
+(function (root) {
+  'use strict';
+  var BB = root.BB, E = root.BBEngine;
+  var C = {};
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  C.rng = mulberry;
+  C.P = function (id) { return BB.players[id]; };
+  C.byName = function (n) { for (var i = 0; i < BB.players.length; i++) if (BB.players[i].name === n) return BB.players[i]; return null; };
+  // slot 1 to 5 runs small to big, the way a coach numbers a lineup
+  C.lineup = function (ids) { return ids.slice().sort(function (a, b) { var p = C.P(a), q = C.P(b); return p.r.hgt - q.r.hgt || q.r.ply - p.r.ply || a - b; }); };
+  C.ftin = function (inches) { return Math.floor(inches / 12) + '\'' + (inches % 12) + '"'; };
+
+  // ---------- the playbook ----------
+  C.PLAYS = BB.PLAYS.filter(function (p) { return p.id !== 'weave'; });
+  // the one or two jobs that decide whether a play works, so the coach can say who does them
+  C.ROLES = {
+    hpnr: [[0, 'Ball handler', 'handler'], [4, 'Screener', 'roller']], ppop: [[0, 'Ball handler', 'handler'], [4, 'Screener', 'popper']],
+    horns: [[0, 'Ball handler', 'handler'], [3, 'Rolls', 'roller'], [4, 'Pops', 'popper']], pin: [[1, 'Shooter', 'shooter'], [4, 'Screener', 'screener']],
+    flare: [[2, 'Shooter', 'shooter'], [3, 'Screener', 'screener']], dho: [[1, 'Takes the handoff', 'driver'], [4, 'Hands it off', 'screener']],
+    gng: [[0, 'Cutter', 'driver'], [1, 'Passer', 'passer']], back: [[1, 'Cutter', 'driver'], [4, 'Passer', 'passer']],
+    post: [[4, 'Posts up', 'post']], iso: [[2, 'Goes one on one', 'scorer']], dnk: [[0, 'Driver', 'handler']]
+  };
+  C.KIND = { hpnr: 'pnr', ppop: 'pnr', horns: 'pnr', pin: 'screen', flare: 'screen', dho: 'drive', gng: 'cut', back: 'cut', post: 'post', iso: 'drive', dnk: 'drive' };
+  var FIT = {
+    handler: function (c) { return c.hdl * 0.5 + c.vis * 0.3 + c.spd * 0.2; }, roller: function (c, r) { return c.ins * 0.5 + c.pwr * 0.3 + (r.hgt - 70) * 1.2; },
+    popper: function (c, r) { return c.sht * 0.6 + c.pwr * 0.2 + (r.hgt - 70) * 0.8; }, shooter: function (c) { return c.sht; },
+    screener: function (c, r) { return c.pwr * 0.6 + (r.hgt - 70) * 1.5 - c.sht * 0.2; }, driver: function (c) { return c.hdl * 0.3 + c.spd * 0.3 + c.ins * 0.4; },
+    passer: function (c) { return c.vis; }, post: function (c, r) { return c.ins * 0.5 + c.pwr * 0.4 + (r.hgt - 70) * 1.5; }, scorer: function (c) { return c.ins * 0.35 + c.hdl * 0.35 + c.sht * 0.3; }
+  };
+  // perm[playSlot] = lineup slot that does that job. Returns a play the engine can run with this lineup.
+  C.remap = function (play, perm) {
+    var id = true, k; for (k = 0; k < 5; k++) if (perm[k] !== k) id = false;
+    if (id) return play;
+    function act(a) { var b = {}; for (var key in a) b[key] = a[key]; if (b.s != null) b.s = perm[b.s]; if (b.to != null) b.to = perm[b.to]; if (b.list) b.list = b.list.map(act); return b; }
+    var setup = []; for (k = 0; k < 5; k++) setup[perm[k]] = play.setup[k];
+    return { id: play.id, name: play.name, note: play.note, group: play.group, setup: setup, ball: perm[play.ball || 0], beats: play.beats.map(function (bt) { return bt.map(act); }), perm: perm.slice() };
+  };
+  C.swapPerm = function (perm, playSlot, lineupSlot) { var p = perm.slice(), j = p.indexOf(lineupSlot); p[j] = p[playSlot]; p[playSlot] = lineupSlot; return p; };
+  // put the best fitting players in the named jobs, leave everyone else where the play had them if possible
+  C.fitPerm = function (playId, ids, force) {
+    var roles = C.ROLES[playId] || [], perm = [-1, -1, -1, -1, -1], used = {}, k;
+    roles.forEach(function (ro, ri) {
+      var best = -1, bs = -1e9;
+      if (force && force[ri] != null && !used[force[ri]]) best = force[ri];
+      else for (k = 0; k < 5; k++) { if (used[k]) continue; var p = C.P(ids[k]), s = FIT[ro[2]](p.c, p.r); if (s > bs) { bs = s; best = k; } }
+      perm[ro[0]] = best; used[best] = 1;
+    });
+    for (k = 0; k < 5; k++) if (perm[k] < 0 && !used[k]) { perm[k] = k; used[k] = 1; }
+    for (k = 0; k < 5; k++) if (perm[k] < 0) { for (var j = 0; j < 5; j++) if (!used[j]) { perm[k] = j; used[j] = 1; break; } }
+    return perm;
+  };
+
+  // ---------- defense calls ----------
+  C.SCHEMES = [
+    { id: 'man', name: 'Man', note: 'Everyone guards his man. Bigs drop back on screens. No big weakness, no big strength.' },
+    { id: 'switch', name: 'Switch', note: 'Swap men on every screen. Kills screens for shooters. A screen can leave a small man on a big one.' },
+    { id: 'zone', name: 'Zone', note: 'Guard areas, pack the paint. Stops cuts and post-ups. Gives up kick-out threes.' },
+    { id: 'press', name: 'Pressure', note: 'Up in their jerseys, trap the ball screen. More steals, but a beaten defender has no help.' }
+  ];
+  C.FOCUS = [{ id: 'dbl', name: 'Double him', note: 'Send a second defender whenever he has the ball. Someone else is open.' },
+    { id: 'deny', name: 'Deny him', note: 'Stay between him and the ball so he cannot catch it. A hard cut behind can beat it.' },
+    { id: 'sag', name: 'Sag off him', note: 'Back off and dare him to shoot. His defender helps in the paint.' }];
+  // call: { sch, match: [offense slot each defender guards], focus: null | { k, s } }
+  C.defPlan = function (call) {
+    var pd = { match: (call.match || [0, 1, 2, 3, 4]).slice(), after: 'box', pp: {} }, f = call.focus;
+    if (call.sch === 'switch') { pd.style = 'switch'; pd.cover = 'switch'; pd.press = 'normal'; pd.help = 'help'; }
+    else if (call.sch === 'zone') { pd.style = 'zone'; pd.press = 'normal'; pd.help = 'help'; }
+    else if (call.sch === 'press') { pd.style = 'man'; pd.cover = 'trap'; pd.press = 'tight'; pd.help = 'home'; }
+    else { pd.style = 'man'; pd.cover = 'drop'; pd.press = 'normal'; pd.help = 'help'; }
+    if (f && f.s != null && call.sch !== 'zone') { if (f.k === 'dbl') pd.dbl = f.s; else if (f.k === 'deny') pd.pp[f.s] = 'deny'; else if (f.k === 'sag') pd.pp[f.s] = 'sag'; }
+    return pd;
+  };
+  C.callText = function (call, offIds) {
+    var s = C.SCHEMES.filter(function (x) { return x.id === call.sch; })[0], f = call.focus, t = s ? s.name : 'Man';
+    if (f && f.s != null && call.sch !== 'zone' && offIds) t += ', ' + (f.k === 'dbl' ? 'doubled ' : f.k === 'deny' ? 'denied ' : 'sagged off ') + C.P(offIds[f.s]).tag;
+    return t;
+  };
+  // how well defender d can guard attacker o
+  function cover(d, o) {
+    var tp = (o.c.sht + o.c.hdl) / 2, ti = o.c.ins + (o.r.hgt - 78) * 1.5 + (o.c.pwr - 70) * 0.3, sp = clamp((tp - ti + 20) / 40, 0.15, 0.85);
+    return sp * (d.c.per + 0.3 * (d.c.spd - o.c.spd)) + (1 - sp) * (d.c.rmd * 0.6 + d.c.pwr * 0.4 + 2 * (d.r.hgt - o.r.hgt)) - (o.r.hgt - d.r.hgt > 4 ? 8 : 0);
+  }
+  var PERMS = (function () { var out = []; (function rec(a, rest) { if (!rest.length) { out.push(a); return; } rest.forEach(function (x, i) { rec(a.concat([x]), rest.slice(0, i).concat(rest.slice(i + 1))); }); })([], [0, 1, 2, 3, 4]); return out; })();
+  C.bestMatch = function (defIds, offIds) {
+    var D = defIds.map(C.P), O = offIds.map(C.P), best = null, bs = -1e9;
+    PERMS.forEach(function (pm) { var s = 0; for (var j = 0; j < 5; j++) s += cover(D[j], O[pm[j]]) * (O[pm[j]].r.ovr - 68); if (s > bs) { bs = s; best = pm; } });
+    return best.slice();
+  };
+  // the edges a coach would point at. Positive = the attacker's advantage.
+  C.edge = function (o, d) {
+    var out = [], q = (o.c.hdl * 0.6 + o.c.spd * 0.4) - (d.c.per * 0.65 + d.c.spd * 0.35), hd = o.r.hgt - d.r.hgt, pw = o.c.pwr - d.c.pwr;
+    if (q >= 14) out.push(['quicker', 1]); else if (q <= -6) out.push(['locked up', -1]);
+    if (hd >= 4 || (hd >= 2 && pw >= 14)) out.push(['bigger', 1]); else if (hd <= -5) out.push(['smaller', -1]);
+    return out;
+  };
+
+  // ---------- running a possession ----------
+  // G: { teams: [[ids],[ids]], off, score, hist, hot, clutch }
+  function simOf(G, seed, opt) {
+    var sim = new E.Sim([G.teams[0].map(C.P), G.teams[1].map(C.P)], seed);
+    sim.score = G.score.slice(); sim.hot = {}; if (G.hot) for (var k in G.hot) sim.hot[k] = G.hot[k];
+    sim.clutch = !!G.clutch; if (opt && opt.sharp) sim.sharp = opt.sharp; sim.begin(G.off);
+    return sim;
+  }
+  C.offPlan = function (play, G, noRead) {
+    var po = { style: 'motion', plays: play ? [play] : [], read: 0, fresh: false };
+    if (play && G && G.hist && !noRead) {
+      var mine = G.hist.filter(function (h) { return h.off === G.off; }), last = mine.slice(-3), n = 0, ever = false;
+      last.forEach(function (h) { if (h.pid === play.id) n++; }); mine.forEach(function (h) { if (h.pid === play.id) ever = true; });
+      po.read = Math.min(2, n); po.fresh = !ever;
+    }
+    return po;
+  };
+  function outcome(sim, off, pre) {
+    var dn = sim.done, ls = sim.lastShot || null, pts = sim.score[off] - pre, tr = sim.trace && sim.trace[0];
+    return { pts: pts, type: dn.type, label: dn.label || '', who: ls ? ls.i : -1, shot: ls ? { type: ls.type, pm: Math.round(ls.pm * 100), d1: Math.round(ls.d1 * 10) / 10, by: ls.by, foul: !!ls.foul } : null,
+      why: tr && tr.why ? tr.why : '', score: sim.score.slice(), hot: sim.hot || {} };
+  }
+  // quick version for the computer coach's thinking: no recording
+  C.quick = function (G, po, pd, seed, opt) {
+    var sim = simOf(G, seed, opt), pre = sim.score[G.off], g = 0;
+    sim.startPossession(G.off, po, pd);
+    while (!sim.done && g++ < 1500) sim.step(1 / 30);
+    if (!sim.done) sim.finish('to', 0, true);
+    return sim.score[G.off] - pre;
+  };
+  // the real thing: plays it out and keeps a recording (15 frames a second) with the play by play
+  C.run = function (G, po, pd, seed, opt) {
+    var sim = simOf(G, seed, opt), pre = sim.score[G.off], frames = [], log = [], seen = sim.events.length, g = 0, k;
+    function grab() { frames.push(sim.frame().join(',')); while (seen < sim.events.length) { log.push([frames.length - 1, sim.events[seen].txt, sim.events[seen].kind]); seen++; } }
+    sim.startPossession(G.off, po, pd); grab();
+    while (!sim.done && g++ < 3600) { sim.step(1 / 60); if (g % 4 === 0) grab(); }
+    if (!sim.done) sim.finish('to', 0, true);
+    for (k = 0; k < 44; k++) { sim.step(1 / 60); if (k % 4 === 0) grab(); }
+    var out = outcome(sim, G.off, pre); out.frames = frames; out.log = log; out.off = G.off;
+    return out;
+  };
+
+  // ---------- the computer coach ----------
+  // lvl 0 easy, 1 normal, 2 hard. It never sees the call you are making now: only the rosters and what you have already done.
+  // What each play is worth against each look, in points per possession. Measured with matrix.js (900 possessions a cell, random teams).
+  var SCH = ['man', 'switch', 'zone', 'press'];
+  C.TABLE = { hpnr: [1.10, 1.25, 1.16, 1.19], ppop: [1.06, 1.08, 1.02, 1.00], horns: [1.10, 1.18, 1.02, 1.28], pin: [1.25, 1.05, 1.15, 1.04], flare: [1.16, 0.87, 1.03, 0.88], dho: [1.08, 1.16, 1.16, 1.06], gng: [1.16, 1.16, 0.91, 1.16], back: [1.14, 1.14, 0.86, 1.15], post: [1.10, 1.07, 0.91, 1.03], iso: [1.07, 1.07, 1.33, 1.01], dnk: [1.18, 1.18, 1.19, 1.05] };
+  var KTAB = { pnr: [1.09, 1.17, 1.07, 1.16], screen: [1.21, 0.96, 1.09, 0.96], drive: [1.11, 1.14, 1.23, 1.04], cut: [1.15, 1.15, 0.89, 1.15], post: [1.10, 1.07, 0.91, 1.03] };
+  // what kind of play a drawn play is, so the computer can react to it the way it reacts to the playbook
+  C.kindOf = function (play) {
+    if (C.KIND[play.id]) return C.KIND[play.id];
+    var scr = 0, drv = 0, post = 0, cut = 0, sh = 0; (play.beats || []).forEach(function (bt) { bt.forEach(function (a) { if (a.k === 'scr') scr++; else if (a.k === 'drv' || a.k === 'lay') { drv++; if (a.post) post++; } else if (a.k === 'mv' && a.y < 11) cut++; else if (a.k === 'sh') sh++; }); });
+    return post ? 'post' : scr && drv ? 'pnr' : scr ? 'screen' : cut ? 'cut' : 'drive';
+  };
+  function quickEdge(o, d) { return (o.c.hdl * 0.6 + o.c.spd * 0.4) - (d.c.per * 0.65 + d.c.spd * 0.35); }
+  function sizeEdge(o, d) { return (o.c.ins + o.c.pwr * 0.5 + o.r.hgt * 2) - (d.c.rmd + d.c.pwr * 0.5 + d.r.hgt * 2); }
+  function guardFor(match, slot) { var j = match.indexOf(slot); return j < 0 ? slot : j; }
+  // how much this group of players adds to (or takes off) a play's usual value, given who is likely guarding them
+  function fitBonus(playId, perm, O, D, match) {
+    var ro = C.ROLES[playId] || [], kind = C.KIND[playId], a = ro[0] ? O[perm[ro[0][0]]] : O[0], b = ro[1] ? O[perm[ro[1][0]]] : null, da = D[guardFor(match, ro[0] ? perm[ro[0][0]] : 0)];
+    if (kind === 'pnr') return 0.004 * (quickEdge(a, da) - 8) + 0.003 * ((b ? (ro[1][2] === 'popper' ? b.c.sht : b.c.ins) : 80) - 80) + 0.002 * (a.c.vis - 82);
+    if (kind === 'screen') return 0.012 * (a.c.sht - 83);
+    if (kind === 'post') return 0.004 * (sizeEdge(a, da) - 6);
+    if (kind === 'cut') return 0.004 * (a.c.spd - da.c.spd) + 0.003 * (a.c.ins - 78) + 0.002 * ((b ? b.c.vis : 80) - 80);
+    return 0.005 * (quickEdge(a, da) - 8) + 0.003 * (a.c.ins - 80);
+  }
+  function schemeOdds(calls) { // what look is coming, judged from the last few
+    var w = [0.25, 0.25, 0.25, 0.25]; if (!calls || !calls.length) return w;
+    w = [0.1, 0.1, 0.1, 0.1]; var n = calls.length, wt = 0.6; for (var k = n - 1; k >= 0 && k >= n - 3; k--) { w[Math.max(0, SCH.indexOf(calls[k]))] += wt; wt /= 2; }
+    var t = w[0] + w[1] + w[2] + w[3]; return w.map(function (x) { return x / t; });
+  }
+  C.aiDef = function (G, team, lvl, rand) {
+    var defIds = G.teams[team], offIds = G.teams[1 - team], O = offIds.map(C.P), D = defIds.map(C.P);
+    var call = { sch: 'man', match: [0, 1, 2, 3, 4], focus: null };
+    if (lvl === 0) { if (rand() < 0.2) call.sch = 'zone'; return call; }
+    call.match = C.bestMatch(defIds, offIds);
+    var theirs = (G.hist || []).filter(function (h) { return h.off === 1 - team; }), recent = theirs.slice(-3), k;
+    // roster read: how the usual numbers shift for these ten players
+    var avgS = 0, avgH = 0, hmin = 99, hmax = 0; O.forEach(function (p) { avgS += p.c.sht / 5; avgH += (p.c.hdl + p.c.vis) / 10; }); D.forEach(function (p) { hmin = Math.min(hmin, p.r.hgt); hmax = Math.max(hmax, p.r.hgt); });
+    var exp = [1.13, 1.11, 1.07, 1.08];
+    exp[2] += clamp((avgS - 78) * 0.012, -0.08, 0.1); exp[1] += clamp(((hmax - hmin) - 8) * 0.01, -0.05, 0.08); exp[3] += clamp((avgH - 80) * 0.012, -0.07, 0.08);
+    // what they keep running: lean on the look that has the best numbers against it
+    var wt = lvl === 2 ? 0.6 : 0.3;
+    recent.forEach(function (h, i) { var row = KTAB[h.kind] || KTAB.drive, m = (row[0] + row[1] + row[2] + row[3]) / 4, w0 = wt * (i + 1) / recent.length; for (k = 0; k < 4; k++) exp[k] += (row[k] - m) * w0; });
+    // do not become predictable: a look they have just seen, and scored on, is worth less the next time
+    var own = (G.calls && G.calls[team]) || [], run = 0; for (k = own.length - 1; k >= 0 && own[k].sch === own[own.length - 1].sch; k--) run++;
+    if (own.length) { var li = SCH.indexOf(own[own.length - 1].sch), lastH = theirs[theirs.length - 1]; exp[li] += 0.035 * run + (lastH && lastH.pts ? 0.03 * lastH.pts : -0.02); }
+    var best = 0, bv = 1e9; for (k = 0; k < 4; k++) { var v = exp[k] + (rand() - 0.5) * (lvl === 2 ? 0.07 : 0.16); if (v < bv) { bv = v; best = k; } }
+    call.sch = SCH[best];
+    // one man to take away: whoever is hurting us, or a non shooter to help off
+    var pts = [0, 0, 0, 0, 0]; theirs.forEach(function (h) { if (h.whoSlot >= 0 && h.pts > 0) pts[h.whoSlot] += h.pts; });
+    var star = 0, worst = 0; for (k = 1; k < 5; k++) { if (O[k].r.ovr + pts[k] * 2 > O[star].r.ovr + pts[star] * 2) star = k; if (O[k].c.sht < O[worst].c.sht) worst = k; }
+    var foci = [];
+    if (O[star].r.ovr >= 90 || pts[star] >= 5) foci.push({ k: pts[star] >= 6 && O[star].c.vis < 86 && O[star].r.ovr >= 93 ? 'dbl' : 'deny', s: star });
+    if (O[worst].c.sht <= 66 && worst !== star) foci.push({ k: 'sag', s: worst });
+    if (call.sch !== 'zone' && foci.length && rand() < (lvl === 2 ? 0.75 : 0.45)) call.focus = pts[star] >= 5 || rand() < 0.5 ? foci[0] : foci[foci.length - 1];
+    return call;
+  };
+  // returns { base, play (ready for the engine), perm }
+  C.aiOff = function (G, team, lvl, rand, theirCalls) {
+    var ids = G.teams[team], plays = C.PLAYS, cands = [], k, O = ids.map(C.P), D = G.teams[1 - team].map(C.P);
+    if (lvl === 0) { var p0 = plays[Math.floor(rand() * plays.length)], f0 = C.fitPerm(p0.id, ids); return { base: p0, play: C.remap(p0, f0), perm: f0 }; }
+    plays.forEach(function (p) {
+      cands.push([p, C.fitPerm(p.id, ids)]);
+      if (lvl === 2) { // also try the next two men in the lead job: this is how it finds a mismatch
+        var ro = (C.ROLES[p.id] || [])[0]; if (!ro) return;
+        var order = [0, 1, 2, 3, 4].sort(function (a, b) { return FIT[ro[2]](O[b].c, O[b].r) - FIT[ro[2]](O[a].c, O[a].r); });
+        for (k = 1; k < 3; k++) cands.push([p, C.fitPerm(p.id, ids, [order[k]])]);
+      }
+    });
+    var lastC = theirCalls && theirCalls.length ? theirCalls[theirCalls.length - 1] : null, match = lastC && lastC.match ? lastC.match : C.bestMatch(G.teams[1 - team], ids);
+    var odds = lvl === 2 ? schemeOdds((theirCalls || []).map(function (c) { return c.sch; })) : [0.4, 0.2, 0.2, 0.2];
+    var mine = (G.hist || []).filter(function (h) { return h.off === team; }).slice(-3), best = null, bs = -1e9;
+    cands.forEach(function (cd) {
+      var row = C.TABLE[cd[0].id], v = 0; for (k = 0; k < 4; k++) v += odds[k] * row[k];
+      v += fitBonus(cd[0].id, cd[1], O, D, match) * (lvl === 2 ? 1 : 0.6);
+      var fo = lastC && lastC.focus, ro0 = (C.ROLES[cd[0].id] || [])[0], lead = ro0 ? cd[1][ro0[0]] : -1; // do not run the play straight at the man they are taking away
+      if (fo && fo.s === lead) v += fo.k === 'deny' ? (cd[0].id === 'back' ? 0.08 : -0.12) : fo.k === 'dbl' ? -0.06 : (ro0[2] === 'shooter' ? 0.03 : -0.03);
+      mine.forEach(function (h) { if (h.pid === cd[0].id) v -= 0.05; });
+      v += (rand() - 0.5) * (lvl === 2 ? 0.1 : 0.3);
+      if (v > bs) { bs = v; best = { base: cd[0], play: C.remap(cd[0], cd[1]), perm: cd[1] }; }
+    });
+    return best;
+  };
+
+  // ---------- the auction ----------
+  // Each coach has $20 and five spots. A block of players goes up; both bid in secret; high bid takes the player and pays.
+  C.CASH = 20; C.ROUNDS = 3;
+  C.aucNew = function (seed) {
+    var rand = mulberry(seed), by = BB.players.slice().sort(function (a, b) { return b.r.ovr - a.r.ovr || a.id - b.id; });
+    function take(arr, n) { var a = arr.slice(), out = []; while (out.length < n && a.length) out.push(a.splice(Math.floor(rand() * a.length), 1)[0]); return out; }
+    var block = take(by.slice(0, 12), 3).concat(take(by.slice(12, 36), 5), take(by.slice(36), 6)), inB = {}; block.forEach(function (p) { inB[p.id] = 1; });
+    var walk = take(by.slice(46).filter(function (p) { return !inB[p.id]; }), 10).map(function (p) { return p.id; });
+    block.sort(function (a, b) { return b.r.ovr - a.r.ovr || a.id - b.id; });
+    return { block: block.map(function (p) { return p.id; }), sold: {}, round: 1, cash: [C.CASH, C.CASH], own: [[], []], walk: walk, last: null, done: false, seed: seed };
+  };
+  C.aucOpen = function (A) { return A.block.filter(function (id) { return A.sold[id] == null; }); };
+  C.aucCheck = function (A, team, bids) {
+    var n = 0, sum = 0, open = 5 - A.own[team].length;
+    for (var id in bids) { var v = bids[id]; if (!v) continue; if (v !== Math.floor(v) || v < 1 || A.sold[id] != null || A.block.indexOf(+id) < 0) return 'Bad bid.'; n++; sum += v; }
+    if (n > open) return 'You have ' + open + ' open spot' + (open === 1 ? '' : 's') + '. Bid on no more than that.';
+    if (sum > A.cash[team]) return 'That is $' + sum + '. You have $' + A.cash[team] + '.';
+    return '';
+  };
+  C.aucResolve = function (A, bids) {
+    var rand = mulberry(A.seed + A.round * 7919), res = [];
+    C.aucOpen(A).forEach(function (id) {
+      var b0 = (bids[0] && bids[0][id]) || 0, b1 = (bids[1] && bids[1][id]) || 0; if (!b0 && !b1) return;
+      var to = b0 > b1 ? 0 : b1 > b0 ? 1 : (rand() < 0.5 ? 0 : 1), tie = b0 === b1;
+      if (A.own[to].length >= 5) { to = 1 - to; if (!(to ? b1 : b0) || A.own[to].length >= 5) return; }
+      var price = to ? b1 : b0; A.sold[id] = to; A.own[to].push(id); A.cash[to] -= price; res.push({ id: id, b: [b0, b1], to: to, tie: tie });
+    });
+    A.last = res; A.round++;
+    if (A.round > C.ROUNDS || !C.aucOpen(A).length || (A.own[0].length >= 5 && A.own[1].length >= 5)) C.aucFill(A);
+    return res;
+  };
+  C.aucFill = function (A) { // empty spots get walk-ons: the money you did not spend buys nothing
+    var w = A.walk.slice(), t = A.cash[0] >= A.cash[1] ? 0 : 1, guard = 0; A.fill = [[], []];
+    while ((A.own[0].length < 5 || A.own[1].length < 5) && w.length && guard++ < 20) { if (A.own[t].length < 5) { var id = w.shift(); A.own[t].push(id); A.fill[t].push(id); } t = 1 - t; }
+    A.done = true;
+  };
+  C.aiBids = function (A, team, lvl, rand) {
+    var open = 5 - A.own[team].length, cash = A.cash[team], bids = {}; if (open <= 0 || cash <= 0) return bids;
+    var mine = A.own[team].map(C.P), hasBig = mine.some(function (p) { return p.r.hgt >= 81; }), hasPG = mine.some(function (p) { return p.c.hdl >= 85; }), hasD = mine.some(function (p) { return p.c.per >= 78; });
+    var last = A.round >= C.ROUNDS, greed = 0.75 + rand() * 0.35; // every coach values the room a little differently
+    var av = C.aucOpen(A).map(C.P).map(function (p) {
+      var v = p.val + (!hasBig && p.r.hgt >= 81 ? 1.5 : 0) + (!hasPG && p.c.hdl >= 85 ? 1.2 : 0) + (!hasD && p.c.per >= 78 ? 0.6 : 0);
+      return { p: p, v: v, price: Math.max(1, Math.round(v * greed * (0.85 + rand() * (lvl === 0 ? 0.6 : 0.3)))) };
+    });
+    // build the best five it can afford: a star first or a balanced group, by temperament
+    var starry = rand() < 0.5; av.sort(function (x, y) { return starry ? y.v - x.v : (y.v / y.price) - (x.v / x.price) + (rand() - 0.5) * 0.3; });
+    var left = cash, n = 0; av.forEach(function (x) { if (n >= open) return; var keep = open - n - 1; if (x.price <= left - keep) { bids[x.p.id] = x.price; left -= x.price; n++; } });
+    if (last && n) { // last round: money left over is worth nothing, so put it on the best target
+      var top = null; for (var id in bids) if (!top || C.P(+id).val > C.P(+top).val) top = id; bids[top] += left;
+    }
+    return bids;
+  };
+  // skip the auction: two fair random teams
+  C.deal = function (seed) {
+    var rand = mulberry(seed), by = BB.players.slice().sort(function (a, b) { return b.r.ovr - a.r.ovr; }), t = [[], []], first = rand() < 0.5 ? 0 : 1;
+    [[0, 10], [10, 24], [24, 40], [40, 56], [56, 70]].forEach(function (band, bi) { var a = by.slice(band[0], band[1]); for (var k = 0; k < 2; k++) { var who = (first + bi + k) % 2; t[who].push(a.splice(Math.floor(rand() * a.length), 1)[0].id); } });
+    return [C.lineup(t[0]), C.lineup(t[1])];
+  };
+
+  root.Coach = C;
+  if (typeof module !== 'undefined') module.exports = C;
+})(typeof window !== 'undefined' ? window : globalThis);

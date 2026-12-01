@@ -68,7 +68,7 @@
       them: ['Immanuel Quickley', 'Austin Reaves', 'Michael Porter Jr.', 'Kyshawn George', 'Evan Mobley'],
       stages: [{ goal: { k: 'rim' }, def: { style: 'switch', cover: 'switch', press: 'normal', help: 'home' },
         clues: ['They switch every screen, on and off the ball.', 'A switch gives you the matchup you ask for. Have a guard screen for a big and their small guard ends up on him.', 'Then throw it inside and score over the little man.'] }] },
-    { id: '2-4', ch: 2, name: 'Denied', tries: 3,
+    { id: '2-4', ch: 2, name: 'Denied', tries: 5,
       you: ['Stephen Curry', 'Norman Powell', 'Michael Porter Jr.', 'Kyshawn George', 'Naz Reid'],
       them: ['Stephon Castle', 'Ajay Mitchell', 'Franz Wagner', 'Pascal Siakam', 'Bam Adebayo'],
       stages: [{ goal: { k: 'three' }, def: man({ pp: { 0: 'deny' }, help: 'home' }),
@@ -78,7 +78,7 @@
       them: ['Dylan Harper', 'Stephon Castle', 'Deni Avdija', 'Cooper Flagg', 'Anthony Davis'],
       stages: [{ goal: { k: 'score' }, def: man({ dbl: 4 }),
         clues: ['They send a second defender at Jokić the moment he catches it.', 'Jokić is the best passer in the game. Whoever they leave is open.', 'Give him the ball, then add a pass out to a shooter as the next step.'] }] },
-    { id: '2-6', ch: 2, name: 'Scout team', tries: 5, boss: true,
+    { id: '2-6', ch: 2, name: 'Scout team', tries: 6, boss: true,
       you: ['Luka Dončić', 'Tyler Herro', 'Jaylen Brown', 'Anthony Davis', 'Karl-Anthony Towns'],
       them: ['Amen Thompson', 'Stephon Castle', 'OG Anunoby', 'Scottie Barnes', 'Evan Mobley'],
       stages: [
@@ -145,13 +145,13 @@
       them: ['Amen Thompson', 'Giannis Antetokounmpo', 'Evan Mobley', 'Anthony Davis', 'Victor Wembanyama'],
       stages: [{ goal: { k: 'score' }, def: zone('z23'),
         clues: ['Four of them are 6 foot 10 or taller, in a 2-3 zone.', 'Do not go to the rim. Nothing lives in there.', 'You are much quicker. Move the ball side to side and shoot before they arrive.'] }] },
-    { id: '4-6', ch: 4, name: 'The gauntlet', tries: 6, boss: true,
+    { id: '4-6', ch: 4, name: 'The gauntlet', tries: 7, boss: true,
       you: ['Shai Gilgeous-Alexander', 'Stephen Curry', 'Jayson Tatum', 'Giannis Antetokounmpo', 'Nikola Jokić'],
       them: ['Stephon Castle', 'Amen Thompson', 'OG Anunoby', 'Evan Mobley', 'Victor Wembanyama'],
       stages: [
         { goal: { k: 'score' }, def: { style: 'switch', cover: 'switch', press: 'tight', help: 'help' }, clues: ['The best defense in the game, switching everything.', 'Hunt the matchup you want before you attack it.'] },
         { goal: { k: 'three' }, def: zone('box1'), clues: ['Now a box and one on your best scorer, and you need a three.', 'The chased man is a decoy. Curry is not the one being chased.'] },
-        { goal: { k: 'rim' }, def: zone('z23', { press: 'tight' }), clues: ['Last: score at the rim against a 2-3 with Wembanyama in the middle.', 'Pull the middle man out. A big at the foul line makes him step up.', 'Then throw it over the top to a cutter behind him.'] }] }
+        { goal: { k: 'rim' }, def: man({ press: 'tight' }), clues: ['Last: score at the rim. They go back to tight man to man with Wembanyama waiting at the basket.', 'Tight defenders get beaten by cuts. Send someone backdoor.', 'Pull Wembanyama away from the rim first: put the man he guards out at the three-point line.'] }] }
   ];
 
   BB.goalText = function (g, you) {

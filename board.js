@@ -1,0 +1,304 @@
+/* Sideline: the whiteboard. Everything drawn on a canvas lives here: the printed court, the magnets,
+   coaching notation (solid = cut, dashed = pass, zigzag = dribble, T = screen), the play diagrams,
+   the recording player and the play drawing tool. Half-court coordinates: x -25..25, y = feet from the baseline, hoop at (0, 5.25). */
+(function (root) {
+  'use strict';
+  var B = {}, E = root.BBEngine;
+  var INK = '#16181d', GREY = '#8d96a1', PRINT = '#aab3bd', BLUE = '#1d57c7', RED = '#d5332b', GREEN = '#17834a', ORANGE = '#e8731a', BOARD = '#ffffff';
+  B.COL = { ink: INK, blue: BLUE, red: RED, green: GREEN };
+  var HAND = '"Kalam", "Comic Relief", "Bradley Hand", "Marker Felt", "Comic Sans MS", cursive';
+  var PRINTF = '"Archivo", "Helvetica Neue", Arial, sans-serif';
+  function label(ctx, txt, x, y, px, col) { ctx.save(); ctx.font = '600 ' + Math.round(px) + 'px ' + PRINTF; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = px * 0.3; ctx.strokeStyle = BOARD; ctx.lineJoin = 'round'; ctx.strokeText(txt, x, y); ctx.fillStyle = col || INK; ctx.fillText(txt, x, y); ctx.restore(); }
+  B.DEPTH = 37; // feet of court shown, from the baseline out
+
+  function fit(cv, wCss, hCss) {
+    var dpr = Math.min(3, root.devicePixelRatio || 1);
+    if (cv.width !== Math.round(wCss * dpr) || cv.height !== Math.round(hCss * dpr)) { cv.width = Math.round(wCss * dpr); cv.height = Math.round(hCss * dpr); cv.style.width = wCss + 'px'; cv.style.height = hCss + 'px'; }
+    var ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); return ctx;
+  }
+  // a view maps feet to pixels
+  function view(w, h, depth) { var s = Math.min(w / 53, h / ((depth || B.DEPTH) + 2.5)); return { s: s, w: w, h: h, ox: w / 2, oy: s * 1.4, X: function (hx) { return w / 2 + hx * s; }, Y: function (hy) { return s * 1.4 + hy * s; }, hx: function (px) { return (px - w / 2) / s; }, hy: function (py) { return (py - s * 1.4) / s; } }; }
+  B.size = function (wCss, depth) { return Math.round(wCss / 53 * ((depth || B.DEPTH) + 2.5)); };
+
+  // ---------- the printed court ----------
+  function court(ctx, V) {
+    var X = V.X, Y = V.Y, s = V.s, d = V.depth || B.DEPTH;
+    ctx.save(); ctx.strokeStyle = PRINT; ctx.lineWidth = Math.max(1, s * 0.16); ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(X(-25), Y(d)); ctx.lineTo(X(-25), Y(0)); ctx.lineTo(X(25), Y(0)); ctx.lineTo(X(25), Y(d)); ctx.stroke();
+    ctx.strokeRect(X(-8), Y(0), 16 * s, 19 * s);
+    ctx.beginPath(); ctx.arc(X(0), Y(19), 6 * s, 0, Math.PI); ctx.stroke();
+    ctx.save(); ctx.setLineDash([s * 0.9, s * 0.9]); ctx.beginPath(); ctx.arc(X(0), Y(19), 6 * s, Math.PI, Math.PI * 2); ctx.stroke(); ctx.restore();
+    var a = Math.acos(22 / 23.75); // where the corner line meets the arc
+    ctx.beginPath(); ctx.moveTo(X(-22), Y(0)); ctx.lineTo(X(-22), Y(5.25 + 23.75 * Math.sin(a))); ctx.arc(X(0), Y(5.25), 23.75 * s, Math.PI - a, a, true); ctx.lineTo(X(22), Y(0)); ctx.stroke();
+    ctx.beginPath(); ctx.arc(X(0), Y(5.25), 4 * s, 0, Math.PI); ctx.stroke();
+    ctx.lineWidth = Math.max(1.5, s * 0.28); ctx.beginPath(); ctx.moveTo(X(-3), Y(4)); ctx.lineTo(X(3), Y(4)); ctx.stroke();
+    ctx.strokeStyle = ORANGE; ctx.lineWidth = Math.max(1.5, s * 0.22); ctx.beginPath(); ctx.arc(X(0), Y(5.25), 0.75 * s * 1.25, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+  B.court = court;
+
+  // ---------- marker strokes ----------
+  function hash(n) { var x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); }
+  // smooth a list of points into a dense polyline
+  function dense(pts) {
+    if (pts.length < 3) { var a = pts[0], b = pts[pts.length - 1], out0 = [], n0 = Math.max(2, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6)); for (var i0 = 0; i0 <= n0; i0++) out0.push([a[0] + (b[0] - a[0]) * i0 / n0, a[1] + (b[1] - a[1]) * i0 / n0]); return out0; }
+    var out = [], k, u;
+    for (k = 0; k < pts.length - 1; k++) {
+      var p0 = pts[Math.max(0, k - 1)], p1 = pts[k], p2 = pts[k + 1], p3 = pts[Math.min(pts.length - 1, k + 2)];
+      for (u = 0; u < 1; u += 0.1) { var u2 = u * u, u3 = u2 * u; out.push([0.5 * (2 * p1[0] + (p2[0] - p0[0]) * u + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * u2 + (3 * p1[0] - p0[0] - 3 * p2[0] + p3[0]) * u3), 0.5 * (2 * p1[1] + (p2[1] - p0[1]) * u + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * u2 + (3 * p1[1] - p0[1] - 3 * p2[1] + p3[1]) * u3)]); }
+    }
+    out.push(pts[pts.length - 1]); return out;
+  }
+  function resample(poly, step) { // even spacing, so a zigzag is drawn the same on a long line as on a short one
+    var out = [poly[0]], carry = 0, i; for (i = 1; i < poly.length; i++) { var a = poly[i - 1], b = poly[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = step - carry; while (d <= l) { out.push([a[0] + (b[0] - a[0]) * d / l, a[1] + (b[1] - a[1]) * d / l]); d += step; } carry = l - (d - step); }
+    out.push(poly[poly.length - 1]); return out;
+  }
+  function trim(poly, a, b) { // cut a pixels off the start and b off the end
+    var len = 0, i, seg = []; for (i = 1; i < poly.length; i++) { var l = Math.hypot(poly[i][0] - poly[i - 1][0], poly[i][1] - poly[i - 1][1]); seg.push(l); len += l; }
+    if (len <= a + b + 2) return poly; var out = [], acc = 0;
+    for (i = 1; i < poly.length; i++) { var s0 = acc, s1 = acc + seg[i - 1]; acc = s1; if (s1 < a || s0 > len - b) continue;
+      var t0 = Math.max(0, (a - s0) / seg[i - 1]), t1 = Math.min(1, (len - b - s0) / seg[i - 1]);
+      if (!out.length) out.push([poly[i - 1][0] + (poly[i][0] - poly[i - 1][0]) * t0, poly[i - 1][1] + (poly[i][1] - poly[i - 1][1]) * t0]);
+      out.push([poly[i - 1][0] + (poly[i][0] - poly[i - 1][0]) * t1, poly[i - 1][1] + (poly[i][1] - poly[i - 1][1]) * t1]); }
+    return out.length > 1 ? out : poly;
+  }
+  // kind: cut, pass, drv, scr
+  function stroke(ctx, pts, kind, col, lw, seed) {
+    var poly = resample(dense(pts), 2.2), n = poly.length, i; if (n < 2) return;
+    ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (kind === 'pass') ctx.setLineDash([lw * 3.2, lw * 2.6]);
+    ctx.beginPath();
+    var acc = 0, wig = kind === 'drv', total = (n - 1) * 2.2;
+    for (i = 0; i < n; i++) {
+      var p = poly[i], q = poly[Math.min(n - 1, i + 1)], o = poly[Math.max(0, i - 1)], dx = q[0] - o[0], dy = q[1] - o[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+      if (i) acc += Math.hypot(p[0] - poly[i - 1][0], p[1] - poly[i - 1][1]);
+      var off = Math.sin(acc / (lw * 13) + seed * 1.7) * lw * 0.26; // a hand is never perfectly straight
+      if (wig && acc < total - lw * 4) off += Math.sin(acc / (lw * 1.15)) * lw * 1.25 * Math.min(1, acc / (lw * 3));
+      var x = p[0] + nx * off, y = p[1] + ny * off; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+    var e = poly[n - 1], f = poly[Math.max(0, n - 6)], ax = e[0] - f[0], ay = e[1] - f[1], al = Math.hypot(ax, ay) || 1; ax /= al; ay /= al;
+    if (kind === 'scr') { ctx.lineWidth = lw * 1.25; ctx.beginPath(); ctx.moveTo(e[0] - ay * lw * 3.4, e[1] + ax * lw * 3.4); ctx.lineTo(e[0] + ay * lw * 3.4, e[1] - ax * lw * 3.4); ctx.stroke(); }
+    else { var hs = lw * 3.6; ctx.beginPath(); ctx.moveTo(e[0] + ax * lw, e[1] + ay * lw); ctx.lineTo(e[0] - ax * hs - ay * hs * 0.55, e[1] - ay * hs + ax * hs * 0.55); ctx.lineTo(e[0] - ax * hs + ay * hs * 0.55, e[1] - ay * hs - ax * hs * 0.55); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+  }
+  function magnet(ctx, x, y, r, col, label, o) {
+    o = o || {}; ctx.save();
+    
+    if (o.ghost) { ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, r * 0.14); ctx.setLineDash([r * 0.35, r * 0.3]); ctx.beginPath(); ctx.arc(x, y, r * 0.9, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); return; }
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    
+    if (o.ring) { ctx.strokeStyle = o.ring; ctx.lineWidth = Math.max(1.5, r * 0.22); ctx.beginPath(); ctx.arc(x, y, r * 1.32, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.fillStyle = '#fff'; ctx.font = '700 ' + Math.round(r * 1.1) + 'px ' + PRINTF; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (o.x) { ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.5, r * 0.26); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x - r * 0.42, y - r * 0.42); ctx.lineTo(x + r * 0.42, y + r * 0.42); ctx.moveTo(x + r * 0.42, y - r * 0.42); ctx.lineTo(x - r * 0.42, y + r * 0.42); ctx.stroke(); }
+    else if (label != null) ctx.fillText(String(label), x, y + r * 0.06);
+    ctx.restore();
+  }
+  function ball(ctx, x, y, r) { ctx.save(); ctx.fillStyle = ORANGE; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#8a3d05'; ctx.lineWidth = Math.max(1, r * 0.18); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x + r, y); ctx.stroke(); ctx.restore(); }
+  function write(ctx, txt, x, y, px, col, align, w) { ctx.save(); ctx.font = (w || 700) + ' ' + Math.round(px) + 'px ' + HAND; ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = px * 0.32; ctx.strokeStyle = BOARD; ctx.lineJoin = 'round'; ctx.strokeText(txt, x, y); ctx.fillStyle = col || INK; ctx.fillText(txt, x, y); ctx.restore(); }
+  B.magnet = magnet; B.write = write;
+
+  // ---------- play diagrams ----------
+  // where everyone is and who has the ball after each step
+  function states(play) {
+    var pos = play.setup.map(function (p) { return [p[0], p[1]]; }), holder = play.ball || 0, out = [{ pos: pos.map(function (p) { return p.slice(); }), ball: holder }];
+    (play.beats || []).forEach(function (bt) {
+      var start = pos.map(function (p) { return p.slice(); });
+      bt.forEach(function (a) { if (a.k === 'pass') holder = a.to; });
+      bt.forEach(function (a) { if (a.k === 'ho') { pos[a.to] = start[a.s].slice(); holder = a.to; } });
+      bt.forEach(function (a) { if ((a.k === 'mv' || a.k === 'scr' || a.k === 'drv' || a.k === 'lay') && a.x != null) pos[a.s] = [a.x, a.y]; });
+      out.push({ pos: pos.map(function (p) { return p.slice(); }), ball: holder });
+    });
+    return out;
+  }
+  B.states = states;
+  function actPts(a, from, st0, V) { // pixel points for one action
+    var pts = [[V.X(from[0]), V.Y(from[1])]];
+    if (a.k === 'pass') { pts.push([V.X(st0.end[a.to][0]), V.Y(st0.end[a.to][1])]); return pts; }
+    if (a.k === 'ho') { return [[V.X(st0.start[a.to][0]), V.Y(st0.start[a.to][1])]].concat((a.w || []).map(function (q) { return [V.X(q[0]), V.Y(q[1])]; }), [[V.X(st0.start[a.s][0]), V.Y(st0.start[a.s][1])]]); }
+    var w = a.w || (a.c ? [a.c] : []); w.forEach(function (q) { pts.push([V.X(q[0]), V.Y(q[1])]); }); pts.push([V.X(a.x), V.Y(a.y)]); return pts;
+  }
+  function drawBeat(ctx, V, play, st, bi, col, lw, R) {
+    var bt = play.beats[bi], S0 = { start: st[bi].pos, end: st[bi + 1].pos };
+    bt.forEach(function (a, ai) {
+      if (a.k === 'opt') return;
+      if (a.k === 'sh') { var p = S0.end[a.s], x = V.X(p[0]), y = V.Y(p[1]); ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash([lw * 1.5, lw * 1.8]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(V.X(0), V.Y(5.25)); ctx.stroke(); ctx.restore(); write(ctx, 'shot', (x + V.X(0)) / 2 + R, (y + V.Y(5.25)) / 2, R * 1.15, col); return; }
+      var from = a.k === 'ho' ? S0.start[a.to] : (a.k === 'pass' ? S0.end[a.s] : S0.start[a.s]);
+      if (a.k === 'pass') { var pre = bt.some(function (b) { return (b.k === 'drv' || b.k === 'lay') && b.s === a.s; }); from = pre ? S0.end[a.s] : S0.start[a.s]; }
+      var pts = actPts(a, from, S0, V), kind = a.k === 'mv' ? 'cut' : a.k === 'lay' ? 'drv' : a.k === 'ho' ? 'cut' : a.k;
+      stroke(ctx, trim(dense(pts), R * 1.1, a.k === 'pass' ? R * 1.2 : R * 0.2), kind, col, lw, bi * 31 + ai * 7 + 1);
+    });
+  }
+  // opt: { step: only draw up to this step (editor), nums: lineup numbers, names: [5] labels under magnets, defs: [[x,y]] red X marks, small: card size }
+  B.diagram = function (cv, play, wCss, opt) {
+    opt = opt || {}; var depth = opt.depth || 36, hCss = B.size(wCss, depth), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss, depth); V.depth = depth;
+    ctx.clearRect(0, 0, wCss, hCss); court(ctx, V);
+    var st = states(play), n = play.beats.length, upto = opt.step == null ? n : opt.step, R = V.s * (opt.small ? 1.75 : 1.5), lw = Math.max(1.6, V.s * (opt.small ? 0.42 : 0.34)), k;
+    (opt.defs || []).forEach(function (d) { magnet(ctx, V.X(d[0]), V.Y(d[1]), R * 0.82, RED, null, { x: 1, flat: opt.small }); });
+    for (k = 0; k < Math.min(n, upto); k++) drawBeat(ctx, V, play, st, k, opt.step != null && k < upto - 1 ? GREY : INK, lw, R);
+    var at = opt.step != null ? st[Math.max(0, Math.min(n, upto - 1))] : st[0], endS = opt.step != null && upto >= 1 ? st[Math.min(n, upto)] : null;
+    if (endS) for (k = 0; k < 5; k++) if (endS.pos[k][0] !== at.pos[k][0] || endS.pos[k][1] !== at.pos[k][1]) magnet(ctx, V.X(endS.pos[k][0]), V.Y(endS.pos[k][1]), R, BLUE, null, { ghost: 1 });
+    for (k = 0; k < 5; k++) {
+      var p = at.pos[k], x = V.X(p[0]), y = V.Y(p[1]);
+      magnet(ctx, x, y, R, BLUE, (opt.nums ? opt.nums[k] : k + 1), { flat: opt.small, ring: opt.hi && opt.hi[k] ? opt.hi[k] : null });
+      if (at.ball === k) ball(ctx, x + R * 0.85, y - R * 0.85, R * 0.5);
+      if (opt.names) label(ctx, opt.names[k], x, y + R * 1.7, Math.max(9.5, V.s * 1.3), INK);
+    }
+    return V;
+  };
+
+  // ---------- the recording player ----------
+  var TAG = { 1: 'screened', 2: 'switch', 3: 'beats him', 4: 'cut off', 5: 'double!', 6: 'open', 7: 'denied', 8: 'trap!', 14: 'hot', 15: 'over him' };
+  // rec: { frames: ['a,b,c', ...], log: [[frame, text, kind]], off }, meta: { names: [10], mine: 0|1, trait: function (i, code) }
+  B.player = function (cv, rec, meta, cb) {
+    var F = rec.frames.map(function (s) { return s.split(',').map(Number); }), n = F.length, FPS = 15, t = -0.6, last = 0, raf = 0, speed = meta.speed || 1, done = false, logAt = 0, trail = [], bt = [], stopped = false, off = rec.off;
+    function pos(f, i) { var h = E.w2h(off, f[5 + i * 3] / 10, f[6 + i * 3] / 10); return [h.hx, h.hy]; }
+    function draw() {
+      var wCss = cv.parentNode.clientWidth || 340, hCss = B.size(wCss), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss); V.depth = B.DEPTH;
+      ctx.clearRect(0, 0, wCss, hCss); court(ctx, V);
+      var fp = Math.max(0, Math.min(n - 1, t * FPS)), i0 = Math.floor(fp), i1 = Math.min(n - 1, i0 + 1), u = fp - i0, a = F[i0], b = F[i1], R = V.s * 1.45, i, P = [];
+      for (i = 0; i < 10; i++) { var pa = pos(a, i), pb = pos(b, i), jump = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) > 12; P.push(jump ? pa : [pa[0] + (pb[0] - pa[0]) * u, pa[1] + (pb[1] - pa[1]) * u]); }
+      var ba = E.w2h(off, a[1] / 10, a[2] / 10), bb = E.w2h(off, b[1] / 10, b[2] / 10), bx = ba.hx + (bb.hx - ba.hx) * u, by = ba.hy + (bb.hy - ba.hy) * u, bz = (a[3] + (b[3] - a[3]) * u) / 10, holder = a[4];
+      // marker ghosts: where the offense has just been
+      if (!trail.length || i0 !== trail[trail.length - 1].f) { trail.push({ f: i0, p: P.slice(off * 5, off * 5 + 5).map(function (q) { return q.slice(); }), b: [bx, by] }); if (trail.length > 26) trail.shift(); }
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1.2, V.s * 0.26);
+      for (i = 0; i < 5; i++) { ctx.strokeStyle = 'rgba(22,24,29,0.22)'; ctx.beginPath(); trail.forEach(function (tr, k) { var q = tr.p[i]; if (k) ctx.lineTo(V.X(q[0]), V.Y(q[1])); else ctx.moveTo(V.X(q[0]), V.Y(q[1])); }); ctx.stroke(); }
+      ctx.restore();
+      // defenders under, offense over
+      var mineOff = meta.mine === off;
+      for (i = 0; i < 10; i++) { var tm = i < 5 ? 0 : 1; if (tm === off) continue; magnet(ctx, V.X(P[i][0]), V.Y(P[i][1]), R * 0.94, mineOff ? RED : BLUE, null, { x: 1 }); }
+      for (i = 0; i < 10; i++) { var tm2 = i < 5 ? 0 : 1; if (tm2 !== off) continue; magnet(ctx, V.X(P[i][0]), V.Y(P[i][1]), R, mineOff ? BLUE : RED, (i % 5) + 1, { ring: (a[7 + i * 3] & 1) ? INK : null }); }
+      for (i = 0; i < 10; i++) label(ctx, meta.names[i], V.X(P[i][0]), V.Y(P[i][1]) + R * 1.66, Math.max(9.5, V.s * 1.25), (i < 5 ? 0 : 1) === meta.mine ? BLUE : RED);
+      // ball
+      var lift = Math.min(bz, 12) * V.s * 0.22, br = V.s * (0.62 + Math.min(bz, 12) * 0.03), bpx = V.X(bx) + (holder >= 0 ? R * 0.8 : 0), bpy = V.Y(by) - (holder >= 0 ? R * 0.8 : 0);
+      if (holder < 0) { ctx.fillStyle = 'rgba(22,24,29,0.15)'; ctx.beginPath(); ctx.ellipse(bpx, bpy + V.s * 0.3, br, br * 0.5, 0, 0, Math.PI * 2); ctx.fill(); }
+      ball(ctx, bpx, bpy - lift, br);
+      // handwritten notes over heads
+      for (i = 0; i < 3; i++) { var c = a[44 + i * 3], who = a[45 + i * 3], age = a[46 + i * 3] / 10; if (!c) continue; var txt = TAG[c] || (c >= 30 && meta.trait ? meta.trait(who, c) : ''); if (!txt) continue;
+        ctx.globalAlpha = Math.max(0, 1 - age / 1.4); write(ctx, txt, V.X(P[who][0]), V.Y(P[who][1]) - R * 1.9 - age * V.s * 1.2, Math.max(12, V.s * 1.9), c >= 30 ? GREEN : INK); ctx.globalAlpha = 1; }
+      if (a[54] >= 0 && a[55] > 0) { var sp = P[a[54]], three = Math.hypot(sp[0], sp[1] - 5.25) > 21.5, pm = a[55], q = three ? (pm >= 42 ? 'great look' : pm >= 35 ? 'good look' : pm >= 29 ? 'tough shot' : 'bad shot') : (pm >= 62 ? 'great look' : pm >= 50 ? 'good look' : pm >= 40 ? 'tough shot' : 'bad shot');
+        write(ctx, q + ' ' + pm + '%', V.X(sp[0]), V.Y(sp[1]) - R * 2.1, Math.max(12, V.s * 1.9), pm >= (three ? 35 : 50) ? GREEN : RED); }
+      if (cb.clock) cb.clock(a[0] / 10);
+      while (logAt < rec.log.length && rec.log[logAt][0] <= i0) { if (cb.log) cb.log(rec.log[logAt][1], rec.log[logAt][2]); logAt++; }
+    }
+    function loop(now) {
+      if (stopped) return; var dt = Math.min(0.1, (now - last) / 1000); last = now; t += dt * speed; draw();
+      if (t * FPS >= n + 3 && !done) { done = true; if (cb.done) cb.done(); return; }
+      raf = requestAnimationFrame(loop);
+    }
+    var api = {
+      start: function () { stopped = false; done = false; t = -0.6; logAt = 0; trail = []; last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); },
+      stop: function () { stopped = true; cancelAnimationFrame(raf); }, speed: function (v) { speed = v; },
+      skip: function () { t = (n + 3) / FPS; while (logAt < rec.log.length) { if (cb.log) cb.log(rec.log[logAt][1], rec.log[logAt][2]); logAt++; } draw(); if (!done) { done = true; stopped = true; cancelAnimationFrame(raf); if (cb.done) cb.done(); } },
+      still: function () { draw(); }
+    };
+    return api;
+  };
+
+  // ---------- the drawing tool ----------
+  // What the engine runs. Two rules a coach would expect are applied here so nobody has to know them:
+  // a screen is set before anyone else in that step moves, and the chosen finish (shoot, go to the rim, or read it) is added at the end.
+  B.compile = function (play, forDisplay) {
+    var p = JSON.parse(JSON.stringify(play)), beats = [];
+    p.beats.forEach(function (bt) {
+      var scr = bt.filter(function (a) { return a.k === 'scr'; }), rest = bt.filter(function (a) { return a.k !== 'scr'; });
+      if (!forDisplay && scr.length && rest.length) { beats.push(scr); beats.push(rest); } else if (bt.length || forDisplay) beats.push(bt);
+    });
+    p.beats = beats;
+    if (p.fin === 'shoot' || p.fin === 'rim') {
+      var S = states(p), end = S[S.length - 1], hd = end.ball, li = beats.length - 1; while (li >= 0 && !beats[li].length) li--;
+      if (p.fin === 'shoot') { if (li < 0) beats.push([{ k: 'sh', s: hd }]); else if (!beats[li].some(function (a) { return a.k === 'sh'; })) beats[li].push({ k: 'sh', s: hd }); }
+      else beats.push([{ k: 'lay', s: hd, x: end.pos[hd][0] >= 0 ? 1.5 : -1.5, y: 6.5, fin: 1 }]);
+    }
+    return p;
+  };
+  // Edits play in place. Step 0 is the starting spots. From step 1 on, drag from a player to draw what he does:
+  // off the ball a drag is a cut (onto the man with the ball: a handoff); with the ball, a drag onto a teammate is a pass, anywhere else a drive.
+  B.editor = function (cv, play, opt) {
+    opt = opt || {}; var step = opt.step || 0, V = null, drag = null, api = {}, wCss = 340, sel = -1, anim = null;
+    function st() { return states(play); }
+    function holderIn(k) { var S = st(), hd = S[k - 1].ball; play.beats[k - 1].forEach(function (a) { if (a.k === 'pass') hd = a.to; }); return hd; }
+    function routeOf(k) { var bt = play.beats[step - 1] || []; return bt.filter(function (a) { return (a.k === 'ho' ? a.to : a.s) === k && a.k !== 'sh'; })[0] || null; }
+    function draw() {
+      if (anim) return; wCss = cv.parentNode.clientWidth || 340;
+      var cp = B.compile(play, true), upto = step === play.beats.length && cp.beats.length > play.beats.length ? step + 1 : step, hi = {}; if (sel >= 0 && step > 0) hi[sel] = ORANGE;
+      V = B.diagram(cv, cp, wCss, { step: upto, nums: opt.nums, names: opt.names, defs: opt.defs, depth: 36, hi: hi });
+      if (drag && drag.pts.length > 1 && step > 0) stroke(cv.getContext('2d'), drag.pts, drag.kind, BLUE, Math.max(1.6, V.s * 0.34), 5);
+    }
+    function at(e) { var r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+    function near(px, pos, k, f) { return Math.hypot(V.X(pos[k][0]) - px[0], V.Y(pos[k][1]) - px[1]) < V.s * (f || 3); }
+    function hit(px, S) { var best = -1, bd = V.s * 3.4; for (var k = 0; k < 5; k++) { var d = Math.hypot(V.X(S.pos[k][0]) - px[0], V.Y(S.pos[k][1]) - px[1]); if (d < bd) { bd = d; best = k; } } return best; }
+    function clampXY(x, y) { return [Math.max(-24, Math.min(24, Math.round(x * 2) / 2)), Math.max(1.5, Math.min(34, Math.round(y * 2) / 2))]; }
+    cv.style.touchAction = 'none';
+    cv.onpointerdown = function (e) {
+      if (anim) return; var S = st()[Math.max(0, step === 0 ? 0 : step - 1)], px = at(e), k = hit(px, S); if (k < 0) { if (sel >= 0) { sel = -1; change(); } return; }
+      try { cv.setPointerCapture(e.pointerId); } catch (x) { /* fine */ }
+      drag = { k: k, pts: [[V.X(S.pos[k][0]), V.Y(S.pos[k][1])]], moved: false, kind: step > 0 && holderIn(step) === k ? 'drv' : 'cut', has: step > 0 && holderIn(step) === k, S: S, to: -1 }; e.preventDefault();
+    };
+    cv.onpointermove = function (e) {
+      if (!drag) return; var px = at(e), l = drag.pts[drag.pts.length - 1], k;
+      if (Math.hypot(px[0] - drag.pts[0][0], px[1] - drag.pts[0][1]) > V.s * 1.6) drag.moved = true;
+      if (step === 0) { if (drag.moved) { play.setup[drag.k] = clampXY(V.hx(px[0]), V.hy(px[1])); draw(); } return; }
+      if (Math.hypot(px[0] - l[0], px[1] - l[1]) > 5) drag.pts.push(px);
+      drag.to = -1;
+      if (drag.has) { var E2 = st()[step]; for (k = 0; k < 5; k++) if (k !== drag.k && (near(px, drag.S.pos, k) || near(px, E2.pos, k))) drag.to = k; drag.kind = drag.to >= 0 ? 'pass' : 'drv'; }
+      else { var hd = holderIn(step); if (hd !== drag.k && near(px, drag.S.pos, hd, 2.6)) drag.to = hd; drag.kind = 'cut'; }
+      draw();
+    };
+    cv.onpointerup = cv.onpointercancel = function () {
+      if (!drag) return; var d = drag, j; drag = null;
+      if (step === 0) { if (!d.moved) play.ball = d.k; change(); return; }
+      var bt = play.beats[step - 1];
+      if (!d.moved) { sel = routeOf(d.k) ? d.k : -1; change(); return; } // a tap picks his route so it can be changed below the board
+      var end = d.pts[d.pts.length - 1], xy = clampXY(V.hx(end[0]), V.hy(end[1]));
+      function dropRoutes(k) { for (j = bt.length - 1; j >= 0; j--) if ((bt[j].k === 'ho' ? bt[j].to : bt[j].s) === k && bt[j].k !== 'pass' && bt[j].k !== 'sh') bt.splice(j, 1); }
+      if (d.has && d.to >= 0) { for (j = bt.length - 1; j >= 0; j--) if (bt[j].k === 'pass' || bt[j].k === 'ho') bt.splice(j, 1); bt.push({ k: 'pass', s: d.k, to: d.to }); sel = -1; change(); return; }
+      dropRoutes(d.k);
+      if (!d.has && d.to >= 0) { for (j = bt.length - 1; j >= 0; j--) if (bt[j].k === 'pass' || bt[j].k === 'ho') bt.splice(j, 1); bt.push({ k: 'ho', s: d.to, to: d.k }); sel = d.k; change(); return; }
+      var a = { k: d.has ? 'drv' : 'mv', s: d.k, x: xy[0], y: xy[1] }, mid = d.pts[Math.floor(d.pts.length / 2)], s0 = d.pts[0];
+      if (Math.hypot(mid[0] - (s0[0] + end[0]) / 2, mid[1] - (s0[1] + end[1]) / 2) > V.s * 2.2) a.w = [clampXY(V.hx(mid[0]), V.hy(mid[1]))]; // keep the bend of the stroke
+      bt.push(a); sel = d.k; change();
+    };
+    function change() { draw(); if (opt.onChange) opt.onChange(api); }
+    api.draw = draw; api.step = function () { return step; };
+    api.go = function (k) { step = Math.max(0, Math.min(play.beats.length, k)); sel = -1; change(); };
+    api.add = function () { sel = -1; if (play.beats.length >= 5) return; if (play.beats.length && !play.beats[play.beats.length - 1].length) { step = play.beats.length; change(); return; } play.beats.push([]); step = play.beats.length; change(); };
+    api.sel = function () { return sel >= 0 && step > 0 ? routeOf(sel) : null; };
+    api.kind = function (k) { var a = api.sel(); if (a && (a.k === 'mv' || a.k === 'scr')) { a.k = k; change(); } };
+    api.erase = function () { var a = api.sel(), bt = play.beats[step - 1]; if (a) { bt.splice(bt.indexOf(a), 1); sel = -1; change(); } };
+    api.removeStep = function () { if (step === 0) return; play.beats.splice(step - 1, 1); step = Math.min(step, play.beats.length); sel = -1; change(); };
+    api.endHolder = function () { var S = st(); return S[S.length - 1].ball; };
+    // play it back on an empty floor, so the coach can see the timing before it counts
+    api.walk = function (done) {
+      if (anim) return; var cp = B.compile(play), S = states(cp), n = cp.beats.length, t0 = performance.now(), DUR = 950; if (!n) return; anim = true;
+      function path(a, from, to) { var pts = [from]; (a && (a.w || (a.c ? [a.c] : [])) || []).forEach(function (q) { pts.push(q); }); pts.push(to); return pts; }
+      function along(pts, u) { var L = [], tot = 0, i; for (i = 1; i < pts.length; i++) { var l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); L.push(l); tot += l; } var d = u * tot; for (i = 0; i < L.length; i++) { if (d <= L[i] || i === L.length - 1) { var f = L[i] ? Math.min(1, d / L[i]) : 1; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f]; } d -= L[i]; } return pts[pts.length - 1]; }
+      function frame(now) {
+        var el = (now - t0) / DUR, bi = Math.min(n - 1, Math.floor(el)), u = Math.min(1, el - bi), bt = cp.beats[bi], A = S[bi], Z = S[bi + 1], ctx = fit(cv, wCss, B.size(wCss, 36)), k, P = [];
+        ctx.clearRect(0, 0, wCss, B.size(wCss, 36)); court(ctx, V);
+        for (k = 0; k <= bi; k++) drawBeat(ctx, V, cp, S, k, k < bi ? PRINT : GREY, Math.max(1.4, V.s * 0.3), V.s * 1.5);
+        var ease = u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u);
+        for (k = 0; k < 5; k++) { var act = bt.filter(function (a) { return (a.k === 'ho' ? a.to : a.s) === k && a.x != null || (a.k === 'ho' && a.to === k); })[0]; P.push(along(path(act, A.pos[k], Z.pos[k]), ease)); }
+        var pass = bt.filter(function (a) { return a.k === 'pass'; })[0], ho = bt.filter(function (a) { return a.k === 'ho'; })[0], sh = bt.some(function (a) { return a.k === 'sh' || a.fin; }), bp;
+        if (pass) { var moving = bt.some(function (a) { return a.s === pass.to && a.x != null; }) || bt.some(function (a) { return a.s === pass.s && (a.k === 'drv' || a.k === 'lay'); }), w0 = moving ? 0.55 : 0.05, pu = Math.max(0, Math.min(1, (u - w0) / 0.4)); bp = [P[pass.s][0] + (P[pass.to][0] - P[pass.s][0]) * pu, P[pass.s][1] + (P[pass.to][1] - P[pass.s][1]) * pu]; }
+        else if (ho) bp = u < 0.9 ? P[ho.s] : P[ho.to]; else bp = P[A.ball];
+        if (sh && u > 0.8 && bi === n - 1) { var su = (u - 0.8) / 0.2, hp = P[Z.ball]; bp = [hp[0] + (0 - hp[0]) * su, hp[1] + (5.25 - hp[1]) * su]; }
+        for (k = 0; k < 5; k++) { magnet(ctx, V.X(P[k][0]), V.Y(P[k][1]), V.s * 1.5, BLUE, opt.nums ? opt.nums[k] : k + 1); if (opt.names) label(ctx, opt.names[k], V.X(P[k][0]), V.Y(P[k][1]) + V.s * 2.55, Math.max(9.5, V.s * 1.3), INK); }
+        ball(ctx, V.X(bp[0]) + (bp === P[A.ball] || bp === P[Z.ball] ? V.s * 1.2 : 0), V.Y(bp[1]) - (bp === P[A.ball] || bp === P[Z.ball] ? V.s * 1.2 : 0), V.s * 0.7);
+        if (el < n + 0.5) requestAnimationFrame(frame); else { anim = null; draw(); if (done) done(); }
+      }
+      requestAnimationFrame(frame);
+    };
+    draw(); return api;
+  };
+  // plain words for one step, for the line under the board
+  B.say = function (play, k, names) {
+    var bt = play.beats[k], out = []; if (!bt) return '';
+    bt.forEach(function (a) { var n = names[a.s]; if (a.k === 'pass') out.push(n + ' passes to ' + names[a.to]); else if (a.k === 'mv') out.push(n + ' cuts'); else if (a.k === 'scr') out.push(n + ' sets a screen'); else if (a.k === 'lay') out.push(n + ' goes to the rim'); else if (a.k === 'drv') out.push(n + ' drives'); else if (a.k === 'sh') out.push(n + ' shoots'); else if (a.k === 'ho') out.push(names[a.to] + ' takes a handoff from ' + n); });
+    return out.join(', ');
+  };
+  // a play the engine can run: drop empty steps
+  B.clean = function (play) { var p = JSON.parse(JSON.stringify(play)); p.beats = p.beats.filter(function (b) { return b.length; }); return p; };
+
+  root.Board = B;
+})(typeof window !== 'undefined' ? window : globalThis);

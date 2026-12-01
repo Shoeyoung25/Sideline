@@ -1,39 +1,35 @@
-# Sideline: hosting and backend setup
+# Sideline: hosting and game server
 
-The game is plain files (no build step). Game data for turn-based games lives in the Firebase Realtime Database of project `sideline-ba3b3`.
+## Where it lives
 
-## 1. Move the site to Cloudflare Pages (about 5 minutes, once)
+| Part | Where | Notes |
+|---|---|---|
+| The game (static files) | Cloudflare Pages, project `sideline` | https://sideline-dys.pages.dev/ |
+| Source | GitHub, `Shoeyoung25/Sideline`, branch `main` | Every push redeploys the site in under a minute |
+| Friend games | Firebase Realtime Database, project `sideline-ba3b3` | One record per game at `rooms/t-<code>/g` |
 
-1. Go to https://dash.cloudflare.com and sign up or log in (free plan, no card).
-2. In the left menu choose **Workers & Pages**.
-3. Select **Create application**, then the **Pages** tab, then **Connect to Git** (it may read **Import an existing Git repository**).
-4. Sign in to GitHub when asked and allow the **Cloudflare Workers and Pages** app to see the `Sideline` repository.
-5. Pick `Shoeyoung25/Sideline`, then **Begin setup**.
-6. Settings:
-   - Production branch: `main`
-   - Framework preset: `None`
-   - Build command: `exit 0`
-   - Build output directory: `/`
-7. Select **Save and Deploy**.
+No build step. Build command empty, output directory `/`.
 
-The site appears at `https://<project-name>.pages.dev`. Every push to `main` redeploys it in under a minute. GitHub Pages keeps working until you turn it off (repo Settings, Pages, Source: None).
+## One thing still to do: lock the database
 
-After this, send the new address to anyone who had the old one. Turn-based games in progress keep working at either address, because the game data is in Firebase, not on the site. Challenge progress and drawn plays are stored on each phone per address, so they start fresh at the new one.
+Until this is done anyone can read or write anything in the database.
 
-## 2. Lock down the database (about 2 minutes, once)
+1. Open https://console.firebase.google.com and pick the project `sideline-ba3b3`.
+2. Left menu: **Build**, then **Realtime Database**.
+3. Tab: **Rules**.
+4. Replace everything in the editor with the contents of `database.rules.json` from this repo.
+5. Click **Publish**.
 
-The database currently accepts any read or write. `database.rules.json` in this repo restricts it to turn-based game rooms and blocks listing them.
+After that, only `rooms/t-<code>/g` can be read or written, and only as text.
 
-1. Go to https://console.firebase.google.com and open project **sideline-ba3b3**.
-2. Left menu: **Build**, then **Realtime Database**, then the **Rules** tab.
-3. Replace everything in the editor with the contents of `database.rules.json`.
-4. Select **Publish**.
+## Files
 
-## 3. Install on a phone
-
-Open the site in Safari on iPhone, tap **Share**, then **Add to Home Screen**. It then opens full screen and Challenges and games against the computer work without a signal.
-
-## Not built yet
-
-- "Your turn" push notifications. On iPhone these only work after the game is added to the home screen, and they need a small server function (planned as a Cloudflare Pages Function).
-- Sign-in. Games are still protected only by their 4-letter code.
+| File | What it is |
+|---|---|
+| `data.js` | Players: season stats and 2K27 attributes, reduced to nine ratings and up to two traits each. Playbook. |
+| `levels.js` | The 24 challenges. |
+| `engine.js` | Plays one possession on a court. No screen code. |
+| `coach.js` | Turns calls into engine plans, the computer coach, the auction. No screen code. |
+| `board.js` | Everything drawn on a canvas: court, magnets, notation, playback, the drawing tool. |
+| `app.js` | Screens and game flow, and the friend-game sync. |
+| `tests/` | Balance and play tests. See the top line of each file. |

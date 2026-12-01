@@ -27,11 +27,11 @@
   // The order here is the order of BB.BADGES in data.js: a badge's place in the list is its on-court tag code minus 30.
   var BADGE_IDS = 'ded lim mini saf arc stm smo pfp flo lmx pai phy pph hok pos ris aer ank dim vv bail unp shd lit cha sea abr glv int pkd obp pat wal pld imm hfd box clo cra brk bwl sli clu mic cor gia mis pnr zon flg ace'.split(' ');
   var BIX = {}; BADGE_IDS.forEach(function (id, i) { BIX[id] = i; });
-  var BF = [0, 0.4, 0.7, 1, 1.25]; // how much of a badge's full effect each tier gives: none, Bronze, Silver, Gold, Hall of Fame
+  var BF = [0, 0.4, 0.7, 1, 1.6]; // how much of a badge's full effect each tier gives: none, Bronze, Silver, Gold, Hall of Fame
   function stackCut(v) { // how much of a pile of bonuses to take back
     if (!v.length) return 0; v.sort(function (a, b) { return b - a; });
     var sum = 0, kept = 0, w = 1, i; for (i = 0; i < v.length; i++) { sum += v[i]; kept += v[i] * w; w *= 0.5; }
-    return sum - Math.min(kept, 0.05);
+    return sum - Math.min(kept, 0.075);
   }
   function bg(p, id) { var b = p && p.r.b; return b && !E.noBadges ? BF[b[id] || 0] : 0; }
   function Sim(teams, seed) {
@@ -54,7 +54,7 @@
   // codes: 1 screened, 2 switch, 3 beat his man, 4 cut off, 5 double, 6 open, 7 denied, 8 trap
   Sim.prototype.tag = function (c, p) { if (!p) return; this.tags = (this.tags || []).filter(function (q) { return q.i !== p.i; }); this.tags.push({ c: c, i: p.i, t: this.t }); if (this.tags.length > 3) this.tags.shift(); };
   Sim.prototype.badge = function (p, id) { if (!p || !(p.r.b && p.r.b[id] >= 2)) return ''; this.tag(30 + BIX[id], p); return id; }; // show it over his head (Silver and up)
-  Sim.prototype.note = function (q, id, other) { if (!this.badge(q, id)) return ''; return ' Badge: ' + (E.badgeName ? E.badgeName(id) : id) + (other ? ' (' + q.name + ').' : '.'); }; // text for the play by play
+  Sim.prototype.note = function (q, id, other) { if (!this.badge(q, id)) return ''; var nm = q.r.tn && q.r.tn[id]; return nm ? ' ' + nm + (other ? ' (' + q.name + ').' : '.') : ''; }; // text for the play by play
   Sim.prototype.badgeNote = function (c, sh) { var q = this.P[c[0]]; return this.note(q, c[1], q !== sh); };
   Sim.prototype.ev = function (txt, kind) { this.events.push({ t: this.t, txt: txt, kind: kind || 'i' }); };
   Sim.prototype.offs = function () { var a = []; for (var s = 0; s < 5; s++) a.push(this.op(s)); return a; };
@@ -148,6 +148,7 @@
       if (closeBy) dd = Math.max(type === 'rim' ? 0.9 : 1.3, dd - closeBy);
       if (dd < d1) { d2 = d1; n2 = n1; d1 = dd; n1 = q; } else if (dd < d2) { d2 = dd; n2 = q; }
     }
+    if (type !== 'rim' && this.d && this.d.swOn && this.d.swOn[p.slot] > this.t) d1 = Math.min(d1, 3);
     var pm, pts = isThree ? 3 : 2, pf = 0, o = this.o, cr = [], self = this, x;
     function add(who, id, v) { if (v > 0.0001) cr.push([who.i, id, v]); return v; } // remembers which badge mattered, so the game can show it
     function rimC(q, dd2) { return dd2 >= 5 ? 0 : (1 - Math.max(0, dd2 - 1.8) / 3.2) * clamp(0.10 + ((q.r.rim * 0.65 + q.r.blk * 0.35) - 50) / 49 * 0.17 + (q.r.size - r.size) * 0.026 + ((q.r.vert || 75) - 75) * 0.0008, 0.02, 0.36); }
@@ -161,7 +162,7 @@
         x = rc1 * 0.09 * bg(p, 'phy'); rc1 -= x; add(p, 'phy', x + 0.004 * bg(p, 'phy'));
         x = 0.02 * bg(n1, 'wal'); rc1 += x; add(n1, 'wal', x);
       }
-      pm -= rc1 + rc2;
+      pm -= rc1 + rc2 + (this.d && this.d.style === 'zone' ? E.ZRIM : 0);
       if (p.dribbled && d1 < 4) pm += add(p, 'pos', 0.012 * bg(p, 'pos'));
       if (!p.dribbled) pm += add(p, 'ris', 0.016 * bg(p, 'ris'));
       if (o && (o.caught || this.t - (this.orebT || -9) < 3)) pm += add(p, 'aer', 0.02 * bg(p, 'aer'));
@@ -197,7 +198,7 @@
       if (type === 'short' && d1 < 3) pf = 0.07 + Math.min(0.06, r.fta * 0.006);
     }
     if (this.sc < 5) pm -= (99 - r.cmp) / 99 * 0.06 * (1 - 0.6 * Math.min(1, bg(p, 'clu'))); // rushed shots punish shaky players
-    if (!E.noBadges) pm -= E.BADGE_BASE; // the average player's badges are already in the base numbers: this keeps league scoring where it was
+    pm -= E.BADGE_BASE; // the average player's badges are already in the base numbers: this keeps league scoring where it was
     if (this.clutch || this.sc < 5) pm += add(p, 'clu', 0.02 * bg(p, 'clu'));
     if (((this.hot || {})[p.i] || 0) >= 1) pm += add(p, 'mic', 0.012 * bg(p, 'mic'));
     if (o) {
@@ -339,7 +340,7 @@
       if (near) risk += 0.005;
     });
     if (this.doubled(H)) risk += 0.04 * (1 - 0.5 * Math.min(1.2, bg(H, 'bail')));
-    if (!E.noBadges) risk *= 1.3;
+    risk *= E.TO_K * (d.press === 'tight' ? 1.12 : 1);
     var sp = this.d ? this.d.spots : null; // a marked steal spot: a defender is waiting on any pass thrown there
     if (sp) for (var si = 0; si < sp.length; si++) if (sp[si].k === 'steal' && dist(T.tx, T.ty, sp[si].x, sp[si].y) < 6 && dist(T.x, T.y, sp[si].x, sp[si].y) < 9) { risk += 0.12; break; }
     return clamp(risk, 0.005, 0.9);
@@ -375,7 +376,7 @@
       var bd = [0.04 * bg(G, 'sea'), this.aceOf === H.i ? 0.025 * bg(G, 'ace') : 0];
       p += bo[0] + bo[1] + bo[2] + bo[3] - stackCut(bo) - (bd[0] + bd[1] - stackCut(bd)); // the same rule as on shots: the best badge in full, the rest fading
       var pr = d.ppRule[H.slot] || d.pp[H.slot] || d.press;
-      if (d.contest[G.slot] > this.t) p += 0.16; else if (pr === 'tight') p += 0.18; else if (pr === 'sag') p -= 0.2;
+      if (d.contest[G.slot] > this.t) p += 0.16; else if (d.deny[H.slot]) p += 0.26; else if (pr === 'tight') p += 0.18; else if (pr === 'sag') p -= 0.2;
       var hp = hoop(this.offTeam), u = unit(G.x, G.y, H.x, H.y);
       if (G.vx * u.x + G.vy * u.y > 8) p += 0.18; // closing out hard
       if (d.style === 'zone') p -= 0.12;
@@ -398,7 +399,7 @@
     o.drives++;
     if (!post) for (var si = 0; si < 5; si++) { var S = this.op(si); if (S !== p && S.scrUntil > this.t && pd(S, p) < 6 && G) { this.applyScreen(G, S, p, p, this.d.style === 'zone'); G = this.guardOf(p); } }
     var ps = 0.006 + Math.max(0, (G ? G.r.stl - p.r.hnd : 0)) / 1400 + (this.doubled(p) ? 0.03 * (1 - 0.5 * Math.min(1, bg(p, 'shd'))) : 0);
-    ps *= (E.noBadges ? 1 : 1.35) * (1 - 0.3 * Math.min(1.2, bg(p, 'unp'))) * (1 + 0.4 * bg(G, 'glv')); if (G && (this.d.pp[p.slot] === 'tight' || this.d.press === 'tight')) ps *= 1 - 0.3 * Math.min(1, bg(p, 'shd'));
+    ps *= E.TO_K * (this.d.press === 'tight' ? 1.25 : 1) * (1 - 0.3 * Math.min(1.2, bg(p, 'unp'))) * (1 + 0.4 * bg(G, 'glv')); if (G && (this.d.pp[p.slot] === 'tight' || this.d.press === 'tight')) ps *= 1 - 0.3 * Math.min(1, bg(p, 'shd'));
     p.stripAt = G && this.rand() < ps ? this.t + 0.35 + this.rand() * 0.45 : 0; p.stripBy = G ? G.i : -1;
     var beaten = this.rand() < this.pBeat(p, G, post);
     p.driving = true; p.post = !!post; p.dribbled = true; p.drvEnd = this.t + 2.6; p.scrUntil = 0;
@@ -748,7 +749,7 @@
   Sim.prototype.zoneCover = function (p) { // how well the zone's shape covers the spot a shooter is standing on
     var d = this.d, best = 99, j;
     for (j = 0; j < 5; j++) { if (d.zman[j] != null || !d.zspots[j]) continue; var w = h2w(this.offTeam, d.zspots[j][0], d.zspots[j][1]), dd = dist(p.x, p.y, w.x, w.y) - (d.zr[j] - 14) * 0.25; if (dd < best) best = dd; }
-    return best <= 7 ? 0.07 : best >= 13 ? 0 : 0.07 * (13 - best) / 6; // inside 7 feet of a zone defender's spot a shooter is covered, past 13 he is in a gap
+    return best <= 7 ? E.ZC : best >= 13 ? 0 : E.ZC * (13 - best) / 6; // inside 7 feet of a zone defender's spot a shooter is covered, past 13 he is in a gap
   };
   Sim.prototype.setScheme = function (sc, quiet) {
     var d = this.d, self = this, z = sc.zone || {}, hpw = { x: 0, y: 5.25 }, j;
@@ -802,14 +803,14 @@
     if (dt2 < 0) d.dblBy = -1;
     else if (d.dblBy < 0 || this.dp(d.dblBy) === this.guardOf(H)) {
       var g0 = this.guardOf(H), bd = 1e9; d.dblBy = -1;
-      for (j = 0; j < 5; j++) { var q0 = this.dp(j); if (q0 === g0 || q0.stun > 0) continue; var dd0 = pd(q0, H); if (dd0 < bd) { bd = dd0; d.dblBy = j; } }
+      for (j = 0; j < 5; j++) { var q0 = this.dp(j); if (q0 === g0 || q0.stun > 0) continue; var m0 = zone ? null : this.op(d.assign[j]), dd0 = pd(q0, H) * (m0 ? clamp(m0.r.three / 78, 0.7, 1.35) : 1); if (dd0 < bd) { bd = dd0; d.dblBy = j; } }
       if (d.dblBy >= 0) this.tag(5, this.dp(d.dblBy));
     }
     // help on a drive
     var helper = null;
     if (H && H.driving && (d.help === 'help' || zone)) {
       var gH = this.guardOf(H), hb = 16, u0 = unit(hp.x, hp.y, H.x, H.y), sx = hp.x + u0.x * 4.5, sy = hp.y + u0.y * 4.5;
-      for (j = 0; j < 5; j++) { var q1 = this.dp(j); if (q1 === gH || j === d.dblBy || q1.stun > 0 || d.roles[j] === 'home') continue; var d1 = dist(q1.x, q1.y, sx, sy) * (d.roles[j] === 'help' ? 0.55 : 1); if (d1 < hb) { hb = d1; helper = q1; } }
+      for (j = 0; j < 5; j++) { var q1 = this.dp(j); if (q1 === gH || j === d.dblBy || q1.stun > 0 || d.roles[j] === 'home' || (!zone && d.deny[d.assign[j]])) continue; var m1 = zone ? null : this.op(d.assign[j]), d1 = dist(q1.x, q1.y, sx, sy) * (d.roles[j] === 'help' ? 0.55 : 1) * (m1 ? clamp(m1.r.three / 78, 0.75, 1.3) : 1); if (d1 < hb) { hb = d1; helper = q1; } }
     }
     // matchup zone: attackers nearest the ball get the nearest free perimeter defender, the biggest man stays home
     var zBall = -1, zMan = {};
@@ -849,15 +850,15 @@
         if (d.contest[j] > t) pr = 'contest';
         u = unit(hp.x, hp.y, M.x, M.y); var dm = u.l;
         if (H === M) {
-          var dOn = pr === 'sag' ? 4.3 : pr === 'tight' ? 1.9 : pr === 'contest' ? 1.4 : 3.2;
+          var dOn = pr === 'sag' ? 4.3 : pr === 'tight' ? 1.9 : pr === 'contest' ? 1.4 : 3.2 + clamp((76 - M.r.three) / 16, -0.5, 1.1);
           r = dm - dOn; if (!pressing) r = Math.min(r, 26.5); r = Math.max(r, 1.5);
           tx = hp.x + u.x * r; ty = hp.y + u.y * r;
         } else {
-          var dOff = pr === 'sag' ? 3.6 : pr === 'tight' ? 2.2 : pr === 'contest' ? 1.6 : 3.4;
+          var dOff = pr === 'sag' ? 3.6 : pr === 'tight' ? 2.2 : pr === 'contest' ? 1.6 : 3.4 + clamp((78 - M.r.three) / 14, -0.8, 1.4);
           r = Math.max(1.5, Math.min(dm - dOff, pressing ? 999 : 25));
           var bxp = hp.x + u.x * r, byp = hp.y + u.y * r;
           var mb = dist(M.x, M.y, bx, by), hf = (d.roles[j] === 'home' ? 0.04 : d.roles[j] === 'help' ? 0.55 : d.help === 'help' ? 0.36 : 0.1) * clamp(mb / 22, 0.2, 1) * (pr === 'tight' || pr === 'contest' ? 0.5 : 1) * clamp(1.75 - M.r.three / 66, 0.3, 1.1);
-          if (pressing) hf = 0;
+          if (pressing || d.deny[M.slot]) hf = 0;
           var ub = unit(hp.x, hp.y, bx, by), hx = hp.x + ub.x * 6, hy = hp.y + ub.y * 6;
           tx = bxp + (hx - bxp) * hf; ty = byp + (hy - byp) * hf;
           if ((d.deny[M.slot] || d.gamble[j] > t) && !pressing) { var um = unit(M.x, M.y, bx, by); tx = M.x + um.x * 2.6 + (-u.x) * 0.8; ty = M.y + um.y * 2.6 + (-u.y) * 0.8; }
@@ -879,7 +880,7 @@
     if (onBall) o.lastBallScreen = t;
     var rs = !!d.rule && d.rule.a === 'switch' && (d.rule.wo == null || d.rule.wo === U.slot) && (d.rule.w !== 'drive' && d.rule.w !== 'post');
     var cov = onBall ? (rs ? 'switch' : d.cover) : (d.style === 'switch' || rs ? 'switch' : 'fight');
-    if (cov === 'switch' && D2 && D2 !== D) { var a = d.assign[D.slot]; d.assign[D.slot] = d.assign[D2.slot]; d.assign[D2.slot] = a; D.tx = S.x; D.ty = S.y; D2.tx = U.x; D2.ty = U.y; d.contest[D.slot] = t + 2.5; this.tag(2, D2); D2.imm[S.slot] = t + 2.8; this.nScr = (this.nScr || 0) + 1; return; }
+    if (cov === 'switch' && D2 && D2 !== D) { var a = d.assign[D.slot]; d.assign[D.slot] = d.assign[D2.slot]; d.assign[D2.slot] = a; D.tx = S.x; D.ty = S.y; D2.tx = U.x; D2.ty = U.y; if (!onBall) { d.swOn = d.swOn || {}; d.swOn[U.slot] = t + 3; } this.tag(2, D2); D2.imm[S.slot] = t + 2.8; this.nScr = (this.nScr || 0) + 1; return; }
     this.nScr = (this.nScr || 0) + 1; this.tag(cov === 'trap' ? 8 : 1, D);
     if (!onBall) D.stun = Math.max(D.stun, clamp(0.15 + (S.r.str - D.r.str) / 150, 0.08, 0.42));
     else if (cov === 'drop') { D.stun = Math.max(D.stun, 0.3); if (D2) { D2.mode = 'drop'; D2.modeUntil = t + 2.0; } }
@@ -1049,7 +1050,7 @@
     return a;
   };
 
-  var E = { Sim: Sim, h2w: h2w, w2h: w2h, hoop: hoop, CW: CW, CL: CL, RIMY: RIMY, BADGE_IDS: BADGE_IDS, BADGE_BASE: 0.022 };
+  var E = { Sim: Sim, h2w: h2w, w2h: w2h, hoop: hoop, CW: CW, CL: CL, RIMY: RIMY, BADGE_IDS: BADGE_IDS, BADGE_BASE: 0, TO_K: 1.15, ZC: 0.01, ZRIM: 0.05 };
   root.BBEngine = E;
   if (typeof module !== 'undefined') module.exports = E;
 })(typeof window !== 'undefined' ? window : globalThis);

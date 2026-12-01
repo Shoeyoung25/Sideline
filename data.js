@@ -458,6 +458,57 @@
     return { id: i, name: f[0], last: last, team: f[1], pos: f[2], s: s, r: rate(s, f[0]), k: k27(f[0]) };
   });
   finalize(BB.players);
+  // ---------- the player card ----------
+  // The game runs on nine ratings and a height. Everything above (season stats, 2K attributes) is only how those nine are worked out.
+  // After this block the engine's finer ratings are plain functions of the nine, so what the card shows is all there is.
+  BB.CARD = [['ins', 'Inside', 'Scores at the rim and in the paint.'], ['sht', 'Shooting', 'Jump shots, threes above all.'], ['hdl', 'Handle', 'Beats his man off the dribble.'],
+    ['vis', 'Vision', 'Passing and reading the floor.'], ['per', 'Perimeter D', 'Guards the ball and contests jumpers.'], ['rmd', 'Rim D', 'Protects the basket.'],
+    ['rbd', 'Rebound', 'Wins the ball off the glass.'], ['spd', 'Speed', 'Gets there first.'], ['pwr', 'Strength', 'Holds his ground, sets hard screens.']];
+  // A trait is one loud thing a player does. At most two each. The last entry is the set of engine effects it switches on.
+  BB.TRAITS = [
+    { id: 'sniper', name: 'Sniper', note: 'Deadly on catch and shoot threes, even with a hand in his face.', fx: { saf: 4, ded: 4, cor: 3, lim: 3, sli: 3 }, n: 9 },
+    { id: 'creator', name: 'Shot Creator', note: 'Makes jumpers off the dribble that other players miss.', fx: { arc: 4, smo: 4, ded: 3, mini: 3 }, n: 8 },
+    { id: 'slasher', name: 'Slasher', note: 'Explosive first step: beats his man to the paint.', fx: { ank: 4, lit: 4, unp: 3 }, n: 8 },
+    { id: 'finisher', name: 'Finisher', note: 'Scores at the rim through contact and over shot blockers.', fx: { lmx: 4, phy: 4, pos: 3, ris: 3, aer: 3 }, n: 8 },
+    { id: 'post', name: 'Post Scorer', note: 'Backs his man down and scores on the block.', fx: { pph: 4, hok: 4, pfp: 4 }, n: 6 },
+    { id: 'general', name: 'Floor General', note: 'Threads passes through traffic. Teammates shoot better off his pass.', fx: { dim: 4, vv: 4, bail: 4, flg: 4, pnr: 3 }, n: 8 },
+    { id: 'lockdown', name: 'Lockdown', note: 'Stays in front of his man and smothers jump shots.', fx: { cha: 4, sea: 4, abr: 4, glv: 3, int: 3, pkd: 3, obp: 3 }, n: 9 },
+    { id: 'rim', name: 'Rim Protector', note: 'Erases shots at the basket.', fx: { pat: 4, wal: 4, hfd: 4, pld: 3 }, n: 7 },
+    { id: 'glass', name: 'Glass Cleaner', note: 'Owns the boards at both ends.', fx: { box: 4, cra: 4, clo: 3, brk: 3 }, n: 7 },
+    { id: 'clutch', name: 'Clutch', note: 'Better when the shot clock is dying and on the last possessions of a close game.', fx: { clu: 4 }, n: 6 }
+  ];
+  BB.TRAIT = {}; BB.TRAITS.forEach(function (t) { BB.TRAIT[t.id] = t; });
+  (function simplify(list) {
+    var score = {
+      sniper: function (r) { return r.three; }, creator: function (r) { return Math.min(r.three * 0.5 + r.mid * 0.5, r.hnd + 2); },
+      slasher: function (r) { return r.hnd * 0.5 + r.spd * 0.5 + (r.ins - 75) * 0.2; }, finisher: function (r) { return r.ins + (r.vert - 75) * 0.1; },
+      post: function (r) { return r.hgt >= 80 ? r.ins * 0.5 + r.str * 0.5 : 0; }, general: function (r) { return r.pas * 0.6 + r.oiq * 0.4; },
+      lockdown: function (r) { return r.pd; }, rim: function (r) { return r.rim * 0.65 + r.blk * 0.35; }, glass: function (r) { return r.reb; },
+      clutch: function (r, p) { return (CLUTCH[p.name] || 0) * 10 + r.cmp; }
+    };
+    var got = {}; // player id -> [[rank, trait id]]
+    BB.TRAITS.forEach(function (t) {
+      list.slice().sort(function (a, b) { return score[t.id](b.r, b) - score[t.id](a.r, a) || a.id - b.id; }).slice(0, t.n).forEach(function (p, k) { (got[p.id] = got[p.id] || []).push([k / t.n, t.id]); });
+    });
+    function mean(k) { return list.reduce(function (s, p) { return s + p.r[k]; }, 0) / list.length; }
+    var m = {}; ['mid', 'three', 'pas', 'oiq', 'pd', 'stl', 'rim', 'blk', 'diq', 'str', 'wgt'].forEach(function (k) { m[k] = mean(k); });
+    var pub = list.map(function (p) { var r = p.r; return { ins: r.ins, sht: cl(r.three * 0.7 + r.mid * 0.3), hdl: r.hnd, vis: cl(r.pas * 0.6 + r.oiq * 0.4), per: cl(r.pd * 0.8 + r.stl * 0.2), rmd: cl(r.rim * 0.65 + r.blk * 0.35), rbd: r.reb, spd: r.spd, pwr: r.str }; });
+    function pm(k) { return pub.reduce(function (s, c) { return s + c[k]; }, 0) / pub.length; }
+    var M = { sht: pm('sht'), vis: pm('vis'), per: pm('per'), rmd: pm('rmd'), pwr: pm('pwr') };
+    list.forEach(function (p, i) {
+      var r = p.r, c = pub[i]; p.c = c;
+      r.ins = c.ins; r.three = cl(c.sht + m.three - M.sht); r.mid = cl(c.sht + m.mid - M.sht); r.hnd = c.hdl;
+      r.pas = cl(c.vis + m.pas - M.vis); r.oiq = cl(c.vis + m.oiq - M.vis); r.pd = cl(c.per + m.pd - M.per); r.stl = cl(c.per + m.stl - M.per);
+      r.rim = cl(c.rmd + m.rim - M.rmd); r.blk = cl(c.rmd + m.blk - M.rmd); r.diq = cl(Math.max(c.per + m.pd - M.per, c.rmd + m.rim - M.rmd) + m.diq - (m.pd + m.rim) / 2 - 6);
+      r.reb = c.rbd; r.spd = c.spd; r.str = c.pwr; r.cmp = 78; r.vert = 75; r.wgt = Math.round(m.wgt + (c.pwr - M.pwr) * 2.2);
+      r.ft = Math.max(0.55, Math.min(0.92, 0.6 + (c.sht - 60) * 0.008)); r.ftr = Math.round(r.ft * 100); r.fta = Math.max(0, Math.min(10, (c.ins - 68) / 3));
+      r.ply = Math.round(r.hnd * 0.5 + r.pas * 0.5);
+      p.traits = (got[p.id] || []).sort(function (a, b) { return a[0] - b[0]; }).slice(0, 2).map(function (x) { return x[1]; });
+      r.b = {}; r.tn = {};
+      p.traits.forEach(function (id) { var t = BB.TRAIT[id]; for (var fx in t.fx) { if (!(r.b[fx] >= t.fx[fx])) r.b[fx] = t.fx[fx]; r.tn[fx] = t.name; } });
+      p.val = Math.max(1, Math.round(Math.pow(Math.max(0, r.ovr - 74) / 23, 1.7) * 13 + p.traits.length * 0.4)); // what he is roughly worth at auction, in dollars
+    });
+  })(BB.players);
   // disambiguate shared last names for court labels
   (function () {
     var seen = {};
