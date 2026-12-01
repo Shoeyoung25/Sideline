@@ -131,6 +131,7 @@
     sheet(h('.row', h('.grow', h('h2', { text: p.name }), h('.muted.small', { text: p.pos + ' · ' + C.ftin(p.r.hgt) + ' · ' + p.team, style: 'margin-top:3px' })), h('.big', { text: p.r.ovr, style: 'font-size:46px' })),
       p.traits.length ? h('div', { style: 'margin-top:12px' }, p.traits.map(function (t) { return h('.box', { style: 'padding:10px 12px' }, h('span.tag', { text: BB.TRAIT[t].name, style: 'margin:0 0 4px' }), h('.small', { text: BB.TRAIT[t].note })); })) : null,
       h('.bars', BB.CARD.map(function (c) { var v = p.c[c[0]]; return [h('.lab', { text: c[1] }), h('.t', h('i' + ratingCls(v), { style: 'width:' + Math.max(4, (v - 40) / 59 * 100) + '%' })), h('.v', { text: v })]; })),
+      p.c.rd ? h('p.muted.small', { style: 'margin:8px 0 0', text: 'Vision splits into IQ ' + p.c.rd.iq + ' (judging the look), seeing the floor ' + p.c.rd.see + ' and passing ' + p.c.rd.pas + '.' }) : null,
       h('div', { style: 'margin-top:18px' }, btn('Close', function () { closeSheet(); })));
   }
 
@@ -568,7 +569,7 @@
     var hs = $('#hud .sb'); if (hs && G.mode !== 'chal') { hs.querySelector('.me').textContent = rep.pre[ME]; hs.querySelector('.op').textContent = rep.pre[1 - ME]; }
     var cv = h('canvas'), clock = h('span.pill', { text: '' }), stage = h('.stage', cv, h('.tl', h('span.pill.dark', { text: String(rep.pname).replace(/\s*\(.*\)$/, '') })), h('.tr', clock));
     // the tray during play: the matchup (their call against yours), a timeline of the possession, and the story so far
-    var nF = Math.max(1, r.frames.length - 1), fill = h('i.fill'), ticks = r.log.filter(function (l) { return l[2] !== 'i'; }).map(function (l) { return h('b.k-' + l[2], { style: 'left:' + (Math.min(1, l[0] / nF) * 100).toFixed(1) + '%' }); }),
+    var nF = Math.max(1, r.frames.length - 1), fill = h('i.fill'), ticks = r.log.filter(function (l) { return l[2] !== 'i' && l[2] !== 'why'; }).map(function (l) { return h('b.k-' + l[2], { style: 'left:' + (Math.min(1, l[0] / nF) * 100).toFixed(1) + '%' }); }),
       tline = h('.tline', { 'aria-hidden': 'true' }, fill, ticks), feed = h('.feed', { 'aria-live': 'polite' }), lastP = -1,
       vs = rep.dtxt && G.mode !== 'chal' ? h('.vsline', h('i', { text: 'vs' }), h('b', { text: rep.dtxt }), h('small', { text: mineOff ? 'their defense' : 'your defense' })) : h('.vsline', h('i', { text: mineOff ? 'Your ball' : 'Their ball' }), h('b', { text: String(rep.pname).replace(/\s*\(.*\)$/, '') })),
       o5 = [0, 1, 2, 3, 4].map(function (k) { return h('.p5', h('span.mag.sm' + (mineOff ? '' : '.red'), { text: k + 1 }), h('b', { text: names[rep.off * 5 + k] })); }), five = h('.five', { 'aria-hidden': 'true' }, o5), // the five with the ball, the man holding it lit

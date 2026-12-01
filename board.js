@@ -239,7 +239,7 @@
   };
 
   // ---------- the recording player ----------
-  var TAG = { 1: 'screened', 2: 'switch', 3: 'beats him', 4: 'cut off', 5: 'double!', 6: 'open', 7: 'denied', 8: 'trap!', 14: 'hot', 15: 'over him', 16: 'open lane!' };
+  var TAG = { 1: 'screened', 2: 'switch', 3: 'beats him', 4: 'cut off', 5: 'double!', 6: 'open', 7: 'denied', 8: 'trap!', 14: 'hot', 15: 'over him', 16: 'open lane!', 9: 'not seen', 10: 'can\'t get it there', 11: 'lane closed', 12: 'leave him', 13: 'stayed on play', 17: 'found him' }; // 9 to 13: why an open man did not get the ball
   // rec: { frames: ['a,b,c', ...], log: [[frame, text, kind]], off }, meta: { names: [10], mine: 0|1, trait: function (i, code) }
   B.player = function (cv, rec, meta, cb) {
     var F = rec.frames.map(function (s) { return s.split(',').map(Number); }), n = F.length, FPS = 15, t = -0.6, last = 0, raf = 0, speed = meta.speed || 1, done = false, logAt = 0, trail = [], bt = [], stopped = false, off = rec.off, slowUntil = 0, shotSeen = -1, shotFrom = null, cam = { z: 1, x: 0, y: 0, on: 0 }, trauma = 0, fx = [], lastHolder = -2, sqAt = {}, ended = false, endAt = 0, btrail = [], calm = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches), tReal = 0;

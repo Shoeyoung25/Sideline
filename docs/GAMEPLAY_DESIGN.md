@@ -170,9 +170,26 @@ Each decision gives the basketball reason, what the game now does, and why it fi
   - Off-ball man defenders sag further toward the help spot the farther their man is from the ball (help factor 0.62, up from 0.36).
   - A roller or cutter who catches near the rim, and a driver whose layup is drawn, first looks for the open shooter (`kickOut`), judged by his read skill.
   - A driver who meets a help defender between him and the rim at 7 to 13 feet pulls up for a floater, or kicks it out if that is clearly better.
-  - A help defender within 9 feet of the rim tags rim catches in every man defense (`E.TAG` 0.35).
+  - A help defender within 9 feet of the rim tags rim catches in every man defense (`E.TAG` 0.35; 0.12 since Dec 1, when real rotations took over the tag).
   - Scorers lean harder on the pull-up the defense gives them (`E.PULLUP` 0.3).
 - **Measured.** Computer against computer, rim attempts fell from about 60% to between 37% and 48% of shots, and threes rose from 25% to between 35% and 41%. The range depends on how often the computer coach calls cut plays, which its measured table rates highest, as Synergy does for real cuts. Zones are no longer better than man on average. Every shooting percentage stays at or above the NBA.
+
+### 15. Reading the floor: IQ, vision and passing (Dec 1)
+
+- **Basketball.** Good decision makers notice free space sooner and judge it better, and the gap widens under pressure (Fan, Jin et al. 2023; Guo and Wang 2025). A cutter is led to where the ball meets him. When the help comes from somewhere, the help's man is open, and a smart passer knows where to look. When a defender leaves his man to help, a teammate rotates. Smart players hunt mismatches: post the big with a guard on him, screen to get the weakest defender switched onto the ball, and cut when their man turns his head.
+- **Sideline before.** A drawn play was a script: during a drawn step the handler never looked at anyone but the man the play named. In custom plays a wide-open shooter got the ball 0% to 42% of the time. IQ and passing were the same number, the defense never rotated, and nobody said why an open man was passed up.
+- **Sideline now.**
+  - Three read skills per player, built from 2K27 (data.js): IQ (Shot IQ, Pass IQ, consistency), Vision (Pass Vision, Pass IQ) and Passing (Pass Accuracy, Pass IQ). Each is up to 10 points around card Vision, and the player sheet shows all three.
+  - Vision decides who he notices (`sees`) and how often he looks again (`scan`, every 0.3 to 0.9 s). IQ sets how far off his judgment can be, how much he weighs matchups and the hot hand, and when he leaves the play (`E.BREAK`). Your drawn play gets the benefit of the doubt in proportion to how poorly he reads (`E.STICK`): a great reader leaves it for a clearly better look, a poor one sticks to it. Passing sets the risk through traffic and out of a double (`passRisk`), and good passers know which passes they cannot make.
+  - At every drawn pass the passer weighs your target, with a bonus for the call (`E.PLAYB`), against everyone he sees (`drawnRead`). A pass that starts the next action is worth what the play is worth (`E.CONT`).
+  - Cutters are judged where the pass meets them (`catchEV`). Post mismatches are valued as post-ups (`postEV`): the feed is one line in the feed, and the big man goes to work on the catch.
+  - Defenders rotate when a teammate doubles, helps on a drive or hedges: they tag the roller or split two shooters, sooner with more defensive IQ.
+  - Off the ball, a denied player goes backdoor and a non-shooter whose man is watching the ball cuts behind him (`offBall`). Each player cuts at most once every 4 s. In freelance, a smart handler calls the screener whose defender he wants switched onto him, or attacks a weak defender (`hunt`, and in pick and roll freelance against a switch).
+  - A low-IQ player trusts the play too much, misjudges looks, and now and then forgets the play and shoots.
+  - When the handler commits (shoots, passes or drives) while a man has been open for 0.7 s, the feed says why (`commitWhy`, `whyNot`), from the same numbers he used: never saw him, cannot make that pass, lane closed, not a shooter, stayed with the play, took his own shot, went to the rim himself, or went to someone else. A tag shows over the open man. At most two per possession.
+  - The man found off the play who shoots on the catch shoots in rhythm (no improvised-shot penalty).
+- **Measured.** Great open looks (worth 1.3 points or more) are found 70% of the time by the best readers, 48% by average ones and 30% by the poorest (`tests/openman.js`). Better readers make the right read 98% of the time, poor ones 82% (`tests/reads.js`). Passed-up open men get a line about 28 times per 100 possessions. All 14 league gates stay in band (10,000 possessions): 1.27 points per possession, 3P% 37.7, rim 69.4%, mid-range 46.9%, 45% of shots threes. To keep shooting at or above the NBA against the smarter defense, `RIM0` is 0.705, `MID0` 0.44, `THREE0` 0.306, and `FOUL_RIM` 0.36.
+- **Watch.** The computer's drawn plays end in a read off the play about 40% of the time (mostly its smart handlers); those possessions score as well as the ones that stay on script, so this is a choice rather than a leak. About two in three threes come from the corners (NBA: about one in four). Challenge level 4-2 is a little harder (best play clears about 75%, was about 90%) because defenders now rotate to the kick-out shooter.
 
 ## What was considered and left out
 
@@ -189,7 +206,7 @@ Each decision gives the basketball reason, what the game now does, and why it fi
 
 | Problem | Measured | Real | Note |
 |---|---|---|---|
-| Mid-range is still light | about 17 to 23% of shots | about 30% | Threes and rim shots are now close to the NBA. Floaters and pull-ups are the next lever. |
+| Mid-range is still light | about 22% of shots | about 30% | Threes and rim shots are now close to the NBA. Floaters and pull-ups are the next lever. |
 | Possessions are short | about 6 seconds of game time | about 14 | This is partly deliberate: a shorter replay is a faster 10 minute game. |
 | The computer loves cuts | cut plays about a third of its calls | cuts are about 6% of NBA plays | Cuts are the most efficient play type, in Sideline as in Synergy, so a points-maximizing coach calls them often. A human facing it should switch to a zone. |
 | Not checked on a phone | | | All screenshots come from headless Chromium at 390 by 800. |
@@ -203,6 +220,7 @@ Run these from the repo root:
 | `node tests/balance.js 4000` | League numbers against the bands above. Exits 1 if a gated number is out. |
 | `node tests/lategame.js` | No threes is not worse than plain man. "Need a three" produces threes. Intentional misses happen only on the last trip, and only when making it cannot tie. |
 | `node tests/reads.js` | Better readers make better decisions |
+| `node tests/openman.js` | Players find great open looks, better readers more often, and passed-up open men are explained without flooding the feed |
 | `node tests/handoff.js` | Handoffs happen, the receiver dribbles on, the giver screens, cuts or rolls |
 | `python3 -m http.server 8765`, then `node tests/editor.js` | The play editor: draw a handoff, dribble out of it, screen after it |
 | `node tests/determinism.js` | Same seed, same possession, frame for frame |
@@ -219,4 +237,8 @@ Run these from the repo root:
 - Opta Analyst, offensive rebounding in 2025-26: https://theanalyst.com/articles/offensive-rebounding-increase-nba-2025-2026
 - Nylon Calculus, Synergy play type data (2017): https://fansided.com/2017/09/08/nylon-calculus-understanding-synergy-play-type-data/
 - Zach Kram, "Is foul up 3 a game-winning strategy?", TSN (2026): https://www.tsn.ca/nba/article/is-foul-up-3-a-game-winning-strategy-or-clutch-time-saboteur-n1-48582233/
+- Cervone et al., expected possession value (2014): https://arxiv.org/abs/1408.0777
+- Fan, Jin et al., visual search by expertise, Scientific Reports (2023): https://pmc.ncbi.nlm.nih.gov/articles/PMC9876905/
+- Guo and Wang, time pressure and decision making, Frontiers in Psychology (2025): https://pmc.ncbi.nlm.nih.gov/articles/PMC12380712/
+- Cleaning the Glass, "Flipping the switch" (2017): https://cleaningtheglass.com/flipping-the-switch/
 - Zapata-Hall, "College basketball: an in-depth study of the foul up 3 dilemma" (2024): https://arxiv.org/pdf/2402.13289
