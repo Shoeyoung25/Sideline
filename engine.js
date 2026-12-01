@@ -418,7 +418,7 @@
   // shot tendencies (data.js: where each player really shoots from): a small pull toward his own habits, in points per shot
   function tend(p, type) {
     var r = p.r; if (r.t3 == null) return type === 'three' ? E.HAB3 : 0;
-    return (type === 'three' ? E.HAB3 : 0) + E.TEND * (type === 'three' ? r.t3 - 0.373 : type === 'rim' ? r.tr - 0.215 : type === 'mid' ? r.tm - 0.195 : (r.tr + r.tm) / 2 - 0.205);
+    return (type === 'three' ? E.HAB3 : 0) + E.TEND * (type === 'three' ? r.t3 - 0.417 : type === 'rim' ? r.tr - 0.227 : type === 'mid' ? r.tm - 0.153 : (r.tr + r.tm) / 2 - 0.190); // centred on the pool's average player (151 players, Dec 1 2026), so only a lean away from the average shows
   }
   Sim.prototype.catchEV = function (H, T) {
     var l0 = pd(H, T), fl = l0 / 38 + Math.max(0, l0 - 24) / 70 + 0.42, close = Math.max(0, fl - 0.22) * 11.5;

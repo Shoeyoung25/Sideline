@@ -249,11 +249,21 @@ The engine's outcome numbers are protected: `tests/feel.js` replays 6,000 seeded
 
 **Why he didn't pass.** More reasons on the play-by-play when an open man is passed up: a beat too late, can't see over the defender, eyes on the trap, tunnel vision (low IQ), a skip pass he never looks for. Up to three per possession.
 
+### 20. A bigger player pool (Dec 1)
+
+The pool grew from 70 to 151 players: every other player with 6+ games and 20+ minutes a game in the first 174 rows of Basketball-Reference's 2026-27 per-game table, plus their advanced stats and shot profiles from the same site and their NBA 2K27 attributes from nba2klab.com. Raw pulls are in `research/pool2/`, and `research/pool2/build.py` writes them into `data.js`. Existing players keep their ids, so saved games still load.
+
+- **Left out for now:** CJ McCollum, Dennis Schröder, Ivica Zubac, Jerami Grant, Nolan Traoré, Egor Dëmin and Aday Mara (their advanced stats could not be read in full). Jonathan Kuminga is in without 2K27 numbers (he is not on the 2K27 roster), so his ratings come from his stats alone.
+- **Traits stay rare:** each trait's count is per 70 players and scales with the pool.
+- **Same strength, more variety:** dealt teams and auction blocks pick a rating from the original pool's bands (top 30 percent, bottom half), then a random player at that rating. Matchups are as strong as before; who shows up varies far more.
+- **Tendency anchors:** the shot-habit lean (`tend`) is centred on the pool's average player, so the anchors moved with the pool (three 0.417, rim 0.227, mid 0.153).
+- **What moved:** the added role players take and make fewer mid-range shots than the top scorers did (their real shot charts), so the mid-range share fell from about 15% to 10% of shots and mid-range FG% from 47% to 45% (12,000 possessions). Everything else held, and the feel baseline was re-saved for this change only.
+
 ## Still wrong (measured, not fixed)
 
 | Problem | Measured | Real | Note |
 |---|---|---|---|
-| Mid-range is still light | about 22% of shots | about 30% | Threes and rim shots are now close to the NBA. Floaters and pull-ups are the next lever. |
+| Mid-range is still light | about 10% of shots (151-player pool) | about 30% | Threes and rim shots are close to the NBA. The gate's floor is 10%, so this is at the edge: floaters and pull-ups are the next lever. |
 | Possessions are short | about 6 seconds of game time | about 14 | This is partly deliberate: a shorter replay is a faster 10 minute game. |
 | The computer loves cuts | cut plays about a third of its calls | cuts are about 6% of NBA plays | Cuts are the most efficient play type, in Sideline as in Synergy, so a points-maximizing coach calls them often. A human facing it should switch to a zone. |
 | Two stars still above their rating | Giannis and Wembanyama sit about 10 to 12 points per 100 above the overall-rating line (`tests/players.js`, 120,000 possessions). Bigs take most rim shots, and the computer feeds the best finisher nearly every time. | | Usage is the next lever: no defense keys on a hot star yet beyond the scouting focus. |
