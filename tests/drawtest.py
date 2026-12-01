@@ -15,13 +15,13 @@ with sync_playwright() as pw:
         for k in range(1,11): pg.mouse.move(*P(a[0]+(b2[0]-a[0])*k/10, a[1]+(b2[1]-a[1])*k/10))
         pg.mouse.up(); pg.wait_for_timeout(120)
     pg.get_by_text('+ First step').click(); pg.wait_for_timeout(200)
-    drag((22.5,6.5),(19,17)); pg.get_by_text('Screen',exact=True).click()   # 5 comes up and screens
-    drag((18.5,22),(8,27)); drag((0,30),(8,27))                              # in the same step: 3 comes off it, 1 passes to him
+    pg.get_by_text('Screen',exact=True).click(); drag((22.5,6.5),(19,17))     # 5 comes up and screens
+    pg.get_by_text('Cut',exact=True).first.click(); drag((18.5,22),(8,27)); drag((0,30),(8,27))   # same step: 3 comes off it, 1 passes to where he is going
     pg.get_by_text('Shoots').click(); pg.wait_for_timeout(150)
     pg.screenshot(path='/tmp/shots/dr3_step.png', full_page=True)
     print('drawn', pg.evaluate("JSON.stringify(__sl.ui.draw.beats)+' fin '+__sl.ui.draw.fin")); print('engine gets', pg.evaluate("JSON.stringify(Board.compile(__sl.ui.draw).beats)"))
-    pg.get_by_text('Walk through').click(); pg.wait_for_timeout(1500); pg.screenshot(path='/tmp/shots/dr4_walk.png'); pg.wait_for_timeout(2200)
-    pg.get_by_text('+ Step').click(); drag((-18.5,22),(0,30)); print('handoff', pg.evaluate("JSON.stringify(__sl.ui.draw.beats[1])")); pg.get_by_text('Erase').click(); pg.get_by_text('Remove this step').click()
+    pg.get_by_text('Walk through').click(); pg.wait_for_timeout(3600)
+    pg.get_by_text('+ Step').click(); pg.get_by_text('Handoff',exact=True).click(); drag((-18.5,22),(8,27)); print('handoff', pg.evaluate("JSON.stringify(__sl.ui.draw.beats[1])")); pg.get_by_text('Erase').click(); pg.get_by_text('Remove this step').click()
     pg.get_by_text('Save',exact=True).click(); pg.wait_for_timeout(400); pg.screenshot(path='/tmp/shots/dr5_saved.png', full_page=True)
     res=[]
     for i in range(6):

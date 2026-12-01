@@ -125,7 +125,7 @@
       them: ['Dylan Harper', 'Ajay Mitchell', 'Franz Wagner', 'Jalen Johnson', 'Bam Adebayo'],
       stages: [{ goal: { k: 'pts', n: 4 }, def: man({}),
         clues: ['You need 4 points in total across your three possessions.', 'Two baskets do it. So does a three and a pair of free throws.', 'A miss costs you a possession, so take the shot your play was built for.'] }] },
-    { id: '4-2', ch: 4, name: 'Down three', tries: 2,
+    { id: '4-2', ch: 4, name: 'Down three', tries: 3,
       you: ['Damian Lillard', 'Desmond Bane', 'Michael Porter Jr.', 'Lauri Markkanen', 'Karl-Anthony Towns'],
       them: ['Stephon Castle', 'Amen Thompson', 'OG Anunoby', 'Jaden McDaniels', 'Evan Mobley'],
       stages: [{ goal: { k: 'three' }, def: man({ press: 'tight', pp: { 0: 'deny' }, cover: 'switch' }),

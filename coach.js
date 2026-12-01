@@ -14,16 +14,18 @@
   C.ftin = function (inches) { return Math.floor(inches / 12) + '\'' + (inches % 12) + '"'; };
 
   // ---------- the playbook ----------
-  C.PLAYS = BB.PLAYS.filter(function (p) { return p.id !== 'weave'; });
+  C.PLAYS = BB.PLAYS.slice();
+  C.GROUPS = [['pnr', 'Pick and roll'], ['screen', 'Screens for shooters'], ['handoff', 'Handoffs'], ['cut', 'Cuts'], ['post', 'Post-ups'], ['drive', 'One on one']];
   // the one or two jobs that decide whether a play works, so the coach can say who does them
   C.ROLES = {
     hpnr: [[0, 'Ball handler', 'handler'], [4, 'Screener', 'roller']], ppop: [[0, 'Ball handler', 'handler'], [4, 'Screener', 'popper']],
     horns: [[0, 'Ball handler', 'handler'], [3, 'Rolls', 'roller'], [4, 'Pops', 'popper']], pin: [[1, 'Shooter', 'shooter'], [4, 'Screener', 'screener']],
     flare: [[2, 'Shooter', 'shooter'], [3, 'Screener', 'screener']], dho: [[1, 'Takes the handoff', 'driver'], [4, 'Hands it off', 'screener']],
     gng: [[0, 'Cutter', 'driver'], [1, 'Passer', 'passer']], back: [[1, 'Cutter', 'driver'], [4, 'Passer', 'passer']],
-    post: [[4, 'Posts up', 'post']], iso: [[2, 'Goes one on one', 'scorer']], dnk: [[0, 'Driver', 'handler']]
+    post: [[4, 'Posts up', 'post']], iso: [[2, 'Goes one on one', 'scorer']], dnk: [[0, 'Driver', 'handler']], weave: [[1, 'Ends up with it', 'driver'], [0, 'Starts it', 'handler']]
   };
-  C.KIND = { hpnr: 'pnr', ppop: 'pnr', horns: 'pnr', pin: 'screen', flare: 'screen', dho: 'drive', gng: 'cut', back: 'cut', post: 'post', iso: 'drive', dnk: 'drive' };
+  C.GROUP = { hpnr: 'pnr', ppop: 'pnr', horns: 'pnr', pin: 'screen', flare: 'screen', dho: 'handoff', weave: 'handoff', gng: 'cut', back: 'cut', post: 'post', iso: 'drive', dnk: 'drive' };
+  C.KIND = { hpnr: 'pnr', ppop: 'pnr', horns: 'pnr', pin: 'screen', flare: 'screen', dho: 'drive', weave: 'drive', gng: 'cut', back: 'cut', post: 'post', iso: 'drive', dnk: 'drive' };
   var FIT = {
     handler: function (c) { return c.hdl * 0.5 + c.vis * 0.3 + c.spd * 0.2; }, roller: function (c, r) { return c.ins * 0.5 + c.pwr * 0.3 + (r.hgt - 70) * 1.2; },
     popper: function (c, r) { return c.sht * 0.6 + c.pwr * 0.2 + (r.hgt - 70) * 0.8; }, shooter: function (c) { return c.sht; },
@@ -55,29 +57,53 @@
 
   // ---------- defense calls ----------
   C.SCHEMES = [
-    { id: 'man', name: 'Man', note: 'Everyone guards his man. Bigs drop back on screens. No big weakness, no big strength.' },
-    { id: 'switch', name: 'Switch', note: 'Swap men on every screen. Kills screens for shooters. A screen can leave a small man on a big one.' },
-    { id: 'zone', name: 'Zone', note: 'Guard areas, pack the paint. Stops cuts and post-ups. Gives up kick-out threes.' },
-    { id: 'press', name: 'Pressure', note: 'Up in their jerseys, trap the ball screen. More steals, but a beaten defender has no help.' }
+    { id: 'man', name: 'Man', note: 'Everyone guards his man. You choose how to handle ball screens.' },
+    { id: 'switch', name: 'Switch', note: 'Swap men on every screen, on and off the ball. Kills screens for shooters. A screen can leave a small man on a big one.' },
+    { id: 'zone', name: 'Zone', note: 'Guard areas, not men. You choose the shape.' },
+    { id: 'press', name: 'Pressure', note: 'Up in their jerseys, trap every ball screen. More steals and rushed passes, but your defenders get beaten off the dribble more.' }
+  ];
+  C.COVERS = [
+    { id: 'drop', name: 'Drop', note: 'The screener\'s man drops back to the paint. Protects the rim against the roll, gives up handoffs and pull-ups.' },
+    { id: 'hedge', name: 'Show', note: 'The screener\'s man jumps out at the ball, then recovers. Slows the ball handler, leaves a popping big open.' },
+    { id: 'trap', name: 'Trap', note: 'Both defenders go at the ball. Forces mistakes and kills handoffs, but leaves the screener free.' }
+  ];
+  C.ZONES = [
+    { id: 'z23', name: '2-3', note: 'Three along the baseline. The best rim protection and it smothers cuts. Softest against a pick and roll at the top and one on one drives.', spots: [[-9, 21], [9, 21], [-13, 9.5], [13, 9.5], [0, 8]] },
+    { id: 'z32', name: '3-2', note: 'Three across the arc. Takes away shooters coming off screens. Soft inside: pick and pop, drive and kick and post-ups hurt it.', spots: [[0, 27], [-11, 19], [11, 19], [-8, 8], [8, 8]] },
+    { id: 'z131', name: '1-3-1', note: 'One up top, three across the middle, one under the rim. Clogs passing lanes and cuts. Soft against ball screens and drives.', spots: [[0, 26], [-14, 17], [14, 17], [0, 15], [0, 6]] },
+    { id: 'box1', name: 'Box and 1', note: 'Four in a box, and your best perimeter defender chases one man everywhere. For a team with one scorer you cannot guard.', spots: [[-8, 17], [8, 17], [-7, 7], [7, 7]] }
   ];
   C.FOCUS = [{ id: 'dbl', name: 'Double him', note: 'Send a second defender whenever he has the ball. Someone else is open.' },
     { id: 'deny', name: 'Deny him', note: 'Stay between him and the ball so he cannot catch it. A hard cut behind can beat it.' },
     { id: 'sag', name: 'Sag off him', note: 'Back off and dare him to shoot. His defender helps in the paint.' }];
-  // call: { sch, match: [offense slot each defender guards], focus: null | { k, s } }
-  C.defPlan = function (call) {
+  function byId(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return list[0]; }
+  C.byId = byId;
+  // call: { sch, match: [offense slot each defender guards], focus: null | { k, s }, cover, zone, chase }. defIds lets Box and 1 pick the chaser.
+  C.defPlan = function (call, defIds) {
     var pd = { match: (call.match || [0, 1, 2, 3, 4]).slice(), after: 'box', pp: {} }, f = call.focus;
     if (call.sch === 'switch') { pd.style = 'switch'; pd.cover = 'switch'; pd.press = 'normal'; pd.help = 'help'; }
-    else if (call.sch === 'zone') { pd.style = 'zone'; pd.press = 'normal'; pd.help = 'help'; }
-    else if (call.sch === 'press') { pd.style = 'man'; pd.cover = 'trap'; pd.press = 'tight'; pd.help = 'home'; }
-    else { pd.style = 'man'; pd.cover = 'drop'; pd.press = 'normal'; pd.help = 'help'; }
+    else if (call.sch === 'zone') {
+      var Z = byId(C.ZONES, call.zone || 'z23'); pd.style = 'zone'; pd.press = 'normal'; pd.help = 'help';
+      if (Z.id === 'box1') { // slots run small to big, so the box fills guards first; the chaser is the best perimeter defender
+        var ch = 0, k, n = 0, spots = [], man = {}; if (defIds) for (k = 1; k < 5; k++) if (C.P(defIds[k]).c.per > C.P(defIds[ch]).c.per) ch = k;
+        for (k = 0; k < 5; k++) spots[k] = k === ch ? [0, 24] : Z.spots[n++]; man[ch] = call.chase == null ? 0 : call.chase; pd.zone = { spots: spots, man: man };
+      } else pd.zone = { spots: Z.spots };
+    }
+    else if (call.sch === 'press') { pd.style = 'man'; pd.cover = 'trap'; pd.press = 'tight'; pd.help = 'help'; }
+    else { pd.style = 'man'; pd.cover = call.cover || 'drop'; pd.press = 'normal'; pd.help = 'help'; }
     if (f && f.s != null && call.sch !== 'zone') { if (f.k === 'dbl') pd.dbl = f.s; else if (f.k === 'deny') pd.pp[f.s] = 'deny'; else if (f.k === 'sag') pd.pp[f.s] = 'sag'; }
     return pd;
   };
   C.callText = function (call, offIds) {
-    var s = C.SCHEMES.filter(function (x) { return x.id === call.sch; })[0], f = call.focus, t = s ? s.name : 'Man';
+    var f = call.focus, t = byId(C.SCHEMES, call.sch).name;
+    if (call.sch === 'zone') { var Z = byId(C.ZONES, call.zone || 'z23'); t = Z.name + (Z.id === 'box1' ? '' : ' zone') + (Z.id === 'box1' && offIds ? ' on ' + C.P(offIds[call.chase || 0]).tag : ''); }
+    else if (call.sch === 'man' && call.cover && call.cover !== 'drop') t += ' (' + byId(C.COVERS, call.cover).name.toLowerCase() + ')';
     if (f && f.s != null && call.sch !== 'zone' && offIds) t += ', ' + (f.k === 'dbl' ? 'doubled ' : f.k === 'deny' ? 'denied ' : 'sagged off ') + C.P(offIds[f.s]).tag;
     return t;
   };
+  // the eight looks the computer chooses between, and the coach's table is measured against
+  C.LOOKS = [{ sch: 'man', cover: 'drop' }, { sch: 'man', cover: 'hedge' }, { sch: 'man', cover: 'trap' }, { sch: 'switch' }, { sch: 'zone', zone: 'z23' }, { sch: 'zone', zone: 'z32' }, { sch: 'zone', zone: 'z131' }, { sch: 'press' }];
+  C.lookOf = function (call) { for (var i = 0; i < C.LOOKS.length; i++) { var L = C.LOOKS[i]; if (L.sch === call.sch && (L.sch !== 'man' || L.cover === (call.cover || 'drop')) && (L.sch !== 'zone' || L.zone === (call.zone === 'box1' ? 'z23' : call.zone || 'z23'))) return i; } return 0; };
   // how well defender d can guard attacker o
   function cover(d, o) {
     var tp = (o.c.sht + o.c.hdl) / 2, ti = o.c.ins + (o.r.hgt - 78) * 1.5 + (o.c.pwr - 70) * 0.3, sp = clamp((tp - ti + 20) / 40, 0.15, 0.85);
@@ -105,8 +131,10 @@
     sim.clutch = !!G.clutch; if (opt && opt.sharp) sim.sharp = opt.sharp; sim.begin(G.off);
     return sim;
   }
-  C.offPlan = function (play, G, noRead) {
-    var po = { style: 'motion', plays: play ? [play] : [], read: 0, fresh: false };
+  C.STYLES = [{ id: 'motion', name: 'Motion', note: 'Pass, cut, screen away. Everyone touches it and the open man shoots.' }, { id: 'pnr', name: 'Pick and roll', note: 'Your go-to man gets a ball screen and makes the read.' },
+    { id: 'iso', name: 'Isolation', note: 'Clear out and let your go-to man beat his defender.' }, { id: 'post', name: 'Post up', note: 'Throw it to your go-to man on the block.' }];
+  C.offPlan = function (play, G, noRead, fb) {
+    var po = { style: fb && fb.style ? fb.style : 'motion', plays: play ? [play] : [], read: 0, fresh: false }; if (fb && fb.focus != null && po.style !== 'motion') po.focus = fb.focus;
     if (play && G && G.hist && !noRead) {
       var mine = G.hist.filter(function (h) { return h.off === G.off; }), last = mine.slice(-3), n = 0, ever = false;
       last.forEach(function (h) { if (h.pid === play.id) n++; }); mine.forEach(function (h) { if (h.pid === play.id) ever = true; });
@@ -142,9 +170,9 @@
   // ---------- the computer coach ----------
   // lvl 0 easy, 1 normal, 2 hard. It never sees the call you are making now: only the rosters and what you have already done.
   // What each play is worth against each look, in points per possession. Measured with matrix.js (900 possessions a cell, random teams).
-  var SCH = ['man', 'switch', 'zone', 'press'];
-  C.TABLE = { hpnr: [1.10, 1.25, 1.16, 1.19], ppop: [1.06, 1.08, 1.02, 1.00], horns: [1.10, 1.18, 1.02, 1.28], pin: [1.25, 1.05, 1.15, 1.04], flare: [1.16, 0.87, 1.03, 0.88], dho: [1.08, 1.16, 1.16, 1.06], gng: [1.16, 1.16, 0.91, 1.16], back: [1.14, 1.14, 0.86, 1.15], post: [1.10, 1.07, 0.91, 1.03], iso: [1.07, 1.07, 1.33, 1.01], dnk: [1.18, 1.18, 1.19, 1.05] };
-  var KTAB = { pnr: [1.09, 1.17, 1.07, 1.16], screen: [1.21, 0.96, 1.09, 0.96], drive: [1.11, 1.14, 1.23, 1.04], cut: [1.15, 1.15, 0.89, 1.15], post: [1.10, 1.07, 0.91, 1.03] };
+  C.TABLE = { hpnr: [1.09, 0.97, 1.07, 1.25, 1.15, 1.15, 1.25, 1.04], ppop: [0.97, 1.19, 1.07, 0.99, 1.07, 1.24, 1.29, 1.16], horns: [1.02, 1.02, 1.31, 1.18, 1.04, 1.22, 1.26, 1.17], pin: [1.23, 1.23, 1.23, 0.98, 1.25, 1.16, 1.06, 1.07], flare: [1.21, 1.21, 1.21, 0.89, 1.10, 0.82, 1.10, 0.77], dho: [1.21, 1.06, 1.03, 1.15, 1.08, 1.09, 1.03, 1.16], weave: [1.06, 0.99, 1.07, 0.95, 1.05, 1.10, 1.06, 0.99], gng: [1.12, 1.12, 1.12, 1.12, 0.89, 0.83, 0.90, 1.13], back: [1.19, 1.19, 1.19, 1.19, 0.87, 0.99, 0.84, 1.19], post: [1.05, 1.05, 1.05, 1.04, 0.96, 0.94, 0.90, 0.98], iso: [1.02, 1.02, 1.02, 1.02, 1.32, 0.98, 1.17, 0.86], dnk: [1.12, 1.12, 1.12, 1.09, 1.22, 1.08, 1.00, 1.11] };
+  var KTAB = { pnr: [1.03, 1.06, 1.15, 1.14, 1.09, 1.20, 1.27, 1.12], screen: [1.22, 1.22, 1.22, 0.94, 1.18, 0.99, 1.08, 0.92], drive: [1.10, 1.05, 1.06, 1.05, 1.17, 1.06, 1.06, 1.03], cut: [1.16, 1.16, 1.16, 1.16, 0.88, 0.91, 0.87, 1.16], post: [1.05, 1.05, 1.05, 1.04, 0.96, 0.94, 0.90, 0.98] };
+  var BASE = [1.11, 1.10, 1.12, 1.07, 1.08, 1.05, 1.07, 1.05];
   // what kind of play a drawn play is, so the computer can react to it the way it reacts to the playbook
   C.kindOf = function (play) {
     if (C.KIND[play.id]) return C.KIND[play.id];
@@ -163,42 +191,47 @@
     if (kind === 'cut') return 0.004 * (a.c.spd - da.c.spd) + 0.003 * (a.c.ins - 78) + 0.002 * ((b ? b.c.vis : 80) - 80);
     return 0.005 * (quickEdge(a, da) - 8) + 0.003 * (a.c.ins - 80);
   }
-  function schemeOdds(calls) { // what look is coming, judged from the last few
-    var w = [0.25, 0.25, 0.25, 0.25]; if (!calls || !calls.length) return w;
-    w = [0.1, 0.1, 0.1, 0.1]; var n = calls.length, wt = 0.6; for (var k = n - 1; k >= 0 && k >= n - 3; k--) { w[Math.max(0, SCH.indexOf(calls[k]))] += wt; wt /= 2; }
-    var t = w[0] + w[1] + w[2] + w[3]; return w.map(function (x) { return x / t; });
+  function lookOdds(calls) { // what look is coming, judged from the last few
+    var n = C.LOOKS.length, w = [], k; for (k = 0; k < n; k++) w.push(calls && calls.length ? 0.05 : 1 / n);
+    if (calls && calls.length) { var wt = 0.6; for (k = calls.length - 1; k >= 0 && k >= calls.length - 3; k--) { w[C.lookOf(calls[k])] += wt; wt /= 2; } }
+    var t = 0; w.forEach(function (x) { t += x; }); return w.map(function (x) { return x / t; });
   }
   C.aiDef = function (G, team, lvl, rand) {
-    var defIds = G.teams[team], offIds = G.teams[1 - team], O = offIds.map(C.P), D = defIds.map(C.P);
-    var call = { sch: 'man', match: [0, 1, 2, 3, 4], focus: null };
-    if (lvl === 0) { if (rand() < 0.2) call.sch = 'zone'; return call; }
+    var defIds = G.teams[team], offIds = G.teams[1 - team], O = offIds.map(C.P), D = defIds.map(C.P), k;
+    var call = { sch: 'man', cover: 'drop', match: [0, 1, 2, 3, 4], focus: null };
+    if (lvl === 0) { if (rand() < 0.2) { call.sch = 'zone'; call.zone = 'z23'; } return call; }
     call.match = C.bestMatch(defIds, offIds);
-    var theirs = (G.hist || []).filter(function (h) { return h.off === 1 - team; }), recent = theirs.slice(-3), k;
+    var theirs = (G.hist || []).filter(function (h) { return h.off === 1 - team; }), recent = theirs.slice(-3), n = C.LOOKS.length;
     // roster read: how the usual numbers shift for these ten players
     var avgS = 0, avgH = 0, hmin = 99, hmax = 0; O.forEach(function (p) { avgS += p.c.sht / 5; avgH += (p.c.hdl + p.c.vis) / 10; }); D.forEach(function (p) { hmin = Math.min(hmin, p.r.hgt); hmax = Math.max(hmax, p.r.hgt); });
-    var exp = [1.13, 1.11, 1.07, 1.08];
-    exp[2] += clamp((avgS - 78) * 0.012, -0.08, 0.1); exp[1] += clamp(((hmax - hmin) - 8) * 0.01, -0.05, 0.08); exp[3] += clamp((avgH - 80) * 0.012, -0.07, 0.08);
-    // what they keep running: lean on the look that has the best numbers against it
+    var exp = BASE.slice(), zs = clamp((avgS - 78) * 0.012, -0.08, 0.1);
+    exp[4] += zs; exp[6] += zs; exp[5] -= zs * 0.5; exp[3] += clamp(((hmax - hmin) - 8) * 0.01, -0.05, 0.08); exp[7] += clamp((avgH - 80) * 0.012, -0.07, 0.08);
+    // what they keep running: lean on the look with the best numbers against it
     var wt = lvl === 2 ? 0.6 : 0.3;
-    recent.forEach(function (h, i) { var row = KTAB[h.kind] || KTAB.drive, m = (row[0] + row[1] + row[2] + row[3]) / 4, w0 = wt * (i + 1) / recent.length; for (k = 0; k < 4; k++) exp[k] += (row[k] - m) * w0; });
+    recent.forEach(function (h, i) { var row = KTAB[h.kind] || KTAB.drive, m = 0, w0 = wt * (i + 1) / recent.length; for (k = 0; k < n; k++) m += row[k] / n; for (k = 0; k < n; k++) exp[k] += (row[k] - m) * w0; });
     // do not become predictable: a look they have just seen, and scored on, is worth less the next time
-    var own = (G.calls && G.calls[team]) || [], run = 0; for (k = own.length - 1; k >= 0 && own[k].sch === own[own.length - 1].sch; k--) run++;
-    if (own.length) { var li = SCH.indexOf(own[own.length - 1].sch), lastH = theirs[theirs.length - 1]; exp[li] += 0.035 * run + (lastH && lastH.pts ? 0.03 * lastH.pts : -0.02); }
-    var best = 0, bv = 1e9; for (k = 0; k < 4; k++) { var v = exp[k] + (rand() - 0.5) * (lvl === 2 ? 0.07 : 0.16); if (v < bv) { bv = v; best = k; } }
-    call.sch = SCH[best];
+    var own = (G.calls && G.calls[team]) || [], run = 0; if (own.length) { var li = C.lookOf(own[own.length - 1]); for (k = own.length - 1; k >= 0 && C.lookOf(own[k]) === li; k--) run++; var lastH = theirs[theirs.length - 1]; exp[li] += 0.035 * run + (lastH && lastH.pts ? 0.03 * lastH.pts : -0.02); }
+    var best = 0, bv = 1e9; for (k = 0; k < n; k++) { var v = exp[k] + (rand() - 0.5) * (lvl === 2 ? 0.07 : 0.16); if (v < bv) { bv = v; best = k; } }
+    var L = C.LOOKS[best]; call.sch = L.sch; if (L.cover) call.cover = L.cover; if (L.zone) call.zone = L.zone;
     // one man to take away: whoever is hurting us, or a non shooter to help off
     var pts = [0, 0, 0, 0, 0]; theirs.forEach(function (h) { if (h.whoSlot >= 0 && h.pts > 0) pts[h.whoSlot] += h.pts; });
     var star = 0, worst = 0; for (k = 1; k < 5; k++) { if (O[k].r.ovr + pts[k] * 2 > O[star].r.ovr + pts[star] * 2) star = k; if (O[k].c.sht < O[worst].c.sht) worst = k; }
+    if (call.sch === 'zone' && lvl === 2 && pts[star] >= 7 && rand() < 0.5) { call.zone = 'box1'; call.chase = star; }
     var foci = [];
     if (O[star].r.ovr >= 90 || pts[star] >= 5) foci.push({ k: pts[star] >= 6 && O[star].c.vis < 86 && O[star].r.ovr >= 93 ? 'dbl' : 'deny', s: star });
     if (O[worst].c.sht <= 66 && worst !== star) foci.push({ k: 'sag', s: worst });
     if (call.sch !== 'zone' && foci.length && rand() < (lvl === 2 ? 0.75 : 0.45)) call.focus = pts[star] >= 5 || rand() < 0.5 ? foci[0] : foci[foci.length - 1];
     return call;
   };
-  // returns { base, play (ready for the engine), perm }
+  // what the computer falls back on when its play is stopped
+  C.aiFallback = function (ids) {
+    var O = ids.map(C.P), h = 0, b = 0, k; for (k = 1; k < 5; k++) { if (O[k].c.hdl + O[k].c.vis > O[h].c.hdl + O[h].c.vis) h = k; if (FIT.post(O[k].c, O[k].r) > FIT.post(O[b].c, O[b].r)) b = k; }
+    if (O[h].c.hdl >= 88) return { style: 'pnr', focus: h }; if (O[b].c.ins >= 86 && O[b].r.hgt >= 82) return { style: 'post', focus: b }; return { style: 'motion' };
+  };
+  // returns { base, play (ready for the engine), perm, fb }
   C.aiOff = function (G, team, lvl, rand, theirCalls) {
-    var ids = G.teams[team], plays = C.PLAYS, cands = [], k, O = ids.map(C.P), D = G.teams[1 - team].map(C.P);
-    if (lvl === 0) { var p0 = plays[Math.floor(rand() * plays.length)], f0 = C.fitPerm(p0.id, ids); return { base: p0, play: C.remap(p0, f0), perm: f0 }; }
+    var ids = G.teams[team], plays = C.PLAYS, cands = [], k, O = ids.map(C.P), D = G.teams[1 - team].map(C.P), n = C.LOOKS.length, fb = lvl ? C.aiFallback(ids) : { style: 'motion' };
+    if (lvl === 0) { var p0 = plays[Math.floor(rand() * plays.length)], f0 = C.fitPerm(p0.id, ids); return { base: p0, play: C.remap(p0, f0), perm: f0, fb: fb }; }
     plays.forEach(function (p) {
       cands.push([p, C.fitPerm(p.id, ids)]);
       if (lvl === 2) { // also try the next two men in the lead job: this is how it finds a mismatch
@@ -208,16 +241,16 @@
       }
     });
     var lastC = theirCalls && theirCalls.length ? theirCalls[theirCalls.length - 1] : null, match = lastC && lastC.match ? lastC.match : C.bestMatch(G.teams[1 - team], ids);
-    var odds = lvl === 2 ? schemeOdds((theirCalls || []).map(function (c) { return c.sch; })) : [0.4, 0.2, 0.2, 0.2];
+    var odds = lvl === 2 ? lookOdds(theirCalls) : lookOdds(null);
     var mine = (G.hist || []).filter(function (h) { return h.off === team; }).slice(-3), best = null, bs = -1e9;
     cands.forEach(function (cd) {
-      var row = C.TABLE[cd[0].id], v = 0; for (k = 0; k < 4; k++) v += odds[k] * row[k];
+      var row = C.TABLE[cd[0].id], v = 0; for (k = 0; k < n; k++) v += odds[k] * row[k];
       v += fitBonus(cd[0].id, cd[1], O, D, match) * (lvl === 2 ? 1 : 0.6);
       var fo = lastC && lastC.focus, ro0 = (C.ROLES[cd[0].id] || [])[0], lead = ro0 ? cd[1][ro0[0]] : -1; // do not run the play straight at the man they are taking away
       if (fo && fo.s === lead) v += fo.k === 'deny' ? (cd[0].id === 'back' ? 0.08 : -0.12) : fo.k === 'dbl' ? -0.06 : (ro0[2] === 'shooter' ? 0.03 : -0.03);
       mine.forEach(function (h) { if (h.pid === cd[0].id) v -= 0.05; });
       v += (rand() - 0.5) * (lvl === 2 ? 0.1 : 0.3);
-      if (v > bs) { bs = v; best = { base: cd[0], play: C.remap(cd[0], cd[1]), perm: cd[1] }; }
+      if (v > bs) { bs = v; best = { base: cd[0], play: C.remap(cd[0], cd[1]), perm: cd[1], fb: fb }; }
     });
     return best;
   };

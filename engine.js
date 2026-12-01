@@ -145,6 +145,7 @@
     var n1 = null, d1 = 99, d2 = 99, n2 = null, k, dd;
     for (k = 0; k < 5; k++) {
       var q = defs[k]; dd = pd(q, p) + (q.stun > 0.15 ? 1.0 : q.trailUntil > this.t ? 1.1 * (type === 'rim' ? 1 - 0.5 * bg(q, 'hfd') : 1) : 0);
+      if (d > 2.5 && (q.x - p.x) * (hp.x - p.x) + (q.y - p.y) * (hp.y - p.y) < 0) dd += type === 'rim' ? 2.4 : 1.0; // he is on the wrong side of the shooter
       if (closeBy) dd = Math.max(type === 'rim' ? 0.9 : 1.3, dd - closeBy);
       if (dd < d1) { d2 = d1; n2 = n1; d1 = dd; n1 = q; } else if (dd < d2) { d2 = dd; n2 = q; }
     }
@@ -153,7 +154,7 @@
     function add(who, id, v) { if (v > 0.0001) cr.push([who.i, id, v]); return v; } // remembers which badge mattered, so the game can show it
     function rimC(q, dd2) { return dd2 >= 5 ? 0 : (1 - Math.max(0, dd2 - 1.8) / 3.2) * clamp(0.10 + ((q.r.rim * 0.65 + q.r.blk * 0.35) - 50) / 49 * 0.17 + (q.r.size - r.size) * 0.026 + ((q.r.vert || 75) - 75) * 0.0008, 0.02, 0.36); }
     if (type === 'rim') {
-      pm = 0.575 + (r.ins - 75) * 0.006;
+      pm = 0.548 + (r.ins - 75) * 0.006;
       var rc1 = rimC(n1, d1), rc2 = (this.d && this.d.style === 'zone' ? 0.9 : this.d && this.d.help === 'help' ? 0.85 : 0.5) * rimC(n2, d2);
       if (rc1 > 0 && n1) { x = rc1 * 0.22 * bg(n1, 'pat'); rc1 += x; add(n1, 'pat', x); }
       if (rc2 > 0 && n2) rc2 *= 1 + 0.22 * bg(n2, 'pat');
@@ -162,7 +163,7 @@
         x = rc1 * 0.09 * bg(p, 'phy'); rc1 -= x; add(p, 'phy', x + 0.004 * bg(p, 'phy'));
         x = 0.02 * bg(n1, 'wal'); rc1 += x; add(n1, 'wal', x);
       }
-      pm -= rc1 + rc2 + (this.d && this.d.style === 'zone' ? E.ZRIM : 0);
+      pm -= rc1 + rc2 + (this.d && this.d.style === 'zone' ? E.ZRIM * (this.d.zlow || 1) : 0);
       if (p.dribbled && d1 < 4) pm += add(p, 'pos', 0.012 * bg(p, 'pos'));
       if (!p.dribbled) pm += add(p, 'ris', 0.016 * bg(p, 'ris'));
       if (o && (o.caught || this.t - (this.orebT || -9) < 3)) pm += add(p, 'aer', 0.02 * bg(p, 'aer'));
@@ -174,7 +175,7 @@
       if (d1 < 3.6) pf = 0.11 + Math.min(0.1, r.fta * 0.011) + 0.015 * bg(p, 'phy') - 0.012 * bg(n1, 'wal');
     } else {
       var base;
-      if (type === 'three') base = 0.336 + (r.three - 70) * 0.0043 - Math.max(0, d - 26) * 0.012 + clamp(d - 26, 0, 4) * 0.012 * 0.6 * Math.min(1, bg(p, 'lim')) - (this.d && this.d.style === 'zone' ? this.zoneCover(p) * (1 - 0.3 * bg(p, 'zon')) : 0); // zone closeouts arrive late but arrive: the model's rotations are slower than a real zone's
+      if (type === 'three') base = 0.336 + (r.three - 70) * 0.0043 - Math.max(0, d - 26) * 0.012 + clamp(d - 26, 0, 4) * 0.012 * 0.6 * Math.min(1, bg(p, 'lim')) - (this.d && this.d.style === 'zone' ? this.zoneCover(p) * (1 - 0.3 * bg(p, 'zon')) - 0.016 * Math.max(0, (this.d.zn || 1) - 1) : 0); // every man a zone keeps low is one fewer on the shooters // zone closeouts arrive late but arrive: the model's rotations are slower than a real zone's
       else if (type === 'short') base = 0.43 + (r.ins - 75) * 0.004;
       else base = 0.40 + (r.mid - 76) * 0.004;
       var c = 0, pm0 = 0;
@@ -229,6 +230,7 @@
   Sim.prototype.shoot = function (p) {
     var s = this.shotInfo(p), o = this.o, hp = hoop(this.offTeam), self = this;
     if (o.tr && !o.tr.why && ((o.beats && !o.gen) || this.t - (o.trT || -9) < 2.6)) { o.tr.shot = true; o.tr.done = true; s.pm = Math.min(0.92, s.pm + (o.jumped === 'shooter' ? -0.06 : o.jumped ? 0 : s.pts === 3 ? (s.d1 >= 6 ? 0.012 : 0.03) : 0.07) + (o.fresh ? (s.pts === 3 ? 0.02 : 0.03) : 0)); } // the shot the play was drawn to get: taken in rhythm
+    else s.pm = Math.max(0.05, s.pm - E.FREE); // an improvised shot, after the play is over or broken, is a harder shot
     if (this.sharp) { var q0 = s.pts === 3 ? 0.31 : 0.42; s.pm = clamp(s.pm + this.sharp * (s.pm - q0), 0.05, 0.95); } // challenge levels: a good look counts for more than in a real game, a bad one for less
     o.beats = null; p.driving = false;
     var label = s.type === 'three' ? 'three' : s.type === 'rim' ? 'at the rim' : s.type === 'short' ? 'in the paint' : 'jumper';
@@ -239,7 +241,7 @@
       this.ev(p.name + ' is fouled by ' + s.n1.name + '. ' + made + ' of 2 free throws.', made ? 'score' : 'miss');
       this.finish('ft', made, true); return;
     }
-    this.lastShot = { i: p.i, who: p.name, type: s.type, pm: s.pm, d1: s.d1, by: s.n1 ? s.n1.name : '' };
+    this.lastShot = { i: p.i, who: p.name, type: s.type, pm: s.pm, d1: s.d1, by: s.n1 ? s.n1.name : '', byI: s.n1 ? s.n1.i : -1 };
     var make = this.rand() < s.pm; this.box[p.i][4]++;
     var lp = o.lastPass; this.astBy = make && lp && lp.to === p.slot && this.t - lp.t < 4.5 ? lp.from : -1;
     (this.shots = this.shots || []).push([s.type, make ? 1 : 0, Math.round(s.d1)]);
@@ -340,7 +342,7 @@
       if (near) risk += 0.005;
     });
     if (this.doubled(H)) risk += 0.04 * (1 - 0.5 * Math.min(1.2, bg(H, 'bail')));
-    risk *= E.TO_K * (d.press === 'tight' ? 1.12 : 1);
+    risk *= E.TO_K * (d.press === 'tight' ? 1.3 : 1);
     var sp = this.d ? this.d.spots : null; // a marked steal spot: a defender is waiting on any pass thrown there
     if (sp) for (var si = 0; si < sp.length; si++) if (sp[si].k === 'steal' && dist(T.tx, T.ty, sp[si].x, sp[si].y) < 6 && dist(T.x, T.y, sp[si].x, sp[si].y) < 9) { risk += 0.12; break; }
     return clamp(risk, 0.005, 0.9);
@@ -383,6 +385,15 @@
     }
     return clamp(p, 0.08, 0.9);
   };
+  Sim.prototype.beaten = function (H) { // is the man guarding the ball out of the play
+    var G = this.guardOf(H), hp = hoop(this.offTeam); if (!G) return true;
+    return G.trailUntil > this.t || G.stun > 0.2 || ((G.x - H.x) * (hp.x - H.x) + (G.y - H.y) * (hp.y - H.y) < 0 && pd(G, H) > 2.2); // trailing, hung up on a screen, or on the wrong side of the ball
+  };
+  Sim.prototype.laneOpen = function (H) { // nobody standing between the ball and the basket (a shot blocker waiting at the rim does not close a lane, he contests)
+    var hp = hoop(this.offTeam), dH = pd(H, hp), open = true;
+    this.defs().forEach(function (q) { if (q.stun > 0.15) return; var dq = pd(q, hp); if (dq < dH - 1 && dq > 4.5 && segDist(q.x, q.y, H.x, H.y, hp.x, hp.y) < 3.6) open = false; });
+    return open;
+  };
   Sim.prototype.driveEV = function (H) {
     var o = this.o, d = this.d, hp = hoop(this.offTeam), dr = pd(H, hp);
     if (dr < 7.5) return -9;
@@ -399,7 +410,7 @@
     o.drives++;
     if (!post) for (var si = 0; si < 5; si++) { var S = this.op(si); if (S !== p && S.scrUntil > this.t && pd(S, p) < 6 && G) { this.applyScreen(G, S, p, p, this.d.style === 'zone'); G = this.guardOf(p); } }
     var ps = 0.006 + Math.max(0, (G ? G.r.stl - p.r.hnd : 0)) / 1400 + (this.doubled(p) ? 0.03 * (1 - 0.5 * Math.min(1, bg(p, 'shd'))) : 0);
-    ps *= E.TO_K * (this.d.press === 'tight' ? 1.25 : 1) * (1 - 0.3 * Math.min(1.2, bg(p, 'unp'))) * (1 + 0.4 * bg(G, 'glv')); if (G && (this.d.pp[p.slot] === 'tight' || this.d.press === 'tight')) ps *= 1 - 0.3 * Math.min(1, bg(p, 'shd'));
+    ps *= E.TO_K * (this.d.press === 'tight' ? 1.6 : 1) * (1 - 0.3 * Math.min(1.2, bg(p, 'unp'))) * (1 + 0.4 * bg(G, 'glv')); if (G && (this.d.pp[p.slot] === 'tight' || this.d.press === 'tight')) ps *= 1 - 0.3 * Math.min(1, bg(p, 'shd'));
     p.stripAt = G && this.rand() < ps ? this.t + 0.35 + this.rand() * 0.45 : 0; p.stripBy = G ? G.i : -1;
     var beaten = this.rand() < this.pBeat(p, G, post);
     p.driving = true; p.post = !!post; p.dribbled = true; p.drvEnd = this.t + 2.6; p.scrUntil = 0;
@@ -556,7 +567,7 @@
       else if (q.k === 'sh') { if (this.shotInfo(H).ev >= 0.88) { o.opt = null; this.shoot(H); return true; } }
       else if (q.k === 'lay' || q.k === 'drv') {
         if (pd(H, hp) < 6.8) { if (this.shotInfo(H).ev >= 0.8) { o.opt = null; this.shoot(H); return true; } }
-        else if (this.driveEV(H) >= 0.92) { o.opt = null; var hh = w2h(this.offTeam, H.x, H.y); o.beats = [[{ k: 'lay', s: H.slot, x: clamp(hh.hx * 0.15, -3, 3), y: 6.5 }]]; o.gen = true; o.bi = 0; if (!this.startBeat(0)) { o.beats = null; o.think = 0.3; } return true; }
+        else if (this.driveEV(H) >= (this.beaten(H) && this.laneOpen(H) ? 0.6 : 0.92)) { o.opt = null; var hh = w2h(this.offTeam, H.x, H.y); o.beats = [[{ k: 'lay', s: H.slot, x: clamp(hh.hx * 0.15, -3, 3), y: 6.5 }]]; o.gen = true; o.bi = 0; if (!this.startBeat(0)) { o.beats = null; o.think = 0.3; } return true; }
       }
     }
     return false;
@@ -647,6 +658,10 @@
       o.movers.forEach(function (q) { q.driving = false; });
       // end of the step, in order: finish the layup, take the drawn shot, then look at the options
       for (k = 0; k < o.movers.length; k++) { var m = o.movers[k]; if (m.lay) { m.lay = false; if (m === H && pd(m, hp) < 6.8 && (this.sc <= 5 || this.shotInfo(m).ev >= 0.78)) { o.opt = null; this.shoot(m); return; } } } // a layup goes up only if it is there
+      if (H && H.dribbled && o.movers.indexOf(H) >= 0 && this.sc > 2.5 && pd(H, hp) > 6.8 && pd(H, hp) < 26 && !(o.endSh >= 0) && this.beaten(H) && this.laneOpen(H)) { // he has his man beaten and nobody in front of him: he does not stop to think
+        var hl = w2h(this.offTeam, H.x, H.y); o.opt = null; this.tag(16, H); this.ev(H.name + ' has a lane and takes it.', 'play');
+        o.beats = [[{ k: 'lay', s: H.slot, x: clamp(hl.hx * 0.15, -3, 3), y: 6.5 }]]; o.bi = 0; if (!this.startBeat(0)) { o.beats = null; o.think = 0.2; } return;
+      }
       if (o.endSh >= 0 && H && H.slot === o.endSh) { o.endSh = -1; if (o.gen || this.sc <= 6 || this.shotInfo(H).ev >= 0.45) { o.opt = null; this.shoot(H); return; } }
       o.endSh = -1;
       if (o.caught >= 0 && H && H.slot === o.caught && !o.opt) { // caught it with nothing drawn next: finish if it is clearly there
@@ -761,7 +776,8 @@
       d.zr[j] = clamp(z.r && +z.r[j] ? +z.r[j] : 20, 6, 26);
       var m = z.man ? z.man[j] : null; if (m != null && m >= 0 && m < 5 && !d.zmanOf[m]) { d.zman[j] = m; d.zmanOf[m] = 1; var k = d.assign.indexOf(m); if (k >= 0) { d.assign[k] = d.assign[j]; d.assign[j] = m; } }
     }
-    var best = 1e9; for (j = 0; j < 5; j++) if (d.zman[j] == null) { var dh = dist(d.zspots[j][0], d.zspots[j][1], hpw.x, hpw.y); if (dh < best) { best = dh; d.anchor = j; } }
+    var best = 1e9, low = 0; for (j = 0; j < 5; j++) if (d.zman[j] == null) { var dh = dist(d.zspots[j][0], d.zspots[j][1], hpw.x, hpw.y); if (d.zspots[j][1] < 12) low++; if (dh < best) { best = dh; d.anchor = j; } }
+    d.zlow = [0.3, 0.45, 0.7, 0.72, 0.8, 0.8][low]; d.zn = low;
   };
   Sim.prototype.applyRule = function (H) {
     var d = this.d;
@@ -1046,11 +1062,11 @@
     var tg = (this.tags || []).filter(function (q) { return t - q.t < 1.4; });
     for (var k = 0; k < 3; k++) { var q = tg[k]; a.push(q ? q.c : 0, q ? q.i : 0, q ? Math.round((t - q.t) * 10) : 0); }
     a.push(Math.round(t * 100)); // slot 53: replaced by the host's own clock before sending
-    var sf = this.ball.fly && this.ball.fly.type === 'shot' && this.lastShot ? this.lastShot : null; a.push(sf ? sf.i : -1, sf ? Math.round(sf.pm * 100) : 0); // a shot in the air: who took it and how good the look was
+    var sf = this.ball.fly && this.ball.fly.type === 'shot' && this.lastShot ? this.lastShot : null; a.push(sf ? sf.i : -1, sf ? Math.round(sf.pm * 100) : 0, sf && sf.d1 < 6 ? sf.byI : -1, sf ? Math.round(Math.min(9.9, sf.d1) * 10) : 0, sf && this.ball.fly.blocked ? 1 : 0); // a shot in the air: who took it and how good the look was
     return a;
   };
 
-  var E = { Sim: Sim, h2w: h2w, w2h: w2h, hoop: hoop, CW: CW, CL: CL, RIMY: RIMY, BADGE_IDS: BADGE_IDS, BADGE_BASE: 0, TO_K: 1.15, ZC: 0.01, ZRIM: 0.05 };
+  var E = { Sim: Sim, h2w: h2w, w2h: w2h, hoop: hoop, CW: CW, CL: CL, RIMY: RIMY, BADGE_IDS: BADGE_IDS, BADGE_BASE: 0, TO_K: 1.15, ZC: 0.008, ZRIM: 0.022, FREE: 0.05 };
   root.BBEngine = E;
   if (typeof module !== 'undefined') module.exports = E;
 })(typeof window !== 'undefined' ? window : globalThis);

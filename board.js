@@ -4,11 +4,11 @@
 (function (root) {
   'use strict';
   var B = {}, E = root.BBEngine;
-  var INK = '#16181d', GREY = '#8d96a1', PRINT = '#aab3bd', BLUE = '#1d57c7', RED = '#d5332b', GREEN = '#17834a', ORANGE = '#e8731a', BOARD = '#ffffff';
+  var INK = '#101826', GREY = '#8d96a1', PRINT = '#b4bcc6', BLUE = '#2457d6', RED = '#d8402f', GREEN = '#1f8f55', ORANGE = '#f0832a', BOARD = '#ffffff';
   B.COL = { ink: INK, blue: BLUE, red: RED, green: GREEN };
   var HAND = '"Kalam", "Comic Relief", "Bradley Hand", "Marker Felt", "Comic Sans MS", cursive';
-  var PRINTF = '"Archivo", "Helvetica Neue", Arial, sans-serif';
-  function label(ctx, txt, x, y, px, col) { ctx.save(); ctx.font = '600 ' + Math.round(px) + 'px ' + PRINTF; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = px * 0.3; ctx.strokeStyle = BOARD; ctx.lineJoin = 'round'; ctx.strokeText(txt, x, y); ctx.fillStyle = col || INK; ctx.fillText(txt, x, y); ctx.restore(); }
+  var PRINTF = '"Instrument Sans", "Helvetica Neue", Arial, sans-serif';
+  function label(ctx, txt, x, y, px, col) { ctx.save(); ctx.font = '600 ' + Math.round(px) + 'px ' + PRINTF; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; var w = ctx.measureText(txt).width + px * 0.9, hh = px * 1.5; ctx.fillStyle = 'rgba(255,255,255,0.88)'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - w / 2, y - hh / 2, w, hh, hh / 2); else ctx.rect(x - w / 2, y - hh / 2, w, hh); ctx.fill(); ctx.fillStyle = col || INK; ctx.fillText(txt, x, y + px * 0.05); ctx.restore(); }
   B.DEPTH = 37; // feet of court shown, from the baseline out
 
   function fit(cv, wCss, hCss) {
@@ -23,7 +23,8 @@
   // ---------- the printed court ----------
   function court(ctx, V) {
     var X = V.X, Y = V.Y, s = V.s, d = V.depth || B.DEPTH;
-    ctx.save(); ctx.strokeStyle = PRINT; ctx.lineWidth = Math.max(1, s * 0.16); ctx.lineJoin = 'round';
+    ctx.save(); ctx.fillStyle = 'rgba(36,87,214,0.045)'; ctx.fillRect(X(-8), Y(0), 16 * s, 19 * s);
+    ctx.strokeStyle = PRINT; ctx.lineWidth = Math.max(1, s * 0.15); ctx.lineJoin = 'round';
     ctx.beginPath(); ctx.moveTo(X(-25), Y(d)); ctx.lineTo(X(-25), Y(0)); ctx.lineTo(X(25), Y(0)); ctx.lineTo(X(25), Y(d)); ctx.stroke();
     ctx.strokeRect(X(-8), Y(0), 16 * s, 19 * s);
     ctx.beginPath(); ctx.arc(X(0), Y(19), 6 * s, 0, Math.PI); ctx.stroke();
@@ -63,8 +64,9 @@
     return out.length > 1 ? out : poly;
   }
   // kind: cut, pass, drv, scr
-  function stroke(ctx, pts, kind, col, lw, seed) {
+  function stroke(ctx, pts, kind, col, lw, seed, frac) {
     var poly = resample(dense(pts), 2.2), n = poly.length, i; if (n < 2) return;
+    if (frac != null && frac < 1) { poly = poly.slice(0, Math.max(2, Math.round(n * Math.max(0, frac)))); n = poly.length; if (frac <= 0.02) return; }
     ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     if (kind === 'pass') ctx.setLineDash([lw * 3.2, lw * 2.6]);
     ctx.beginPath();
@@ -77,6 +79,7 @@
       var x = p[0] + nx * off, y = p[1] + ny * off; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
     }
     ctx.stroke(); ctx.setLineDash([]);
+    if (frac != null && frac < 0.97) { ctx.restore(); return; } // the arrowhead lands when the line is finished
     var e = poly[n - 1], f = poly[Math.max(0, n - 6)], ax = e[0] - f[0], ay = e[1] - f[1], al = Math.hypot(ax, ay) || 1; ax /= al; ay /= al;
     if (kind === 'scr') { ctx.lineWidth = lw * 1.25; ctx.beginPath(); ctx.moveTo(e[0] - ay * lw * 3.4, e[1] + ax * lw * 3.4); ctx.lineTo(e[0] + ay * lw * 3.4, e[1] - ax * lw * 3.4); ctx.stroke(); }
     else { var hs = lw * 3.6; ctx.beginPath(); ctx.moveTo(e[0] + ax * lw, e[1] + ay * lw); ctx.lineTo(e[0] - ax * hs - ay * hs * 0.55, e[1] - ay * hs + ax * hs * 0.55); ctx.lineTo(e[0] - ax * hs + ay * hs * 0.55, e[1] - ay * hs - ax * hs * 0.55); ctx.closePath(); ctx.fill(); }
@@ -84,6 +87,7 @@
   }
   function magnet(ctx, x, y, r, col, label, o) {
     o = o || {}; ctx.save();
+    if (!o.flat && !o.ghost) { ctx.fillStyle = 'rgba(16,24,38,0.13)'; ctx.beginPath(); ctx.ellipse(x, y + r * 0.42, r * 0.95, r * 0.62, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, r * 1.13, 0, Math.PI * 2); ctx.fill(); }
     
     if (o.ghost) { ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, r * 0.14); ctx.setLineDash([r * 0.35, r * 0.3]); ctx.beginPath(); ctx.arc(x, y, r * 0.9, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); return; }
     ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
@@ -118,15 +122,15 @@
     if (a.k === 'ho') { return [[V.X(st0.start[a.to][0]), V.Y(st0.start[a.to][1])]].concat((a.w || []).map(function (q) { return [V.X(q[0]), V.Y(q[1])]; }), [[V.X(st0.start[a.s][0]), V.Y(st0.start[a.s][1])]]); }
     var w = a.w || (a.c ? [a.c] : []); w.forEach(function (q) { pts.push([V.X(q[0]), V.Y(q[1])]); }); pts.push([V.X(a.x), V.Y(a.y)]); return pts;
   }
-  function drawBeat(ctx, V, play, st, bi, col, lw, R) {
+  function drawBeat(ctx, V, play, st, bi, col, lw, R, frac) {
     var bt = play.beats[bi], S0 = { start: st[bi].pos, end: st[bi + 1].pos };
     bt.forEach(function (a, ai) {
       if (a.k === 'opt') return;
-      if (a.k === 'sh') { var p = S0.end[a.s], x = V.X(p[0]), y = V.Y(p[1]); ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash([lw * 1.5, lw * 1.8]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(V.X(0), V.Y(5.25)); ctx.stroke(); ctx.restore(); write(ctx, 'shot', (x + V.X(0)) / 2 + R, (y + V.Y(5.25)) / 2, R * 1.15, col); return; }
+      if (a.k === 'sh') { if (frac != null && frac < 0.9) return; var p = S0.end[a.s], x = V.X(p[0]), y = V.Y(p[1]); ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash([lw * 1.5, lw * 1.8]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(V.X(0), V.Y(5.25)); ctx.stroke(); ctx.restore(); write(ctx, 'shot', (x + V.X(0)) / 2 + R, (y + V.Y(5.25)) / 2, R * 1.15, col); return; }
       var from = a.k === 'ho' ? S0.start[a.to] : (a.k === 'pass' ? S0.end[a.s] : S0.start[a.s]);
       if (a.k === 'pass') { var pre = bt.some(function (b) { return (b.k === 'drv' || b.k === 'lay') && b.s === a.s; }); from = pre ? S0.end[a.s] : S0.start[a.s]; }
       var pts = actPts(a, from, S0, V), kind = a.k === 'mv' ? 'cut' : a.k === 'lay' ? 'drv' : a.k === 'ho' ? 'cut' : a.k;
-      stroke(ctx, trim(dense(pts), R * 1.1, a.k === 'pass' ? R * 1.2 : R * 0.2), kind, col, lw, bi * 31 + ai * 7 + 1);
+      stroke(ctx, trim(dense(pts), R * 1.1, a.k === 'pass' ? R * 1.2 : R * 0.2), kind, col, lw, bi * 31 + ai * 7 + 1, frac);
     });
   }
   // opt: { step: only draw up to this step (editor), nums: lineup numbers, names: [5] labels under magnets, defs: [[x,y]] red X marks, small: card size }
@@ -135,7 +139,7 @@
     ctx.clearRect(0, 0, wCss, hCss); court(ctx, V);
     var st = states(play), n = play.beats.length, upto = opt.step == null ? n : opt.step, R = V.s * (opt.small ? 1.75 : 1.5), lw = Math.max(1.6, V.s * (opt.small ? 0.42 : 0.34)), k;
     (opt.defs || []).forEach(function (d) { magnet(ctx, V.X(d[0]), V.Y(d[1]), R * 0.82, RED, null, { x: 1, flat: opt.small }); });
-    for (k = 0; k < Math.min(n, upto); k++) drawBeat(ctx, V, play, st, k, opt.step != null && k < upto - 1 ? GREY : INK, lw, R);
+    for (k = 0; k < Math.min(n, upto); k++) { var fr = opt.ink == null ? null : Math.max(0, Math.min(1, opt.ink - k)); if (fr === 0) break; drawBeat(ctx, V, play, st, k, opt.step != null && k < upto - 1 ? GREY : INK, lw, R, fr); }
     var at = opt.step != null ? st[Math.max(0, Math.min(n, upto - 1))] : st[0], endS = opt.step != null && upto >= 1 ? st[Math.min(n, upto)] : null;
     if (endS) for (k = 0; k < 5; k++) if (endS.pos[k][0] !== at.pos[k][0] || endS.pos[k][1] !== at.pos[k][1]) magnet(ctx, V.X(endS.pos[k][0]), V.Y(endS.pos[k][1]), R, BLUE, null, { ghost: 1 });
     for (k = 0; k < 5; k++) {
@@ -147,11 +151,27 @@
     return V;
   };
 
+  B.inkOn = function (cv, play, wCss, opt, ms, loopPlays) {
+    var t0 = performance.now(), n = Math.max(1, play.beats.length), stop = false, idx = 0, cur = play, per = ms || 420;
+    function fr(now) {
+      if (stop || !cv.isConnected) return; var el = (now - t0) / per, o = {}; for (var k in opt) o[k] = opt[k]; o.ink = Math.min(n, el); B.diagram(cv, cur, wCss, o);
+      if (el < n) requestAnimationFrame(fr); else if (loopPlays) setTimeout(function () { if (stop) return; idx = (idx + 1) % loopPlays.length; cur = loopPlays[idx]; n = Math.max(1, cur.beats.length); t0 = performance.now(); requestAnimationFrame(fr); }, 1700);
+    }
+    requestAnimationFrame(fr); return function () { stop = true; };
+  };
+
+  // where each defender stands in a zone: spots[j] for defender j, chase = { j: label } for a man who follows one player
+  B.zoneView = function (cv, spots, names, wCss, chase) {
+    var depth = 31, hCss = B.size(wCss, depth), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss, depth); V.depth = depth; ctx.clearRect(0, 0, wCss, hCss); court(ctx, V);
+    spots.forEach(function (p, j) { if (chase && chase[j] != null) return; ctx.fillStyle = 'rgba(36,87,214,0.07)'; ctx.beginPath(); ctx.arc(V.X(p[0]), V.Y(p[1]), V.s * 7, 0, Math.PI * 2); ctx.fill(); });
+    spots.forEach(function (p, j) { var x = V.X(p[0]), y = V.Y(p[1]); magnet(ctx, x, y, V.s * 1.5, BLUE, j + 1); label(ctx, names[j] + (chase && chase[j] != null ? ' chases ' + chase[j] : ''), x, y + V.s * 2.6, Math.max(9.5, V.s * 1.3), INK); });
+  };
+
   // ---------- the recording player ----------
-  var TAG = { 1: 'screened', 2: 'switch', 3: 'beats him', 4: 'cut off', 5: 'double!', 6: 'open', 7: 'denied', 8: 'trap!', 14: 'hot', 15: 'over him' };
+  var TAG = { 1: 'screened', 2: 'switch', 3: 'beats him', 4: 'cut off', 5: 'double!', 6: 'open', 7: 'denied', 8: 'trap!', 14: 'hot', 15: 'over him', 16: 'open lane!' };
   // rec: { frames: ['a,b,c', ...], log: [[frame, text, kind]], off }, meta: { names: [10], mine: 0|1, trait: function (i, code) }
   B.player = function (cv, rec, meta, cb) {
-    var F = rec.frames.map(function (s) { return s.split(',').map(Number); }), n = F.length, FPS = 15, t = -0.6, last = 0, raf = 0, speed = meta.speed || 1, done = false, logAt = 0, trail = [], bt = [], stopped = false, off = rec.off;
+    var F = rec.frames.map(function (s) { return s.split(',').map(Number); }), n = F.length, FPS = 15, t = -0.6, last = 0, raf = 0, speed = meta.speed || 1, done = false, logAt = 0, trail = [], bt = [], stopped = false, off = rec.off, slowUntil = 0, shotSeen = -1, shotFrom = null;
     function pos(f, i) { var h = E.w2h(off, f[5 + i * 3] / 10, f[6 + i * 3] / 10); return [h.hx, h.hy]; }
     function draw() {
       var wCss = cv.parentNode.clientWidth || 340, hCss = B.size(wCss), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss); V.depth = B.DEPTH;
@@ -176,13 +196,20 @@
       // handwritten notes over heads
       for (i = 0; i < 3; i++) { var c = a[44 + i * 3], who = a[45 + i * 3], age = a[46 + i * 3] / 10; if (!c) continue; var txt = TAG[c] || (c >= 30 && meta.trait ? meta.trait(who, c) : ''); if (!txt) continue;
         ctx.globalAlpha = Math.max(0, 1 - age / 1.4); write(ctx, txt, V.X(P[who][0]), V.Y(P[who][1]) - R * 1.9 - age * V.s * 1.2, Math.max(12, V.s * 1.9), c >= 30 ? GREEN : INK); ctx.globalAlpha = 1; }
-      if (a[54] >= 0 && a[55] > 0) { var sp = P[a[54]], three = Math.hypot(sp[0], sp[1] - 5.25) > 21.5, pm = a[55], q = three ? (pm >= 42 ? 'great look' : pm >= 35 ? 'good look' : pm >= 29 ? 'tough shot' : 'bad shot') : (pm >= 62 ? 'great look' : pm >= 50 ? 'good look' : pm >= 40 ? 'tough shot' : 'bad shot');
-        write(ctx, q + ' ' + pm + '%', V.X(sp[0]), V.Y(sp[1]) - R * 2.1, Math.max(12, V.s * 1.9), pm >= (three ? 35 : 50) ? GREEN : RED); }
+      if (a[54] >= 0 && a[55] > 0) { // a shot is in the air: show who was on him and how close, so the result is no mystery
+        if (shotSeen !== a[54] * 1000 + Math.floor(i0 / 30)) { shotSeen = a[54] * 1000 + Math.floor(i0 / 30); slowUntil = performance.now() + 620; shotFrom = P[a[54]].slice(); }
+        var sx = V.X(shotFrom[0]), sy = V.Y(shotFrom[1]), cdi = a[56], cd = a[57] / 10;
+        ctx.save(); ctx.strokeStyle = 'rgba(240,131,42,0.55)'; ctx.setLineDash([V.s * 0.7, V.s * 0.7]); ctx.lineWidth = Math.max(1.2, V.s * 0.22); ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(V.X(0), V.Y(5.25)); ctx.stroke(); ctx.restore();
+        if (cdi >= 0) { var dq = P[cdi], dx = V.X(dq[0]), dy = V.Y(dq[1]), ux = sx - dx, uy = sy - dy, ul = Math.hypot(ux, uy) || 1; ux /= ul; uy /= ul; var hx0 = dx + ux * Math.min(ul - R * 0.9, R * 2.1), hy0 = dy + uy * Math.min(ul - R * 0.9, R * 2.1), tight = cd < 3.2;
+          ctx.save(); ctx.strokeStyle = RED; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(2, V.s * 0.42); ctx.globalAlpha = tight ? 1 : 0.55; ctx.beginPath(); ctx.moveTo(dx + ux * R, dy + uy * R); ctx.lineTo(hx0, hy0); ctx.moveTo(hx0 - uy * R * 0.75, hy0 + ux * R * 0.75); ctx.lineTo(hx0 + uy * R * 0.75, hy0 - ux * R * 0.75); ctx.stroke(); ctx.restore();
+          write(ctx, a[58] ? 'BLOCKED!' : tight ? 'hand in his face' : 'late contest', dx, dy - R * 2.0, Math.max(12, V.s * (a[58] ? 2.6 : 1.8)), RED); }
+        var sp = shotFrom, three = Math.hypot(sp[0], sp[1] - 5.25) > 21.5, pm = a[55], q = three ? (pm >= 42 ? 'great look' : pm >= 35 ? 'good look' : pm >= 29 ? 'tough shot' : 'bad shot') : (pm >= 62 ? 'great look' : pm >= 50 ? 'good look' : pm >= 40 ? 'tough shot' : 'bad shot');
+        write(ctx, (a[56] < 0 ? 'wide open, ' : '') + q + ' ' + pm + '%', V.X(sp[0]), V.Y(sp[1]) + R * 3.1, Math.max(12, V.s * 1.9), pm >= (three ? 35 : 50) ? GREEN : RED); }
       if (cb.clock) cb.clock(a[0] / 10);
       while (logAt < rec.log.length && rec.log[logAt][0] <= i0) { if (cb.log) cb.log(rec.log[logAt][1], rec.log[logAt][2]); logAt++; }
     }
     function loop(now) {
-      if (stopped) return; var dt = Math.min(0.1, (now - last) / 1000); last = now; t += dt * speed; draw();
+      if (stopped) return; var dt = Math.min(0.1, (now - last) / 1000); last = now; t += dt * speed * (now < slowUntil ? 0.3 : 1); draw();
       if (t * FPS >= n + 3 && !done) { done = true; if (cb.done) cb.done(); return; }
       raf = requestAnimationFrame(loop);
     }
@@ -230,35 +257,46 @@
     function hit(px, S) { var best = -1, bd = V.s * 3.4; for (var k = 0; k < 5; k++) { var d = Math.hypot(V.X(S.pos[k][0]) - px[0], V.Y(S.pos[k][1]) - px[1]); if (d < bd) { bd = d; best = k; } } return best; }
     function clampXY(x, y) { return [Math.max(-24, Math.min(24, Math.round(x * 2) / 2)), Math.max(1.5, Math.min(34, Math.round(y * 2) / 2))]; }
     cv.style.touchAction = 'none';
+    var tool = 'cut';
+    function msg(t) { if (opt.onMsg) opt.onMsg(t); }
+    function setTool(t) { if (t !== tool) { tool = t; if (opt.onTool) opt.onTool(t); } }
     cv.onpointerdown = function (e) {
       if (anim) return; var S = st()[Math.max(0, step === 0 ? 0 : step - 1)], px = at(e), k = hit(px, S); if (k < 0) { if (sel >= 0) { sel = -1; change(); } return; }
       try { cv.setPointerCapture(e.pointerId); } catch (x) { /* fine */ }
-      drag = { k: k, pts: [[V.X(S.pos[k][0]), V.Y(S.pos[k][1])]], moved: false, kind: step > 0 && holderIn(step) === k ? 'drv' : 'cut', has: step > 0 && holderIn(step) === k, S: S, to: -1 }; e.preventDefault();
+      var has = step > 0 && holderIn(step) === k;
+      if (step > 0) { if (has && (tool === 'cut' || tool === 'scr')) setTool('drv'); else if (!has && (tool === 'drv' || tool === 'pass')) setTool('cut'); } // the tool follows who you grabbed
+      drag = { k: k, pts: [[V.X(S.pos[k][0]), V.Y(S.pos[k][1])]], moved: false, kind: tool === 'ho' ? 'cut' : tool, has: has, S: S, to: -1 }; e.preventDefault();
     };
     cv.onpointermove = function (e) {
       if (!drag) return; var px = at(e), l = drag.pts[drag.pts.length - 1], k;
       if (Math.hypot(px[0] - drag.pts[0][0], px[1] - drag.pts[0][1]) > V.s * 1.6) drag.moved = true;
       if (step === 0) { if (drag.moved) { play.setup[drag.k] = clampXY(V.hx(px[0]), V.hy(px[1])); draw(); } return; }
       if (Math.hypot(px[0] - l[0], px[1] - l[1]) > 5) drag.pts.push(px);
-      drag.to = -1;
-      if (drag.has) { var E2 = st()[step]; for (k = 0; k < 5; k++) if (k !== drag.k && (near(px, drag.S.pos, k) || near(px, E2.pos, k))) drag.to = k; drag.kind = drag.to >= 0 ? 'pass' : 'drv'; }
-      else { var hd = holderIn(step); if (hd !== drag.k && near(px, drag.S.pos, hd, 2.6)) drag.to = hd; drag.kind = 'cut'; }
+      drag.to = -1; var E2 = st()[step];
+      if (tool === 'pass' || (tool === 'drv' && drag.has) || (tool === 'ho' && drag.has)) for (k = 0; k < 5; k++) if (k !== drag.k && (near(px, drag.S.pos, k) || near(px, E2.pos, k))) drag.to = k;
+      if (tool === 'ho' && !drag.has) { var hd = holderIn(step); if (near(px, drag.S.pos, hd, 3)) drag.to = hd; }
+      if (tool === 'drv') drag.kind = drag.to >= 0 ? 'pass' : 'drv'; // dribbling onto a teammate is read as a pass
       draw();
     };
     cv.onpointerup = cv.onpointercancel = function () {
       if (!drag) return; var d = drag, j; drag = null;
       if (step === 0) { if (!d.moved) play.ball = d.k; change(); return; }
       var bt = play.beats[step - 1];
-      if (!d.moved) { sel = routeOf(d.k) ? d.k : -1; change(); return; } // a tap picks his route so it can be changed below the board
+      if (!d.moved) { sel = routeOf(d.k) ? d.k : -1; change(); return; } // a tap picks his move so it can be changed below the board
       var end = d.pts[d.pts.length - 1], xy = clampXY(V.hx(end[0]), V.hy(end[1]));
+      function dropBall() { for (j = bt.length - 1; j >= 0; j--) if (bt[j].k === 'pass' || bt[j].k === 'ho') bt.splice(j, 1); }
       function dropRoutes(k) { for (j = bt.length - 1; j >= 0; j--) if ((bt[j].k === 'ho' ? bt[j].to : bt[j].s) === k && bt[j].k !== 'pass' && bt[j].k !== 'sh') bt.splice(j, 1); }
-      if (d.has && d.to >= 0) { for (j = bt.length - 1; j >= 0; j--) if (bt[j].k === 'pass' || bt[j].k === 'ho') bt.splice(j, 1); bt.push({ k: 'pass', s: d.k, to: d.to }); sel = -1; change(); return; }
+      if (tool === 'pass' || (tool === 'drv' && d.to >= 0)) { if (d.to < 0) { msg('Let go on a teammate to pass to him.'); change(); return; } dropBall(); bt.push({ k: 'pass', s: d.k, to: d.to }); sel = -1; change(); return; }
+      if (tool === 'ho') {
+        if (d.to < 0) { msg(d.has ? 'Let go on the teammate who takes the handoff.' : 'Drag him onto the man with the ball to take a handoff.'); change(); return; }
+        var giver = d.has ? d.k : d.to, taker = d.has ? d.to : d.k; dropBall(); dropRoutes(taker); bt.push({ k: 'ho', s: giver, to: taker }); sel = taker; change(); return;
+      }
       dropRoutes(d.k);
-      if (!d.has && d.to >= 0) { for (j = bt.length - 1; j >= 0; j--) if (bt[j].k === 'pass' || bt[j].k === 'ho') bt.splice(j, 1); bt.push({ k: 'ho', s: d.to, to: d.k }); sel = d.k; change(); return; }
-      var a = { k: d.has ? 'drv' : 'mv', s: d.k, x: xy[0], y: xy[1] }, mid = d.pts[Math.floor(d.pts.length / 2)], s0 = d.pts[0];
+      var a = { k: tool === 'drv' ? 'drv' : tool === 'scr' ? 'scr' : 'mv', s: d.k, x: xy[0], y: xy[1] }, mid = d.pts[Math.floor(d.pts.length / 2)], s0 = d.pts[0];
       if (Math.hypot(mid[0] - (s0[0] + end[0]) / 2, mid[1] - (s0[1] + end[1]) / 2) > V.s * 2.2) a.w = [clampXY(V.hx(mid[0]), V.hy(mid[1]))]; // keep the bend of the stroke
       bt.push(a); sel = d.k; change();
     };
+    api.tool = function (t) { if (t) { tool = t; } return tool; };
     function change() { draw(); if (opt.onChange) opt.onChange(api); }
     api.draw = draw; api.step = function () { return step; };
     api.go = function (k) { step = Math.max(0, Math.min(play.beats.length, k)); sel = -1; change(); };

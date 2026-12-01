@@ -1,7 +1,9 @@
-// every playbook play against every scheme: points per possession. Writes matrix.json for the computer coach's table.
-const T=require('./test.js'),C=require('./coach.js');const B={match:[0,1,2,3,4]};
-const N=+process.argv[2]||150;const plays=C.PLAYS,SCH=['man','switch','zone','press'],out={},col=[0,0,0,0];
-console.log('play'.padEnd(8)+SCH.map(k=>k.padStart(8)).join(''));
-for(const p of plays){out[p.id]=[];let line=p.id.padEnd(8);SCH.forEach((k,i)=>{const r=T.run({style:'motion',plays:[p]},Object.assign({},C.defPlan({sch:k}),B),N);line+=r.ppp.padStart(8);out[p.id].push(+(+r.ppp).toFixed(2));col[i]+= +r.ppp;});console.log(line);}
-console.log('avg'.padEnd(8)+col.map(v=>(v/plays.length).toFixed(3).padStart(8)).join(''));
-require('fs').writeFileSync('matrix.json',JSON.stringify({table:out,avg:col.map(v=>+(v/plays.length).toFixed(3))}));
+// every playbook play against every defensive look: points per possession. Writes matrix.json for the computer coach's table.
+// node matrix.js [games] [only these look numbers, e.g. 4,5,6]: with a list, only those columns are re-measured and merged in.
+const T=require('./test.js'),C=require('./coach.js'),fs=require('fs');
+const N=+process.argv[2]||120,only=process.argv[3]?process.argv[3].split(',').map(Number):null;const plays=C.PLAYS,L=C.LOOKS;
+const old=only&&fs.existsSync('matrix.json')?JSON.parse(fs.readFileSync('matrix.json')).table:{},out={};
+const nm=L.map(l=>l.sch==='zone'?l.zone:l.sch==='man'?l.cover:l.sch);console.log('play'.padEnd(7)+nm.map(k=>k.padStart(7)).join(''));
+for(const p of plays){out[p.id]=(old[p.id]||[]).slice();let line=p.id.padEnd(7);L.forEach((k,i)=>{if(!only||only.indexOf(i)>=0)out[p.id][i]=+(+T.run({style:'motion',plays:[p]},C.defPlan(Object.assign({match:[0,1,2,3,4]},k)),N).ppp).toFixed(2);line+=out[p.id][i].toFixed(2).padStart(7);});console.log(line);}
+const avg=L.map((k,i)=>+(plays.reduce((s,p)=>s+out[p.id][i],0)/plays.length).toFixed(3));console.log('avg'.padEnd(7)+avg.map(v=>v.toFixed(2).padStart(7)).join(''));
+fs.writeFileSync('matrix.json',JSON.stringify({table:out,avg}));
