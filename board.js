@@ -222,24 +222,52 @@
     requestAnimationFrame(fr); return function () { stop = true; };
   };
 
-  // where each defender stands in a zone: spots[j] for defender j, chase = { j: label } for a man who follows one player
-  B.zoneView = function (cv, spots, names, wCss, chase, dp, noName) {
-    var depth = dp || 31, hCss = B.size(wCss, depth), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss, depth); V.depth = depth; V.noName = noName; ctx.clearRect(0, 0, wCss, hCss); court(ctx, V);
+  // the defensive coach's pointers, painted on the floor: watch for a screen (the playbook's screen bar), fight for a spot (a target),
+  // jump the pass (two crossed lanes). A ring the size of the area it covers, a chip in the middle, the word under it. live: faint, no words
+  var SPOT_R = { screen: 8, deny: 6, steal: 6.5 }, SPOT_W = { screen: 'screen', deny: 'spot', steal: 'steal' };
+  function drawSpots(ctx, V, spots, live) {
+    (spots || []).forEach(function (z) {
+      var x = V.X(z.x), y = V.Y(z.y), rr = (SPOT_R[z.k] || 6) * V.s, c = Math.max(7, V.s * 1.25);
+      ctx.save(); ctx.globalAlpha = live ? 0.55 : 1;
+      ctx.fillStyle = 'rgba(255,253,248,' + (live ? 0.08 : 0.13) + ')'; ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = CHALK; ctx.lineWidth = Math.max(1.4, V.s * 0.24); ctx.setLineDash(z.k === 'steal' ? [V.s * 0.5, V.s * 0.7] : z.k === 'screen' ? [V.s * 1.4, V.s * 0.7] : []); ctx.stroke(); ctx.setLineDash([]);
+      if (!live) { ctx.fillStyle = 'rgba(0,0,0,0.26)'; ctx.beginPath(); ctx.arc(x + c * 0.1, y + c * 0.22, c, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = DARK; ctx.beginPath(); ctx.arc(x, y, c, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = CHALK; ctx.fillStyle = CHALK; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1.4, c * 0.2);
+      if (z.k === 'screen') { ctx.beginPath(); ctx.moveTo(x - c * 0.5, y - c * 0.22); ctx.lineTo(x + c * 0.5, y - c * 0.22); ctx.moveTo(x, y - c * 0.22); ctx.lineTo(x, y + c * 0.52); ctx.stroke(); }
+      else if (z.k === 'deny') { ctx.beginPath(); ctx.arc(x, y, c * 0.52, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.arc(x, y, c * 0.16, 0, Math.PI * 2); ctx.fill(); }
+      else { ctx.beginPath(); ctx.moveTo(x - c * 0.48, y + c * 0.34); ctx.lineTo(x + c * 0.48, y - c * 0.34); ctx.moveTo(x - c * 0.48, y - c * 0.34); ctx.lineTo(x + c * 0.1, y + 0.08 * c); ctx.stroke(); }
+      if (!live) label(ctx, SPOT_W[z.k] || '', x, y + c + Math.max(8, V.s * 1.05), Math.max(9, V.s * 1.1), CHALK);
+      ctx.restore();
+    });
+  }
+  B.SPOT_R = SPOT_R;
+  // where each defender stands in a zone: spots[j] for defender j, chase = { j: label } for a man who follows one player.
+  // opt: { theirs: their five's names (drawn where they set up, so the coach can shape the zone against them), chaseOs, pts, sel }.
+  // Returns where everything was drawn (css pixels), so the screen can take taps and drags on it.
+  B.zoneView = function (cv, spots, names, wCss, chase, dp, noName, opt) {
+    opt = opt || {}; var depth = dp || 31, hCss = B.size(wCss, depth), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss, depth), hit = { V: V, off: [], def: [] }; V.depth = depth; V.noName = noName; ctx.clearRect(0, 0, wCss, hCss); court(ctx, V);
+    drawSpots(ctx, V, opt.pts);
     spots.forEach(function (p, j) { if (chase && chase[j] != null) return; ctx.fillStyle = 'rgba(255,253,248,0.14)'; ctx.beginPath(); ctx.arc(V.X(p[0]), V.Y(p[1]), V.s * 7, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = 'rgba(255,253,248,0.8)'; ctx.setLineDash([V.s * 0.8, V.s * 0.8]); ctx.lineWidth = Math.max(1.2, V.s * 0.2); ctx.stroke(); ctx.setLineDash([]); });
-    spots.forEach(function (p, j) { var x = V.X(p[0]), y = V.Y(p[1]); magnet(ctx, x, y, V.s * 1.5, BLUE, j + 1); label(ctx, names[j] + (chase && chase[j] != null ? ' chases ' + chase[j] : ''), x, y + V.s * 2.6, Math.max(9.5, V.s * 1.3), INK); });
+    if (opt.theirs) MSP.forEach(function (p, os) { var x = V.X(p[0]), y = V.Y(p[1]); magnet(ctx, x, y, V.s * 1.3, RED, os + 1, { ring: opt.chaseOs === os ? GO : null }); label(ctx, opt.theirs[os] + (opt.chaseOs === os ? ' (chased)' : ''), x, y + V.s * 2.3, Math.max(9, V.s * 1.15), RED); hit.off.push({ x: x, y: y, os: os }); });
+    spots.forEach(function (p, j) { var x = V.X(p[0]), y = V.Y(p[1]); magnet(ctx, x, y, V.s * 1.5, BLUE, j + 1, { ring: opt.sel === j ? GO : null }); label(ctx, names[j] + (chase && chase[j] != null ? ' chases ' + chase[j] : ''), x, y + V.s * 2.6, Math.max(9.5, V.s * 1.3), INK); hit.def.push({ x: x, y: y, dj: j }); });
+    return hit;
   };
 
-  // who guards who, on the floor: their five in red, your defenders in blue next to them
-  B.matchView = function (cv, theirs, mine, match, wCss, hot, dp, noName) {
-    var depth = dp || 34, hCss = B.size(wCss, depth), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss, depth), SP = [[0, 29], [-18, 21.5], [18, 21.5], [-21.5, 7], [9, 9]]; V.depth = depth; V.noName = noName; ctx.clearRect(0, 0, wCss, hCss); court(ctx, V);
+  // who guards who, on the floor: their five in red, your defenders in blue next to them. opt: { pts } the coach's pointers
+  var MSP = [[0, 29], [-18, 21.5], [18, 21.5], [-21.5, 7], [9, 9]];
+  B.matchView = function (cv, theirs, mine, match, wCss, hot, dp, noName, opt) {
+    opt = opt || {}; var depth = dp || 34, hCss = B.size(wCss, depth), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss, depth), SP = MSP, hit = { V: V, off: [], def: [] }; V.depth = depth; V.noName = noName; ctx.clearRect(0, 0, wCss, hCss); court(ctx, V);
+    drawSpots(ctx, V, opt.pts);
     SP.forEach(function (p, os) { var dj = match.indexOf(os), x = V.X(p[0]), y = V.Y(p[1]), l = Math.hypot(p[0], p[1] - 5.25) || 1, dx = V.X(p[0] - p[0] / l * 4.6), dy = V.Y(p[1] - (p[1] - 5.25) / l * 4.6);
       ctx.strokeStyle = 'rgba(255,253,248,.55)'; ctx.lineWidth = Math.max(2, V.s * 0.3); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(dx, dy); ctx.stroke();
       magnet(ctx, dx, dy, V.s * 1.45, BLUE, dj + 1, { ring: hot === dj ? GO : null }); label(ctx, mine[dj], dx, dy - V.s * 2.35, Math.max(9, V.s * 1.2), BLUE);
-      magnet(ctx, x, y, V.s * 1.5, RED, os + 1); label(ctx, theirs[os], x, y + V.s * 2.6, Math.max(9.5, V.s * 1.3), RED); });
+      magnet(ctx, x, y, V.s * 1.5, RED, os + 1); label(ctx, theirs[os], x, y + V.s * 2.6, Math.max(9.5, V.s * 1.3), RED); hit.off.push({ x: x, y: y, os: os }); hit.def.push({ x: dx, y: dy, dj: dj }); });
+    return hit;
   };
 
   // ---------- the recording player ----------
-  var TAG = { 1: 'screened', 2: 'switch', 3: 'beats him', 4: 'cut off', 5: 'double!', 6: 'open', 7: 'denied', 8: 'trap!', 14: 'hot', 15: 'over him', 16: 'open lane!', 9: 'not seen', 10: 'can\'t get it there', 11: 'lane closed', 12: 'leave him', 13: 'stayed on play', 17: 'found him', 21: 'too late', 22: 'tunnel vision', 23: 'can\'t see over' }; // 9 to 13: why an open man did not get the ball
+  var TAG = { 1: 'screened', 2: 'switch', 3: 'beats him', 4: 'cut off', 5: 'double!', 6: 'open', 7: 'denied', 8: 'trap!', 14: 'hot', 15: 'over him', 16: 'open lane!', 9: 'not seen', 10: 'can\'t get it there', 11: 'lane closed', 12: 'leave him', 13: 'stayed on play', 17: 'found him', 21: 'too late', 22: 'tunnel vision', 23: 'can\'t see over', 18: 'saw it coming', 20: 'guessed wrong', 24: 'over the screen', 25: 'jumped it', 26: 'took the spot', 27: 'gambled' }; // 9 to 13: why an open man did not get the ball
   // rec: { frames: ['a,b,c', ...], log: [[frame, text, kind]], off }, meta: { names: [10], mine: 0|1, trait: function (i, code) }
   B.player = function (cv, rec, meta, cb) {
     var F = rec.frames.map(function (s) { return s.split(',').map(Number); }), n = F.length, FPS = 15, t = -0.6, last = 0, raf = 0, speed = meta.speed || 1, done = false, logAt = 0, trail = [], bt = [], stopped = false, off = rec.off, slowUntil = 0, shotSeen = -1, shotFrom = null, cam = { z: 1, x: 0, y: 0, on: 0 }, trauma = 0, fx = [], lastHolder = -2, sqAt = {}, ended = false, endAt = 0, btrail = [], calm = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches), tReal = 0;
@@ -266,6 +294,7 @@
       var hw = wCss / 2 / cam.z, hh0 = hCss / 2 / cam.z, cx = Math.max(hw, Math.min(wCss - hw, cam.x)), cy = Math.max(hh0, Math.min(hCss - hh0, cam.y)); // the push-in stays on the floor
       ctx.save(); ctx.translate(wCss / 2 + sxo, hCss / 2 + syo); ctx.scale(cam.z, cam.z); ctx.translate(-cx, -cy);
       floorOf(ctx, V, wCss, hCss);
+      if (meta.spots && meta.spots.length) drawSpots(ctx, V, meta.spots, true);
       var fp = ended && relIdx >= 0 ? relIdx : Math.max(0, Math.min(n - 1, t * FPS)), i0 = Math.floor(fp), i1 = Math.min(n - 1, i0 + 1), u = fp - i0, a = F[i0], b = F[i1], R = V.s * 1.45, i, P = [];
       for (i = 0; i < 10; i++) { var pa = pos(a, i), pb = pos(b, i), jump = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) > 12; P.push(jump ? pa : [pa[0] + (pb[0] - pa[0]) * u, pa[1] + (pb[1] - pa[1]) * u]); }
       var ba = E.w2h(off, a[1] / 10, a[2] / 10), bb = E.w2h(off, b[1] / 10, b[2] / 10), bx = ba.hx + (bb.hx - ba.hx) * u, by = ba.hy + (bb.hy - ba.hy) * u, bz = (a[3] + (b[3] - a[3]) * u) / 10, holder = a[4];

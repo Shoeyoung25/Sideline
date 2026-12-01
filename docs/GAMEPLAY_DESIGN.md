@@ -260,7 +260,44 @@ The pool grew from 70 to 151 players, then 174: every other player with 6+ games
 - **Tendency anchors:** the shot-habit lean (`tend`) is centred on the pool's average player, so the anchors moved with the pool (three 0.417, rim 0.227, mid 0.153).
 - **What moved:** the added role players take and make fewer mid-range shots than the top scorers did (their real shot charts), so the mid-range share fell from about 15% to 10% of shots and mid-range FG% from 47% to 45% (12,000 possessions). Everything else held, and the feel baseline was re-saved for this change only.
 
-### 21. Leaving a drawn play for a shooter takes a real look (Dec 1)
+### 21. The defense gets a say: pointers, memory and a court you can touch (Dec 1)
+
+Shu's ask: "I pass to Steph Curry, smothered, make it, smothered again, still make it." Stars can stay great, but the defense needs ways to stop them, and smart defenders should notice when the same action keeps coming.
+
+**Audit first (`tests/makers.js`, 40,000 possessions, report only).** It splits every shot by player, type and the openness label the coach sees.
+- League: threes go in 41% wide open, 37% open, 36% contested, 34% smothered. Real tracking runs about 38/36/34/31, so a hand in the face costs less here than in the NBA, but the gap is in the right direction.
+- Stars on covered shots: Curry makes 39% of smothered threes (714 shots, 1.18 points a shot, better than the league's open three). Durant makes 45% of contested threes (761). Curry's smothered short floaters go in 51%. These are the "he just makes it" shots.
+- Rebounding tracks the rating (correlation 0.97). Wembanyama is fourth on the boards, behind Hartenstein, Sabonis and Towns; his height and 94 rebounding carry him, and strength already decides box-outs, so nothing changed.
+- Decision: leave the shot model alone (it is what `tests/feel.js` protects) and give the defense tools instead.
+
+**Pointers (defense screen).** The coach taps the court to place up to three pointers, each one of three kinds:
+| Pointer | What a defender who takes it in does | What it costs |
+|---|---|---|
+| Screen (watch for a screen) | The man the screen is set on sees it coming: he loses about a third of the usual step, goes over the top and stays attached to his man for 2 s. On the ball, the handler gets no edge off it. | Nothing extra, but it only helps if a screen comes there. |
+| Spot (fight for this spot) | His man in (or headed to) that spot is denied: between him and the ball, no head start on a cut there, passes there are riskier, a shot there is 1.5 ft more covered (1 ft at the rim). If nobody is in it, the nearest free defender shades toward it. | The man up on the spot is easier to drive by; the shading defender's own man gets room. |
+| Steal (jump the pass) | He sits in the lane of any pass thrown there: much riskier passes, and the steal is his. | If the pass is thrown and he misses it, he is a step behind and his man is open. A gamble at the rim usually loses. |
+
+Pointers are guidance, not orders. Each defender takes them in or not, once per trip, by defensive IQ (15% of the poorest defenders, 95% of the best). Every pointer also pulls a little help away from everywhere else (shots more than 9 ft from every pointer are half a point better per pointer). The coach sees what happened in the play by play and over heads: "over the screen", "took the spot", "jumped it", "gambled".
+
+Measured (`tests/pointers.js`, expected points so the make-or-miss luck is out):
+- Smart defense, pointers on the play's screen and catch spot: 0.98 to 0.88 points a trip. In the wrong spots: 0.98 to 1.01. Poor defense on the right spots: 1.17 to 1.15.
+- Off-ball screen plays (pin down) and post-ups are where pointers bite hardest (0.12 to 0.18). Pick and roll barely moves: the coverage call (drop, show, trap) is still the tool there.
+
+**Memory of an action.** Each trip now stores the play's fingerprint: its screens, cuts, drives, passes and shot on an 8 ft grid, with no names attached (`C.sig`). Two trips match on what they do and where, with a step to the next square counting 0.6 (`C.likeness`). The same play scores 1.0, the same play with one cut moved about 0.8, a different play under 0.4. Before this, copying a play and moving one cut made it brand new to the defense (and even gave it the fresh-play bonus).
+- Familiarity counts every earlier trip that ran the action, the latest most (0.8 per trip back). Smart defenders who read it act as if their coach had pointed at its screen and catch spot, and say so: "has seen this one and is a step ahead".
+- The computer coach scouts the same way. When one of your last three trips ran an action it has now seen about twice, it points its defense at that play's screen and catch spot (sometimes the steal instead, never at the rim). When one of your players scores twice from the same spot, it tells them to fight him for it. Its pointers show faintly on your live court and in the play by play.
+- Measured against the computer (level 2, the user's pattern): the same play five straight times goes from 1.03 expected points on the first trip to 0.84 to 0.90 on trips 3 to 5. The copy with one cut changed now drops the same way (1.03 to 0.88 to 0.91; before: 0.93 to 0.95). Varying plays holds at 1.07 to 1.09.
+
+**The defense court.** All of it happens on the defense screen, never during the play:
+- Players: tap two of yours to swap who they guard, or one of yours and then one of theirs; tap one of theirs to take him away (double, deny, sag).
+- Zone: drag your players to shape the zone. Their five are drawn so you can shape it against them. The shape is kept per zone (`call.zsp`).
+- Box and 1: tap the man you want chased.
+- Screen, Spot, Steal: tap to place, tap a pointer to take it off. Pointers carry over to the next call, like the rest of it.
+- Fit: on tall phones the tool row sits under the court (the court is sized above it); on short phones it moves into the title band as icons; sideways it sits under the court. `tests/defcourt.js` drives every one of these with real pointer events at 390x800, 320x568 and 844x390.
+
+**What did not change.** With no pointers, every number is identical to before: `tests/feel.js` holds with no re-save, the challenge levels clear exactly as before, and the computer only places pointers once it has a fingerprint to read (real games, not the headless league sweep).
+
+### 22. Leaving a drawn play for a shooter takes a real look (Dec 1)
 
 - **Why.** Shu: with Curry on the floor, teammates threw him the ball the moment he barely moved, which broke up drawn plays. A great shooter should need less space than a poor one, but he still needs a look.
 - **Rule.** Mid-play looks (`scan`) and the drawn-pass switch (`drawnRead`) only leave the play for a three when the man is open enough where the ball will meet him, judged before the closeout (`openNeed`). The bar is `OGATE - (three - 75) * OSLOPE`, at least `OFLOOR`: Curry needs about 0.78 open, an average shooter 0.85, a poor one up to 0.99. Freelance (`o.gen`) is not gated in `scan`. Cuts to the rim are not gated: getting a cutter the ball is what plays are for.
