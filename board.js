@@ -132,6 +132,35 @@
   }
   function ball(ctx, x, y, r) { ctx.save(); ctx.fillStyle = ORANGE; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = DARK; ctx.lineWidth = Math.max(1, r * 0.24); ctx.stroke(); ctx.lineWidth = Math.max(0.8, r * 0.14); ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x + r, y); ctx.moveTo(x, y - r); ctx.lineTo(x, y + r); ctx.stroke(); ctx.restore(); }
   function write(ctx, txt, x, y, px, col, align, w) { txt = String(txt).toUpperCase(); ctx.save(); ctx.font = '900 ' + Math.round(px) + 'px ' + HAND; if (!align || align === 'center') x = inside(ctx, x, ctx.measureText(txt).width / 2 + px * 0.15); ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = Math.max(3, px * 0.3); ctx.strokeStyle = DARK; ctx.lineJoin = 'round'; ctx.strokeText(txt, x, y); ctx.fillStyle = !col || col === RED ? CHALK : col; ctx.fillText(txt, x, y); ctx.restore(); }
+  // a sticker: the one call-out that must be read at a glance (shot quality), on a dark plate with a lip like the buttons
+  function plate(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  function sticker(ctx, txt, x, y, px, dot) {
+    txt = String(txt).toUpperCase(); ctx.save(); ctx.font = '900 ' + Math.round(px) + 'px ' + HAND;
+    var tw = ctx.measureText(txt).width, d = dot ? px * 0.62 : 0, w = tw + px * 1.1 + d, h = px * 1.55, lip = Math.max(2, px * 0.22);
+    x = inside(ctx, x, w / 2); var x0 = x - w / 2, y0 = y - h / 2;
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; plate(ctx, x0, y0 + lip, w, h, h * 0.32); ctx.fill();
+    ctx.fillStyle = DARK; plate(ctx, x0, y0, w, h, h * 0.32); ctx.fill();
+    if (dot) { ctx.fillStyle = dot; ctx.beginPath(); ctx.arc(x0 + px * 0.55 + d * 0.3, y, px * 0.3, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = CHALK; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(txt, x0 + px * 0.55 + d, y + px * 0.04); ctx.restore();
+  }
+  // call-outs on the floor never pile up: each takes the first free spot near its man, in order of importance;
+  // a minor note with nowhere to go waits for the next frame rather than landing on top of another one
+  function placeNotes(ctx, notes, avoid) {
+    var put = [];
+    notes.sort(function (p, q) { return p.pri - q.pri; }).forEach(function (n) {
+      ctx.save(); ctx.font = '900 ' + Math.round(n.px) + 'px ' + HAND; var w = ctx.measureText(String(n.txt).toUpperCase()).width + n.px * (n.sticker ? 1.8 : 0.6), h = n.px * (n.sticker ? 1.6 : 1.1); ctx.restore();
+      var tries = n.ys.length ? n.ys : [0], spot = null, k, j, pass;
+      for (pass = 0; pass < 2 && !spot; pass++) for (k = 0; k < tries.length && !spot; k++) for (j = 0; j < 3 && !spot; j++) {
+        var x = n.x + [0, -w * 0.55, w * 0.55][j], y = n.y + tries[k] * h, ok = true, list = pass ? put : put.concat(avoid);
+        for (var q = 0; q < list.length && ok; q++) { var o = list[q]; if (Math.abs(o[0] - x) < (o[2] + w) / 2 && Math.abs(o[1] - y) < (o[3] + h) / 2) ok = false; }
+        if (ok) spot = [x, y, w, h];
+      }
+      if (!spot) { if (n.pri > 1) return; spot = [n.x, n.y, w, h]; }
+      put.push(spot); ctx.save(); ctx.globalAlpha = n.alpha == null ? 1 : n.alpha;
+      if (n.sticker) sticker(ctx, n.txt, spot[0], spot[1], n.px, n.col); else write(ctx, n.txt, spot[0], spot[1], n.px, n.col);
+      ctx.restore();
+    });
+  }
   B.magnet = magnet; B.write = write;
 
   // ---------- play diagrams ----------
@@ -213,7 +242,7 @@
   var TAG = { 1: 'screened', 2: 'switch', 3: 'beats him', 4: 'cut off', 5: 'double!', 6: 'open', 7: 'denied', 8: 'trap!', 14: 'hot', 15: 'over him', 16: 'open lane!' };
   // rec: { frames: ['a,b,c', ...], log: [[frame, text, kind]], off }, meta: { names: [10], mine: 0|1, trait: function (i, code) }
   B.player = function (cv, rec, meta, cb) {
-    var F = rec.frames.map(function (s) { return s.split(',').map(Number); }), n = F.length, FPS = 15, t = -0.6, last = 0, raf = 0, speed = meta.speed || 1, done = false, logAt = 0, trail = [], bt = [], stopped = false, off = rec.off, slowUntil = 0, shotSeen = -1, shotFrom = null, cam = { z: 1, x: 0, y: 0, on: 0 }, trauma = 0, fx = [], lastHolder = -2, sqAt = {}, ended = false, calm = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches), tReal = 0;
+    var F = rec.frames.map(function (s) { return s.split(',').map(Number); }), n = F.length, FPS = 15, t = -0.6, last = 0, raf = 0, speed = meta.speed || 1, done = false, logAt = 0, trail = [], bt = [], stopped = false, off = rec.off, slowUntil = 0, shotSeen = -1, shotFrom = null, cam = { z: 1, x: 0, y: 0, on: 0 }, trauma = 0, fx = [], lastHolder = -2, sqAt = {}, ended = false, endAt = 0, btrail = [], calm = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches), tReal = 0;
     function emit(k, v) { if (cb.fx) cb.fx(k, v); }
     // the printed floor never changes during a possession, so it is painted once and copied each frame. While the camera
     // pushes in on a shot it is painted fresh, so the lines stay sharp.
@@ -225,6 +254,8 @@
       ctx.fillStyle = T.out; ctx.fillRect(-wCss, -hCss, wCss * 3, hCss * 3); ctx.drawImage(floorCache.cv, 0, 0, wCss, hCss);
     }
     function pos(f, i) { var h = E.w2h(off, f[5 + i * 3] / 10, f[6 + i * 3] / 10); return [h.hx, h.hy]; }
+    // where the last shot went up, so the final picture can mark it (made or missed) even after a skip
+    var lastShot = null; (function () { for (var k = n - 1; k >= 0; k--) if (F[k][54] >= 0 && F[k][55] > 0) { lastShot = pos(F[k], F[k][54]); return; } })();
     function draw() {
       var wCss = meta.w || cv.parentNode.clientWidth || 340, dep = meta.depth || B.DEPTH, hCss = B.size(wCss, dep), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss, dep); V.depth = dep; V.noName = meta.noName;
       // the camera: it pushes in on a shot and shakes on contact. It only moves the picture, never the play.
@@ -232,7 +263,8 @@
       if (!cam.on) { cam.on = 1; cam.x = wCss / 2; cam.y = hCss / 2; }
       cam.z += (tz - cam.z) * 0.1; cam.x += (tx - cam.x) * 0.1; cam.y += (ty - cam.y) * 0.1;
       var shk = calm ? 0 : trauma * trauma * 7, sxo = shk * Math.sin(tReal * 51), syo = shk * Math.sin(tReal * 69);
-      ctx.save(); ctx.translate(wCss / 2 + sxo, hCss / 2 + syo); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y);
+      var hw = wCss / 2 / cam.z, hh0 = hCss / 2 / cam.z, cx = Math.max(hw, Math.min(wCss - hw, cam.x)), cy = Math.max(hh0, Math.min(hCss - hh0, cam.y)); // the push-in stays on the floor
+      ctx.save(); ctx.translate(wCss / 2 + sxo, hCss / 2 + syo); ctx.scale(cam.z, cam.z); ctx.translate(-cx, -cy);
       floorOf(ctx, V, wCss, hCss);
       var fp = Math.max(0, Math.min(n - 1, t * FPS)), i0 = Math.floor(fp), i1 = Math.min(n - 1, i0 + 1), u = fp - i0, a = F[i0], b = F[i1], R = V.s * 1.45, i, P = [];
       for (i = 0; i < 10; i++) { var pa = pos(a, i), pb = pos(b, i), jump = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) > 12; P.push(jump ? pa : [pa[0] + (pb[0] - pa[0]) * u, pa[1] + (pb[1] - pa[1]) * u]); }
@@ -246,7 +278,7 @@
       var mineOff = meta.mine === off;
       for (i = 0; i < 10; i++) { var tm = i < 5 ? 0 : 1; if (tm === off) continue; if (mineOff) magnet(ctx, V.X(P[i][0]), V.Y(P[i][1]), R * 0.94, RED, null, { x: 1 }); else magnet(ctx, V.X(P[i][0]), V.Y(P[i][1]), R, BLUE, (i % 5) + 1); }
       for (i = 0; i < 10; i++) { var tm2 = i < 5 ? 0 : 1; if (tm2 !== off) continue; var sqa = sqAt[i] ? tReal - sqAt[i] : 9; magnet(ctx, V.X(P[i][0]), V.Y(P[i][1]), R, mineOff ? BLUE : RED, (i % 5) + 1, { ring: holder === i ? GO : null, sq: sqa < 0.2 ? 0.2 * Math.sin(sqa / 0.2 * Math.PI) : 0 }); }
-      if (holder >= 0 && holder !== lastHolder) { if (lastHolder !== -2) { sqAt[holder] = tReal; emit('catch'); } lastHolder = holder; }
+      if (holder >= 0 && holder !== lastHolder) { if (lastHolder !== -2) { sqAt[holder] = tReal; emit('catch'); } lastHolder = holder; if (cb.hold) cb.hold(holder); }
       var order = [], taken = [], lpx = Math.max(9.5, V.s * 1.25); for (i = 0; i < 10; i++) order.push(i);
       order.sort(function (p, q) { var sp = (p === holder || p === a[54] ? 0 : (p < 5 ? 0 : 1) === off ? 1 : 2), sq2 = (q === holder || q === a[54] ? 0 : (q < 5 ? 0 : 1) === off ? 1 : 2); return sp - sq2; });
       ctx.save(); ctx.font = '800 ' + Math.round(lpx * 0.9) + 'px ' + HAND;
@@ -255,27 +287,41 @@
         for (k = 0; k < taken.length && !bad; k++) if (Math.abs(taken[k][0] - lx) < taken[k][2] + hw && Math.abs(taken[k][1] - ly) < taken[k][3] + hh) bad = true;
         if (bad) return; taken.push([lx, ly, hw, hh]); label(ctx, meta.names[i], lx, ly, lpx, (i < 5 ? 0 : 1) === meta.mine ? BLUE : RED); });
       ctx.restore();
-      // ball
+      // ball: in the air it leaves a short comet, so a pass reads as a pass
+      var bnow = [V.X(bx) + (holder >= 0 ? R * 0.8 : 0), V.Y(by) - (holder >= 0 ? R * 0.8 : 0) - Math.min(bz, 12) * V.s * 0.22];
+      if (holder < 0 && !ended) { var lb = btrail[btrail.length - 1]; if (!lb || Math.hypot(lb[0] - bnow[0], lb[1] - bnow[1]) > V.s * 0.5) btrail.push([bnow[0], bnow[1], tReal]); }
+      btrail = btrail.filter(function (q) { return tReal - q[2] < 0.45; });
+      btrail.forEach(function (q, k) { var ag = (tReal - q[2]) / 0.45; ctx.fillStyle = 'rgba(255,122,26,' + (0.55 * (1 - ag)).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(q[0], q[1], V.s * 0.5 * (1 - ag * 0.6), 0, Math.PI * 2); ctx.fill(); });
       var lift = Math.min(bz, 12) * V.s * 0.22, br = V.s * (0.62 + Math.min(bz, 12) * 0.03), bpx = V.X(bx) + (holder >= 0 ? R * 0.8 : 0), bpy = V.Y(by) - (holder >= 0 ? R * 0.8 : 0);
       if (holder < 0) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(bpx, bpy + V.s * 0.3, br, br * 0.5, 0, 0, Math.PI * 2); ctx.fill(); }
       ball(ctx, bpx, bpy - lift, br);
-      // handwritten notes over heads
-      for (i = 0; i < 3; i++) { var c = a[44 + i * 3], who = a[45 + i * 3], age = a[46 + i * 3] / 10; if (!c) continue; var txt = TAG[c] || (c >= 30 && meta.trait ? meta.trait(who, c) : ''); if (!txt) continue;
-        ctx.globalAlpha = Math.max(0, 1 - age / 1.4); write(ctx, txt, V.X(P[who][0]), V.Y(P[who][1]) - R * 1.9 - age * V.s * 1.2, Math.max(12, V.s * 1.9), c >= 30 ? GREEN : INK); ctx.globalAlpha = 1; }
+      // handwritten notes over heads, the shot's contest and its quality: gathered first, then laid out so none sits on another
+      var notes = [], avoid = taken.map(function (q) { return [q[0], q[1], q[2] * 2, q[3] * 2]; }), npx = Math.max(12, V.s * 1.75);
+      for (i = 0; i < 10; i++) avoid.push([V.X(P[i][0]), V.Y(P[i][1]), R * 2, R * 2]);
+      // once it is over only the verdict talks, so the trait and tag notes stop
+      for (i = 0; i < 3 && !ended; i++) { var c = a[44 + i * 3], who = a[45 + i * 3], age = a[46 + i * 3] / 10; if (!c) continue; var txt = TAG[c] || (c >= 30 && meta.trait ? meta.trait(who, c) : ''); if (!txt) continue;
+        notes.push({ txt: txt, x: V.X(P[who][0]), y: V.Y(P[who][1]) - R * 1.9 - age * V.s * 1.2, px: npx, col: c >= 30 ? GREEN : INK, alpha: Math.max(0, 1 - age / 1.4), pri: 2, ys: [0, -1, -2, 1.9] }); }
       if (a[54] >= 0 && a[55] > 0) { // a shot is in the air: show who was on him and how close, so the result is no mystery
         if (shotSeen !== a[54] * 1000 + Math.floor(i0 / 30)) { shotSeen = a[54] * 1000 + Math.floor(i0 / 30); slowUntil = performance.now() + 620; shotFrom = P[a[54]].slice(); emit('shot'); if (a[58]) { trauma = Math.min(1, trauma + 0.7); emit('block'); } }
         var sx = V.X(shotFrom[0]), sy = V.Y(shotFrom[1]), cdi = a[56], cd = a[57] / 10;
         ctx.save(); ctx.strokeStyle = 'rgba(255,122,26,0.95)'; ctx.setLineDash([V.s * 0.7, V.s * 0.7]); ctx.lineWidth = Math.max(1.2, V.s * 0.22); ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(V.X(0), V.Y(5.25)); ctx.stroke(); ctx.restore();
         if (cdi >= 0) { var dq = P[cdi], dx = V.X(dq[0]), dy = V.Y(dq[1]), ux = sx - dx, uy = sy - dy, ul = Math.hypot(ux, uy) || 1; ux /= ul; uy /= ul; var hx0 = dx + ux * Math.min(ul - R * 0.9, R * 2.1), hy0 = dy + uy * Math.min(ul - R * 0.9, R * 2.1), tight = cd < 3.2;
           ctx.save(); ctx.strokeStyle = DARK; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(2.5, V.s * 0.5); ctx.globalAlpha = tight ? 1 : 0.6; ctx.beginPath(); ctx.moveTo(dx + ux * R, dy + uy * R); ctx.lineTo(hx0, hy0); ctx.moveTo(hx0 - uy * R * 0.75, hy0 + ux * R * 0.75); ctx.lineTo(hx0 + uy * R * 0.75, hy0 - ux * R * 0.75); ctx.stroke(); ctx.restore();
-          write(ctx, a[58] ? 'BLOCKED!' : tight ? 'hand in his face' : 'late contest', dx, dy - R * 2.0, Math.max(12, V.s * (a[58] ? 2.6 : 1.8)), RED); }
+          notes.push({ txt: a[58] ? 'BLOCKED!' : tight ? 'hand in his face' : 'late contest', x: dx, y: dy - R * 2.0, px: Math.max(12, V.s * (a[58] ? 2.4 : 1.75)), col: RED, pri: 1, ys: [0, -1, 1.9, -2] }); }
         var sp = shotFrom, three = Math.hypot(sp[0], sp[1] - 5.25) > 21.5, pm = a[55], q = three ? (pm >= 42 ? 'great look' : pm >= 35 ? 'good look' : pm >= 29 ? 'tough shot' : 'bad shot') : (pm >= 62 ? 'great look' : pm >= 50 ? 'good look' : pm >= 40 ? 'tough shot' : 'bad shot');
-        write(ctx, (a[56] < 0 ? 'wide open, ' : '') + q + ' ' + pm + '%', V.X(sp[0]), V.Y(sp[1]) + R * 3.1, Math.max(12, V.s * 1.9), pm >= (three ? 35 : 50) ? GREEN : RED); }
-      if (i0 >= n - 1 && !ended) { ended = true; if (rec.pts > 0) { fx.push({ k: 'score', t0: tReal, three: rec.pts >= 3 }); trauma = Math.min(1, trauma + (rec.pts >= 3 ? 0.55 : 0.4)); emit('make', rec.pts); } else emit('miss'); }
+        notes.push({ txt: (a[56] < 0 ? 'wide open, ' : '') + q + ' ' + pm + '%', x: V.X(sp[0]), y: V.Y(sp[1]) + R * 3.0, px: Math.max(11, V.s * 1.45), col: pm >= (three ? 35 : 50) ? '#3ddc84' : '#ff5a4e', sticker: true, pri: 0, ys: [0, 1, -3.4, 2] }); }
+      placeNotes(ctx, notes, avoid);
+      if (i0 >= n - 1 && !ended) { ended = true; endAt = tReal; if (rec.pts > 0) { fx.push({ k: 'score', t0: tReal, three: rec.pts >= 3 }); trauma = Math.min(1, trauma + (rec.pts >= 3 ? 0.55 : 0.4)); emit('make', rec.pts); } else emit('miss'); }
       fx = fx.filter(function (f) { var age = (tReal - f.t0) / 0.7; if (age >= 1) return false; // a made basket: rings roll out from the rim
         for (var q = 0; q < 3; q++) { var ag = age - q * 0.14; if (ag <= 0) continue; ctx.save(); ctx.globalAlpha = Math.max(0, 0.9 * (1 - ag)); ctx.strokeStyle = GO; ctx.lineWidth = Math.max(2, V.s * 0.5 * (1 - ag)); ctx.beginPath(); ctx.arc(V.X(0), V.Y(5.25), V.s * (1.4 + ag * (f.three ? 16 : 11)), 0, Math.PI * 2); ctx.stroke(); ctx.restore(); } return true; });
+      if (ended && lastShot) { // the shot chart mark: a filled ball where it went in from, a chalk X where it did not
+        var ea = calm ? 1 : Math.min(1, (tReal - endAt) / 0.35), mx = V.X(lastShot[0]), my = V.Y(lastShot[1]), mr = V.s * 1.15 * (calm ? 1 : 0.6 + 0.4 * ea);
+        ctx.save(); ctx.globalAlpha = ea; ctx.lineCap = 'round';
+        if (rec.pts > 0) { ctx.fillStyle = ORANGE; ctx.strokeStyle = DARK; ctx.lineWidth = Math.max(1.5, V.s * 0.3); ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+        else { ctx.strokeStyle = DARK; ctx.lineWidth = Math.max(3, V.s * 0.62); ctx.beginPath(); ctx.moveTo(mx - mr, my - mr); ctx.lineTo(mx + mr, my + mr); ctx.moveTo(mx + mr, my - mr); ctx.lineTo(mx - mr, my + mr); ctx.stroke(); ctx.strokeStyle = CHALK; ctx.lineWidth = Math.max(1.6, V.s * 0.32); ctx.stroke(); }
+        ctx.restore(); }
       ctx.restore();
-      if (cb.clock) cb.clock(a[0] / 10);
+      if (cb.clock) cb.clock(a[0] / 10); if (cb.prog) cb.prog(Math.min(1, fp / Math.max(1, n - 1)));
       while (logAt < rec.log.length && rec.log[logAt][0] <= i0) { if (cb.log) cb.log(rec.log[logAt][1], rec.log[logAt][2]); logAt++; }
     }
     function loop(now) {
@@ -284,9 +330,9 @@
       raf = requestAnimationFrame(loop);
     }
     var api = {
-      start: function () { stopped = false; done = false; ended = false; fx = []; lastHolder = -2; cam.on = 0; cam.z = 1; t = -0.6; logAt = 0; trail = []; last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); },
+      start: function () { stopped = false; done = false; ended = false; fx = []; btrail = []; lastHolder = -2; cam.on = 0; cam.z = 1; t = -0.6; logAt = 0; trail = []; last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); },
       stop: function () { stopped = true; cancelAnimationFrame(raf); }, speed: function (v) { speed = v; },
-      skip: function () { t = (n + 9) / FPS; ended = true; shotFrom = null; cam.on = 0; cam.z = 1; fx = []; while (logAt < rec.log.length) { if (cb.log) cb.log(rec.log[logAt][1], rec.log[logAt][2]); logAt++; } draw(); if (!done) { done = true; stopped = true; cancelAnimationFrame(raf); if (cb.done) cb.done(); } },
+      skip: function () { t = (n + 9) / FPS; ended = true; endAt = tReal - 1; btrail = []; shotFrom = null; cam.on = 0; cam.z = 1; fx = []; while (logAt < rec.log.length) { if (cb.log) cb.log(rec.log[logAt][1], rec.log[logAt][2]); logAt++; } draw(); if (!done) { done = true; stopped = true; cancelAnimationFrame(raf); if (cb.done) cb.done(); } },
       still: function () { draw(); }
     };
     return api;
