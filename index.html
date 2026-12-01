@@ -117,6 +117,8 @@ p { margin: 6px 0; } .muted { color: var(--ink2); } .small { font-size: 12.5px; 
 .bars { display: grid; grid-template-columns: 92px 1fr 30px; gap: 9px 10px; align-items: center; margin-top: 14px; }
 .bars .t { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; } .bars .t i { display: block; height: 100%; border-radius: 5px; background: var(--ink3); } .bars .t i.hi { background: var(--ink); } .bars .t i.lo { background: var(--red); } .bars .v { font: 900 16px/1 var(--f); font-stretch: 78%; text-align: right; font-variant-numeric: tabular-nums; }
 
+select.pick { font: 800 15px var(--f); width: 100%; padding: 12px 40px 12px 14px; border: 0; border-radius: 14px; background: var(--white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23222' stroke-width='2.2' fill='none'/%3E%3C/svg%3E") no-repeat right 16px center; color: var(--ink); -webkit-appearance: none; appearance: none; box-shadow: 0 3px 0 rgba(0,0,0,.2); } select.pick:focus-visible { outline: 3px solid var(--go); outline-offset: 2px; }
+.pickrow { margin-top: 12px; } .pickrow .lab { margin-bottom: 6px; } .five { margin: 8px 2px 0; opacity: .8; }
 input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: uppercase; width: 100%; padding: 12px 14px; border: 0; border-radius: 14px; background: var(--white); color: var(--ink); outline: none; -webkit-user-select: text; user-select: text; box-shadow: inset 0 3px 0 rgba(0,0,0,.12); } input.txt:focus { box-shadow: inset 0 0 0 3px var(--go); } .sheet input.txt, .dock input.txt { background: var(--card); }
 .code { font: 900 64px/1 var(--f); font-stretch: 110%; letter-spacing: .12em; text-align: center; padding-left: .12em; } .cash { font: 900 50px/.9 var(--f); font-stretch: 80%; font-variant-numeric: tabular-nums; } .big { font: 900 72px/.9 var(--f); font-stretch: 80%; font-variant-numeric: tabular-nums; }
 .hero { padding: 6px 0 2px; }
@@ -133,6 +135,15 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
 .stage .tl, .stage .tr, .stage .bl { position: absolute; display: flex; gap: 6px; flex-wrap: wrap; z-index: 3; } .stage .tl { left: 14px; top: 4px; right: 70px; } .stage .tr { right: 12px; top: 0; } .stage .bl { left: 10px; right: 10px; bottom: 30px; pointer-events: none; justify-content: center; } .stage .bl > * { pointer-events: auto; }
 .pill { font: 800 11px/1.15 var(--f); color: var(--ink); background: var(--white); border: 0; border-radius: 10px; padding: 7px 10px; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 3px 0 rgba(0,0,0,.25); }
 .pill.dark { background: none; box-shadow: none; padding: 0; color: var(--white); font: 900 22px/1 var(--f); font-stretch: 118%; text-transform: uppercase; text-shadow: 0 3px 0 rgba(0,0,0,.28); max-width: 100%; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 19px; line-height: 1.2; }
+.stage.tooled { padding-bottom: 72px; } .stage .bl.tools { bottom: 30px; gap: 5px; flex-wrap: nowrap; }
+.tool { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 8px 11px; border: 0; border-radius: 12px; background: var(--white); color: var(--ink); font: 900 12px/1 var(--f); font-stretch: 100%; text-transform: uppercase; white-space: nowrap; box-shadow: 0 4px 0 var(--lip); touch-action: manipulation; }
+.tool:active { transform: translateY(4px); box-shadow: none; } .tool.on { background: var(--go); color: var(--ink); box-shadow: 0 4px 0 var(--go-d); }
+.tg { position: relative; width: 14px; height: 14px; flex: 0 0 auto; display: inline-block; border-radius: 50%; background: var(--ink); }
+.tg.move { background: none; border: 2.5px solid var(--ink); }
+.tg.screen::before { content: ""; position: absolute; left: 3px; right: 3px; top: 4px; height: 2px; background: var(--white); } .tg.screen::after { content: ""; position: absolute; left: 6px; width: 2px; top: 4px; height: 7px; background: var(--white); }
+.tg.deny::before { content: ""; position: absolute; inset: 3px; border: 1.5px solid var(--white); border-radius: 50%; } .tg.deny::after { content: ""; position: absolute; left: 5.5px; top: 5.5px; width: 3px; height: 3px; background: var(--white); border-radius: 50%; }
+.tg.steal::before, .tg.steal::after { content: ""; position: absolute; left: 3px; right: 3px; top: 6px; height: 2px; background: var(--white); transform: rotate(35deg); } .tg.steal::after { transform: rotate(-35deg); right: 6px; }
+@media (max-width: 359px) { .tool { padding: 8px 8px; gap: 4px; font-size: 11px; } .stage .bl.tools { left: 6px; right: 6px; gap: 4px; } }
 .pill.goal { background: var(--ink); color: var(--white); } .pill.goal::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--go); flex: 0 0 auto; }
 .stage .tr .pill { background: var(--ink); color: var(--white); font: 900 22px/1 var(--f); font-stretch: 78%; min-width: 44px; justify-content: center; padding: 7px 8px 5px; border-radius: 12px; font-variant-numeric: tabular-nums; }
 .pill.soft { background: rgba(20,21,28,.55); color: var(--white); box-shadow: none; font-weight: 700; } .pill.note { background: var(--go); } button.pill { min-height: 34px; padding: 9px 12px; } button.pill:active { transform: translateY(3px); box-shadow: none; }
@@ -253,6 +264,7 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
   .btn.go { min-height: 54px; } .foot > div { padding-top: 11px; padding-bottom: calc(13px + env(safe-area-inset-bottom)); } .foot .btn.side { min-height: 54px; }
   .dk { padding: 7px 4px 6px; } .dk svg { width: 18px; height: 18px; margin-bottom: 1px; }
   .seg button { padding: 10px 2px; } .hand { padding-top: 12px; }
+  .stage.tooled { padding-bottom: 0; } .stage .bl.tools { top: 2px; bottom: auto; left: auto; right: 8px; gap: 4px; } .stage.tooled .tl { right: 168px; } .tool { min-height: 32px; padding: 6px 9px; } .tool span { display: none; }
   #hud { min-height: 52px; padding-top: calc(7px + env(safe-area-inset-top)); padding-bottom: 6px; }
 }
 /* a phone held sideways: the court on the left, the tray on the right, so the court is never squeezed to a strip */
@@ -270,6 +282,7 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
   #screen.scene > .dock.home { margin: 0; flex: 0 0 340px; justify-content: center; background: none; box-shadow: none; }
   #overlay .sheet { max-height: 94%; }
   .dock .hint { display: block; min-height: 0; -webkit-line-clamp: unset; overflow: visible; }
+  .stage.tooled { padding-bottom: 52px; } .stage .bl.tools { bottom: 8px; }
 }
 /* first paint, before the game files arrive: the wordmark on the arena */
 .boot { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; } .boot b { font: 900 clamp(44px, 14vw, 72px)/.9 var(--f); font-stretch: 125%; text-transform: uppercase; color: var(--white); }
@@ -321,7 +334,7 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
    (bypassing the cache) which build is current, reloads if this page is older, and loads the game files
    under that build's name so a stale copy can never be used. */
 (function () {
-  var BUILD = 'Dec 1 15:05'; window.SIDELINE_BUILD = BUILD;
+  var BUILD = 'Dec 1 15:40'; window.SIDELINE_BUILD = BUILD;
   // Every file downloads at once and still runs in order (async = false), and nothing blocks the first paint.
   // The friend-game library starts first, so it has run before app.js needs it.
   function add(src) { var s = document.createElement('script'); s.src = src; s.async = false; document.body.appendChild(s); }

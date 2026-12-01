@@ -130,7 +130,7 @@
   function leave() { var lrn = G && G.mode === 'learn'; if (G && G.mode === 'cpu' && G.phase !== 'final') saveCpu(); if (net.ref) netClose(); G = null; go(lrn ? 'learn' : 'home'); }
   function dk(ic, label, fn, small, dot) { return h('button.dk', { onclick: function () { buzz(); fn(); } }, svg(ICON[ic]), label, small ? h('small', { text: small }) : null, dot ? h('span.dot', { text: dot }) : null); }
   function fitBoard(stage) { // the biggest court that fits the stage
-    var w = stage.clientWidth || 360, hg = (stage.clientHeight || 320) - (parseFloat(getComputedStyle(stage).paddingTop) || 0), depth = Math.max(27, Math.min(92, hg / (w / 53) - 2.5));
+    var w = stage.clientWidth || 360, hg = (stage.clientHeight || 320) - (parseFloat(getComputedStyle(stage).paddingTop) || 0) - (parseFloat(getComputedStyle(stage).paddingBottom) || 0), depth = Math.max(27, Math.min(92, hg / (w / 53) - 2.5));
     if (hg > 60 && hg / (w / 53) - 2.5 < 27) w = Math.floor(hg / 29.5 * 53); // a short, wide stage (a phone held sideways): narrow the court so all of it shows
     // the gym's name painted across the far half is left off when a chip on the stage, the tray or the stage's edge would cut into it
     var s = w / 53, sr = stage.getBoundingClientRect(), top = sr.top + (parseFloat(getComputedStyle(stage).paddingTop) || 0), y0 = top + s * 1.4 + 57.6 * s, y1 = top + s * 1.4 + 64.4 * s, dock = stage.parentNode && stage.parentNode.querySelector('.dock'), dr = dock && dock.getBoundingClientRect(), noName = y1 > sr.bottom || (dr && dr.left < sr.right - 1 && y1 > dr.top);
@@ -239,14 +239,26 @@
     add(sc, h('.sec', h('h3', { text: 'The other coach' }), seg('lvl', [[0, 'Easy'], [1, 'Normal'], [2, 'Hard']]),
       h('p.muted.small', { text: st.lvl === 0 ? 'Calls plays at random and always plays you straight up.' : st.lvl === 1 ? 'Sets real matchups and changes its defense to fit your team.' : 'Hunts its best mismatch, remembers what you run, and takes your hot hand away.' })),
       h('.sec', h('h3', { text: 'Possessions each' }), seg('n', [[5, '5'], [7, '7'], [10, '10']]), h('p.muted.small', { text: st.n === 5 ? 'About 5 minutes.' : st.n === 7 ? 'About 8 minutes.' : 'About 12 minutes.' })),
-      h('.sec', h('h3', { text: 'Your team' }), seg('teams', [['auction', 'Auction'], ['deal', 'Deal me a team']]),
-        h('p.muted.small', { text: st.teams === 'auction' ? '$20 each, three rounds of secret bids: four guards, four forwards, two big men. You leave each round with half of them.' : 'Two matched teams, position by position: two guards, two forwards and a big man each.' })));
-    foot(btn(st.teams === 'auction' ? 'Open the auction' : 'Deal the teams', function () { startCpu(); }, '.go'));
+      h('.sec', h('h3', { text: 'Your team' }), seg('teams', [['auction', 'Auction'], ['deal', 'Deal'], ['real', 'NBA teams']]),
+        h('p.muted.small', { text: st.teams === 'auction' ? '$20 each, three rounds of secret bids: four guards, four forwards, two big men. You leave each round with half of them.' : st.teams === 'deal' ? 'Two matched teams, position by position: two guards, two forwards and a big man each.' : 'Pick a real team. Each plays its two best guards, two best forwards and best big man.' }),
+        st.teams === 'real' ? realPick(st) : null));
+    foot(btn(st.teams === 'auction' ? 'Open the auction' : st.teams === 'deal' ? 'Deal the teams' : 'Tip off', function () { startCpu(); }, '.go'));
   };
+  function realPick(st) { // two team lists: yours, and the computer's (or a random one)
+    var T = C.realTeams(); if (!T.some(function (t) { return t.code === st.mine; })) st.mine = T[0].code;
+    if (st.theirs !== 'rand' && (!T.some(function (t) { return t.code === st.theirs; }) || st.theirs === st.mine)) st.theirs = 'rand';
+    function pick(key, label, extra) {
+      var sel = h('select.pick', { 'aria-label': label, onchange: function () { st[key] = sel.value; render(); } }, (extra ? [h('option', { value: 'rand', text: 'Any team, at random' })] : []).concat(T.filter(function (t) { return key === 'mine' || t.code !== st.mine; }).map(function (t) { return h('option', { value: t.code, text: t.name + ' · ' + t.ovr }); })));
+      sel.value = st[key]; return h('.pickrow', h('.lab', { text: label }), sel);
+    }
+    var mine = T.filter(function (t) { return t.code === st.mine; })[0];
+    return h('div', pick('mine', 'You coach'), h('p.small.five', { text: mine.ids.map(function (id) { return C.P(id).tag; }).join(' · ') }), pick('theirs', 'The computer coaches', true));
+  }
   function newGame(mode, n, lvl, seed) { var now = Date.now(); return { mode: mode, gid: (mode === 'cpu' ? 'c' : mode === 'learn' ? 'l' : 'f') + now.toString(36) + (seed % 1296).toString(36), at: now, n: n, lvl: lvl, seed: seed, phase: 'auction', auc: null, teams: null, off: seed % 2, pos: 0, total: n * 2, score: [0, 0], hist: [], hot: {}, calls: [[], []] }; }
   function startCpu() {
     var st = ui.setup, seed = Math.floor(Math.random() * 1e9) + 1; ME = 0; G = newGame('cpu', st.n, st.lvl, seed); G.deal = st.teams === 'deal'; ui.perms = {}; ui.pid = null; ui.call = null; ui.bids = {}; ui.shot = null;
     if (st.teams === 'deal') { G.teams = C.deal(seed); G.phase = 'play'; saveCpu(); go('teams'); }
+    else if (st.teams === 'real') { var T = C.realTeams().filter(function (t) { return t.code !== st.mine; }), th = st.theirs !== 'rand' ? st.theirs : T[seed % T.length].code; G.real = [st.mine, th]; G.teams = [C.starters(st.mine), C.starters(th)]; G.phase = 'play'; saveCpu(); go('teams'); }
     else { G.auc = C.aucNew(seed); saveCpu(); go('auction'); }
   }
 
@@ -324,7 +336,7 @@
   VIEWS.teams = function (sc, hud) {
     hudGame(hud, 'The teams');
     [ME, 1 - ME].forEach(function (t) {
-      add(sc, h('.sec', h('h2', h('span.under' + (t === ME ? '' : '.red'), { text: t === ME ? 'Your five' : (G.mode === 'friend' ? 'Their five' : 'The computer\'s five') })),
+      add(sc, h('.sec', h('h2', h('span.under' + (t === ME ? '' : '.red'), { text: G.real ? C.TEAMNAME[G.real[t]] : t === ME ? 'Your five' : (G.mode === 'friend' ? 'Their five' : 'The computer\'s five') })),
         h('.box', G.teams[t].map(function (pid, i) { return playerLine(C.P(pid), { mini: true, lead: h('span.mag' + (t === ME ? '' : '.red'), { text: i + 1 }) }); }))));
     });
     add(sc, h('p.muted.small', { text: 'Numbers 1 to 5 run from your smallest player to your biggest. ' + who(G.off) + (G.off === ME ? ' have' : ' has') + ' the ball first.', style: 'margin-top:12px' }));
@@ -531,9 +543,16 @@
     sc.classList.add('scene');
     var zone = call.sch === 'zone', box1 = zone && call.zone === 'box1', f = !zone && call.focus ? call.focus : null, hst = G.hist[G.hist.length - 1];
     if (box1 && call.chase == null) { var st = 0; theirs.forEach(function (pid, i) { if (C.P(pid).r.ovr > C.P(theirs[st]).r.ovr) st = i; }); call.chase = st; }
-    var cv = h('canvas', { role: 'img', 'aria-label': 'The court: ' + C.callText(call, theirs) + (zone ? '' : '. ' + call.match.map(function (os, dj) { return tag(mine[dj]) + ' guards ' + tag(theirs[os]); }).join(', ')) }), stage = h('.stage', cv, h('.tl', h('span.pill.dark', { text: C.callText(call, theirs) })), h('.bl', hst ? h('span.pill.soft', { text: 'Last: ' + who(hst.off) + (hst.pts ? ' scored ' + hst.pts : ' came up empty') + (hst.off !== ME ? ' with ' + hst.name : '') }) : null));
+    call.pts = C.cleanSpots(call.pts); var tool = ui.dtool || 'move';
+    var cv = h('canvas', { role: 'img', 'aria-label': 'The court: ' + C.callText(call, theirs) + (zone ? '' : '. ' + call.match.map(function (os, dj) { return tag(mine[dj]) + ' guards ' + tag(theirs[os]); }).join(', ')) + (call.pts.length ? '. Pointers: ' + call.pts.map(function (z) { return C.byId(C.SPOTS, z.k).long; }).join(', ') : '') }), stage = h('.stage', cv, h('.tl', h('span.pill.dark', { text: C.callText(call, theirs) }), hst ? h('span.pill.soft', { text: 'Last: ' + who(hst.off) + (hst.pts ? ' scored ' + hst.pts : ' came up empty') + (hst.off !== ME ? ' with ' + hst.name : '') }) : null),
+      h('.bl.tools', { role: 'group', 'aria-label': 'What a tap on the court does' }, [{ id: 'move', name: zone && !box1 ? 'Zone' : 'Players', long: zone && !box1 ? 'Shape the zone' : box1 ? 'Choose who is chased' : 'Matchups' }].concat(C.SPOTS).map(function (t) { return h('button.tool' + (tool === t.id ? '.on' : ''), { 'aria-label': t.name + ': ' + t.long, title: t.long, onclick: function () { ui.dtool = t.id; ui.swap = null; buzz(); render(); } }, h('i.tg.' + t.id), h('span', { text: t.name })); })));
+    stage.classList.add('tooled');
     function seg(list, val, fn) { return h('.seg', list.map(function (s) { return h('button' + (val === s.id ? '.on' : ''), { text: s.name, onclick: function () { fn(s.id); buzz(); render(); } }); })); }
     var note = call.sch === 'man' ? C.byId(C.COVERS, call.cover).note : zone ? C.byId(C.ZONES, call.zone).note : C.byId(C.SCHEMES, call.sch).note;
+    if (tool !== 'move') note = ui.dmsg || (C.byId(C.SPOTS, tool).note + ' Tap the court to place it (up to 3), tap one to take it off. Smart defenders act on it.');
+    else if (ui.dmsg) note = ui.dmsg;
+    else if (box1) note = 'Tap one of their players to choose who is chased. ' + note;
+    else if (zone) note = 'Drag your players to shape the zone. ' + note;
     var ls = C.lateSpot(G), late = ls.final && ls.lead >= 2 && ls.lead <= 3, lopts = [{ id: '', name: 'Straight' }, { id: 'no3', name: 'No threes' }];
     if (!late) delete call.late;
     if (call.late) note = 'Switch everything, stay glued to shooters. A two ' + (ls.lead === 3 ? 'only cuts it to one.' : 'only ties it.');
@@ -543,8 +562,57 @@
       h('p.hint', { text: note }),
       h('.dkrow', zone ? null : dk('people', 'Matchups', matchSheet, 'Who guards who'), box1 ? dk('target', 'Chase', matchSheet, tag(theirs[call.chase])) : zone ? dk('people', 'Their five', matchSheet, 'Scouting') : dk('target', 'Take away', matchSheet, f ? (f.k === 'dbl' ? 'Double ' : f.k === 'deny' ? 'Deny ' : 'Sag off ') + tag(theirs[f.s]) : 'Nobody'), dk('flag', 'Leash', function () { leashSheet(null, true); }, LEASH_NAME[call.free || 'normal'])),
       btn('Set it', function () { sfx('whistle'); submitDef(); }, '.go')));
-    setTimeout(function () { var ft = fitBoard(stage); if (zone && !(late && call.late)) { var pz = C.defPlan(call, mine), cz = {}; if (pz.zone.man) for (var jz in pz.zone.man) cz[jz] = tag(theirs[pz.zone.man[jz]]); B.zoneView(cv, pz.zone.spots, mine.map(tag), ft.w, cz, ft.depth, ft.noName); } else B.matchView(cv, theirs.map(tag), mine.map(tag), call.match, ft.w, ui.swap, ft.depth, ft.noName); }, 0);
+    ui.dmsg = '';
+    setTimeout(function () { var ft = fitBoard(stage), zv = zone && !(late && call.late), hit = null, drag = null;
+      function draw() {
+        if (zv) { var pz = C.defPlan(call, mine), cz = {}; if (pz.zone.man) for (var jz in pz.zone.man) cz[jz] = tag(theirs[pz.zone.man[jz]]); ui.zdraw = pz.zone.spots; hit = B.zoneView(cv, pz.zone.spots, mine.map(tag), ft.w, cz, ft.depth, ft.noName, { theirs: theirs.map(tag), chaseOs: box1 ? call.chase : null, pts: call.pts, sel: drag ? drag.j : null }); }
+        else hit = B.matchView(cv, theirs.map(tag), mine.map(tag), call.match, ft.w, ui.swap, ft.depth, ft.noName, { pts: call.pts });
+      }
+      draw(); courtInput(cv, function () { return hit; }, draw, function (d) { drag = d; }, zv, box1);
+    }, 0);
   };
+  // taps and drags on the defense court. Players: tap two of yours to swap who they guard, or one of yours and then one of theirs; tap
+  // one of theirs to take him away. Zone: drag your players into your own shape; Box and 1: tap the man to chase. Pointers: tap to place,
+  // tap one to take it off.
+  function courtInput(cv, getHit, draw, setDrag, zv, box1) {
+    var call = ui.call, down = null, moved = false;
+    function at(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+    function nearest(list, p, rad) { var b = null, bd = rad; (list || []).forEach(function (q) { var d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd) { bd = d; b = q; } }); return b; }
+    cv.style.touchAction = 'none';
+    cv.onpointerdown = function (e) {
+      if (!e.isPrimary || down) return; var hit = getHit(); if (!hit) return; var p = at(e), V = hit.V, tool = ui.dtool || 'move'; down = p; down.id = e.pointerId; moved = false;
+      if (tool === 'move' && zv && !box1) { var dq = nearest(hit.def, p, V.s * 3.4); if (dq) { var spots = (ui.zdraw || []).map(function (q) { return q.slice(); }); down.zone = { j: dq.dj, spots: spots }; setDrag({ j: dq.dj }); try { cv.setPointerCapture(e.pointerId); } catch (er) { /* fine */ } draw(); } }
+    };
+    cv.onpointermove = function (e) {
+      if (!down || !down.zone || e.pointerId !== down.id) return; var hit = getHit(), V = hit.V, p = at(e); if (Math.hypot(p.x - down.x, p.y - down.y) > 4) moved = true; if (!moved) return;
+      var z = down.zone; z.spots[z.j] = [Math.max(-23, Math.min(23, Math.round(V.hx(p.x) * 2) / 2)), Math.max(3, Math.min(32, Math.round(V.hy(p.y) * 2) / 2))];
+      call.zsp = call.zsp || {}; call.zsp[call.zone] = z.spots; draw();
+    };
+    cv.onpointerup = function (e) {
+      if (down && e.pointerId !== down.id) return; var hit = getHit(); if (!down || !hit) { down = null; return; } var p = at(e), V = hit.V, tool = ui.dtool || 'move', wasZone = down.zone, slid = Math.hypot(p.x - down.x, p.y - down.y) > 12; down = null; setDrag(null);
+      if (wasZone) { buzz(); render(); return; }
+      if (slid) return; // a slide is not a tap
+      if (tool !== 'move') { // a pointer
+        var hx = V.hx(p.x), hy = V.hy(p.y), pts = call.pts || [], k, best = -1, bd = 3.5;
+        for (k = 0; k < pts.length; k++) { var dd = Math.hypot(pts[k].x - hx, pts[k].y - hy); if (dd < bd) { bd = dd; best = k; } }
+        if (best >= 0) pts.splice(best, 1);
+        else if (hy > 44 || hy < 0.5 || Math.abs(hx) > 25) return;
+        else if (pts.length >= 3) { ui.dmsg = 'You can place 3 pointers at most: tap one to take it off first. Every pointer pulls a man toward it.'; }
+        else pts.push({ k: tool, x: Math.round(hx * 2) / 2, y: Math.round(hy * 2) / 2 });
+        call.pts = pts; buzz(); render(); return;
+      }
+      var off = nearest(hit.off, p, V.s * 3), def = nearest(hit.def, p, V.s * 3);
+      if (box1) { if (off) { call.chase = off.os; buzz(); render(); } return; }
+      if (zv) return;
+      if (def && (!off || Math.hypot(def.x - p.x, def.y - p.y) <= Math.hypot(off.x - p.x, off.y - p.y))) { // one of yours
+        if (ui.swap == null) ui.swap = def.dj; else { if (ui.swap !== def.dj) { var t = call.match[ui.swap]; call.match[ui.swap] = call.match[def.dj]; call.match[def.dj] = t; } ui.swap = null; }
+        buzz(); render(); return;
+      }
+      if (off) { if (ui.swap != null) { var dj2 = call.match.indexOf(off.os), t2 = call.match[ui.swap]; call.match[ui.swap] = off.os; call.match[dj2] = t2; ui.swap = null; buzz(); render(); } else focusSheet(off.os); return; }
+      if (ui.swap != null) { ui.swap = null; render(); }
+    };
+    cv.onpointercancel = function () { if (down && down.zone) { down = null; setDrag(null); render(); } down = null; };
+  }
   function matchSheet() {
     var call = ui.call, mine = G.teams[ME], theirs = G.teams[1 - ME], zone = call.sch === 'zone', box1 = zone && call.zone === 'box1';
     sheet(h('.row', h('h2.grow', { text: zone ? 'Their five' : 'Who guards who' }), zone ? null : btn('Best fit', function () { call.match = C.bestMatch(mine, theirs); ui.swap = null; matchSheet(); }, '.sm')),
@@ -578,8 +646,9 @@
     opt = opt || {};
     g.clutch = !!g.total && g.pos >= g.total - 2 && Math.abs(g.score[0] - g.score[1]) <= 5;
     var res = C.run(g, C.offPlan(pick.play, g, opt.noRead, pick.fb), opt.pd || C.defPlan(call, g.teams[1 - g.off]), seed, opt), dtxt = call ? C.callText(call, g.teams[g.off]) : '';
-    var rep = { id: g.pos + ':' + seed, off: g.off, pos: g.pos, pre: g.score.slice(), res: res, pname: pick.name, dtxt: dtxt };
-    g.hist.push({ bx: res.bx || [], off: g.off, pid: pick.pid, kind: pick.kind, name: pick.name, dtxt: dtxt, pts: res.pts, xp: res.xp || 0, st: res.type === 'to' ? 'to' : res.shot ? (res.shot.foul ? 'ft' : res.shot.type) : '', whoSlot: res.who >= 0 ? res.who % 5 : -1, sch: call ? call.sch : '', look: call ? C.lookOf(call) : -1 }); if (g.hist.length > 40) g.hist.shift();
+    var rep = { id: g.pos + ':' + seed, off: g.off, pos: g.pos, pre: g.score.slice(), res: res, pname: pick.name, dtxt: dtxt, dpts: call ? C.cleanSpots(call.pts) : [] };
+    var sg0 = pick.play ? C.sig(pick.play) : null;
+    g.hist.push({ at: res.shot && res.shot.at ? res.shot.at : null, sig: sg0 ? C.sigText(sg0) : '', keys: sg0 ? sg0.keys : [], bx: res.bx || [], off: g.off, pid: pick.pid, kind: pick.kind, name: pick.name, dtxt: dtxt, pts: res.pts, xp: res.xp || 0, st: res.type === 'to' ? 'to' : res.shot ? (res.shot.foul ? 'ft' : res.shot.type) : '', whoSlot: res.who >= 0 ? res.who % 5 : -1, sch: call ? call.sch : '', look: call ? C.lookOf(call) : -1 }); if (g.hist.length > 40) g.hist.shift();
     if (opt.keep) return rep;
     g.score = res.score; g.hot = res.hot;
     if (call) { g.calls = g.calls || [[], []]; g.calls[1 - g.off].push(call); if (g.calls[1 - g.off].length > 4) g.calls[1 - g.off].shift(); }
@@ -587,7 +656,7 @@
     if (g.pos >= g.total) { if (g.score[0] === g.score[1]) g.total += 2; else g.phase = 'final'; }
     return rep;
   }
-  function watch(rep, after) { ui.rep = rep; ui.after = after; ui.call = null; ui.shot = null; go('watch'); }
+  function watch(rep, after) { ui.rep = rep; ui.after = after; ui.call = null; ui.shot = null; ui.dtool = null; go('watch'); }
   function afterWatch() { if (G.mode === 'friend') { markSeen('rep', ui.rep.id); onDoc(net.doc, true); return; } route(); }
   function shotLine(rep) { // who took it and who was on him; the quality is on the meter above
     var r = rep.res, s = r.shot, ids = G.teams[0].concat(G.teams[1]), out = [];
@@ -637,7 +706,7 @@
     if (side) dock.classList.add('grow'); // held sideways the tray is a full-height column: room for the five and the whole story
     else if (f.depth > cap) { stage.style.flex = '0 1 ' + Math.round((parseFloat(getComputedStyle(stage).paddingTop) || 0) + B.size(f.w, cap)) + 'px'; f.depth = cap; f.noName = true; dock.classList.add('grow'); }
     setTimeout(function () {
-      player = B.player(cv, { frames: r.frames, log: r.log, off: rep.off, pts: r.pts }, { names: names, mine: ME, speed: fast ? 2.2 : 1, w: f.w, depth: f.depth, noName: f.noName, trait: function (i, code) { var p = C.P(ids[i]); return (p.r.tn && p.r.tn[E.BADGE_IDS[code - 30]]) || ''; } },
+      player = B.player(cv, { frames: r.frames, log: r.log, off: rep.off, pts: r.pts }, { names: names, mine: ME, spots: rep.dpts || [], speed: fast ? 2.2 : 1, w: f.w, depth: f.depth, noName: f.noName, trait: function (i, code) { var p = C.P(ids[i]); return (p.r.tn && p.r.tn[E.BADGE_IDS[code - 30]]) || ''; } },
         { log: logLine, prog: prog, hold: hold, clock: function (sx) { var n = Math.max(0, Math.ceil(sx)); if (clock.textContent !== String(n)) { clock.textContent = n; clock.classList.toggle('late', n > 0 && n <= 5); } }, done: finish, fx: function (k, v) { sfx(k, v); if (k === 'make' || k === 'block') { try { if (navigator.vibrate) navigator.vibrate(k === 'make' ? [12, 40, 22] : 30); } catch (e) { /* none */ } } } });
       player.start();
     }, 0);
