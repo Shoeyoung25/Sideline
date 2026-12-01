@@ -25,13 +25,13 @@ const AUDIT = () => {
   const name = el => (el.className && typeof el.className === 'string' ? el.tagName.toLowerCase() + '.' + el.className.trim().split(/\s+/).join('.') : el.tagName.toLowerCase()) + (el.textContent ? ' "' + el.textContent.trim().slice(0, 24) + '"' : '');
   const push = (k, el, extra) => { const key = k + name(el); if (seen.has(key)) return; seen.add(key); out.push(k + ': ' + name(el) + (extra ? ' ' + extra : '')); };
   if (document.documentElement.scrollWidth > W + 1) out.push('page scrolls sideways: ' + document.documentElement.scrollWidth + ' > ' + W);
-  const scopes = [document.querySelector('#app'), document.querySelector('.foot'), document.querySelector('#overlay.show')].filter(Boolean);
+  const scopes = [document.querySelector('#app'), document.querySelector('.foot'), document.querySelector('#overlay.show'), document.querySelector('.coach')].filter(Boolean);
   scopes.forEach(sc => sc.querySelectorAll('*').forEach(el => {
     if (!vis(el) || el.closest('.hand,.chips.scroll')) return; const r = el.getBoundingClientRect();
     if (r.right > W + 1 || r.left < -1) push('off screen sideways', el, Math.round(r.left) + '..' + Math.round(r.right));
     const s = getComputedStyle(el);
     if ((s.textOverflow === 'ellipsis' || s.webkitLineClamp !== 'none' && s.webkitLineClamp) && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 2) && el.textContent.trim()) push('clipped text', el);
-    if (el.matches('button, .pc, .lvt, .tile, .pl[onclick], .box.tap') && !el.closest('.bid') && (r.height < 32 || r.width < 32)) push('small tap target', el, Math.round(r.width) + 'x' + Math.round(r.height));
+    if (el.matches('button, .pc, .tile, .pl[onclick], .box.tap') && !el.closest('.bid') && (r.height < 32 || r.width < 32)) push('small tap target', el, Math.round(r.width) + 'x' + Math.round(r.height));
     if (el.matches('button, input, .pc, .chip') && sc.id === 'app') { const cx = r.left + r.width / 2, cy = r.top + r.height / 2; if (cy > 0 && cy < H && cx > 0 && cx < W) { const hit = document.elementFromPoint(cx, cy); if (hit && hit.closest('.foot') && !scrollsTo(el)) push('covered by the bottom bar', el); } }
   }));
   const go = [...document.querySelectorAll('.btn.go')].filter(vis);
@@ -56,10 +56,10 @@ const AUDIT = () => {
     const tap = async sel => { await pg.locator(sel).first().evaluate(e => e.click()); await wait(160); };
     const ev = s => pg.evaluate(s);
     await ev('__sl.go("home")'); await wait(400); await shot('01_home');
-    await ev('localStorage.setItem("sideline.prog", JSON.stringify({"1-1":3,"1-2":2,"1-3":1}))'); await ev('__sl.go("levels")'); await wait(200); await shot('02_tour');
-    await tap('.lvt.next'); await shot('03_level_sheet');
-    await ev('__sl.level("1-4")'); await wait(500); await shot('04_offense_challenge');
-    await tap('.stage .bl .pill.note'); await shot('05_scout_sheet'); await ev('document.querySelector("#overlay").click()');
+    await ev('localStorage.setItem("sl2.learn", JSON.stringify({first:1,spots:1}))'); await ev('__sl.go("learn")'); await wait(200); await shot('02_learn');
+    await ev('__sl.lesson("draw")'); await wait(500); await shot('03_lesson_note');
+    await tap('.hand .pc.new'); await wait(500); await shot('04_lesson_draw');
+    await ev('__sl.learn().stop(false); __sl.practice("def")'); await wait(300); await ev('__sl.lesson("defense")'); await wait(300); await ev('__sl.learn().step(4)'); await tap('.dk >> nth=0'); await wait(300); await shot('05_lesson_sheet'); await ev('__sl.learn().stop(false)'); await ev('document.querySelector("#overlay").click()');
     await ev('__sl.go("home")'); await ev('__sl.ui.setup={lvl:1,n:5,teams:"deal"}; __sl.go("setup")'); await wait(150); await shot('06_setup');
     await tap('.foot .btn'); await wait(150); await shot('07_teams');
     await tap('.foot .btn'); await wait(500);
@@ -86,8 +86,8 @@ const AUDIT = () => {
     // auction
     await ev('__sl.ui.setup={lvl:1,n:5,teams:"auction"}; __sl.go("setup")'); await wait(100); await tap('.foot .btn'); await wait(300); await shot('22_auction');
     await ev('__sl.lock()'); await wait(400); await shot('23_reveal');
-    // challenge end
-    await ev('__sl.level("1-1")'); await wait(200); await ev('(function(){var G=__sl.state().G;G.chal.res={won:true,stars:2};__sl.go("chalEnd")})()'); await wait(400); await shot('24_challenge_end');
+    // a lesson in the auction
+    await ev('__sl.lesson("auction")'); await wait(300); await ev('__sl.learn().step(2)'); await wait(300); await shot('24_lesson_auction'); await ev('__sl.learn().stop(false)');
     await ev('localStorage.setItem("sl2.turns", JSON.stringify([{code:"ABCD",me:0,at:Date.now()-864e5}]))');
     await ev('__sl.go("friend")'); await wait(200); await shot('25_friend');
     await ev('__sl.go("home")'); await wait(200); await tap('.icons .btn >> text=How it works'); await shot('26_how_sheet');
