@@ -75,7 +75,7 @@
       P.forEach(function (p) { p.vy += 1500 * dt; p.vx *= 0.985; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt; c.save(); c.globalAlpha = Math.max(0, Math.min(1, 2.4 - t)); c.translate(p.x, p.y); c.rotate(p.r); c.fillStyle = p.c; c.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * 0.66); c.restore(); }); requestAnimationFrame(fr); })(t0);
   }
   var GYM_OF = ['rec', 'annex', 'top', 'gym'];
-  function gymNow() { if (G && G.mode === 'chal') return GYM_OF[(BB.level(G.chal.id).ch || 1) - 1] || 'rec'; if (G) return 'gym'; if (V === 'setup' || V === 'friend' || V === 'lobby') return 'gym'; return 'rec'; }
+  function gymNow() { if (G && G.mode === 'chal') return GYM_OF[(BB.level(G.chal.id).ch || 1) - 1] || 'rec'; if (G) return 'gym'; if (V === 'setup' || V === 'friend' || V === 'lobby') return 'gym'; return 'home'; }
   function foot() { var f = h('.foot', h('div')); for (var i = 0; i < arguments.length; i++) add(f.firstChild, arguments[i]); document.body.appendChild(f); return f; }
   function btn(txt, fn, cls) { return h('button.btn' + (cls || ''), { text: txt, onclick: fn }); }
   function sheet() { var o = $('#overlay'); o.innerHTML = ''; var s = h('.sheet'); for (var i = 0; i < arguments.length; i++) add(s, arguments[i]); o.appendChild(s); o.classList.add('show'); fitText(s); o.onclick = function (e) { if (e.target === o) closeSheet(); }; }
@@ -87,7 +87,7 @@
     board: SV + '<rect x="3" y="4" width="18" height="14" rx="2.5"/><path d="M7 8l3 3M10 8l-3 3"/><circle cx="15.5" cy="12.5" r="2"/><path d="M9 21h6"/></svg>',
     people: SV + '<circle cx="8.5" cy="8" r="3"/><path d="M2.5 19c.6-3.4 3-5 6-5s5.400 1.600 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.200c3 .1 4.900 1.500 5.500 4.300"/></svg>',
     book: SV + '<rect x="3" y="5" width="7" height="10" rx="1.500"/><rect x="8.500" y="7" width="7" height="10" rx="1.500" fill="#151b2b"/><rect x="14" y="9" width="7" height="10" rx="1.500" fill="#151b2b"/></svg>', swap: SV + '<path d="M4 9h13l-3.500-3.500M20 15H7l3.500 3.500"/></svg>', shield: SV + '<path d="M12 3l8 3v6c0 4.500-3.200 7.800-8 9-4.800-1.200-8-4.500-8-9V6z"/></svg>', ff: SV + '<path d="M4 6l8 6-8 6zM13 6l8 6-8 6z" fill="currentColor"/></svg>', skip: SV + '<path d="M5 5l10 7-10 7z" fill="currentColor"/><path d="M19 5v14"/></svg>', again: SV + '<path d="M4 12a8 8 0 108-8H6"/><path d="M9 1L6 4l3 3"/></svg>',
-    pencil: SV + '<path d="M4 20l1-4.500L16.500 4a2.100 2.100 0 013 3L8 18.500z"/><path d="M14.500 6l3 3"/></svg>', plus: SV + '<path d="M12 5v14M5 12h14"/></svg>' };
+    pencil: SV + '<path d="M4 20l1-4.500L16.500 4a2.100 2.100 0 013 3L8 18.500z"/><path d="M14.500 6l3 3"/></svg>', flag: SV + '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5" fill="currentColor" fill-opacity=".25"/></svg>', hoop: SV + '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3 3 3 9.800 0 12.800M18.400 5.600c-3 3-3 9.800 0 12.800"/></svg>', plus: SV + '<path d="M12 5v14M5 12h14"/></svg>' };
   var NOTE = { cut: '<svg viewBox="0 0 44 20" fill="none" stroke="#151b2b" stroke-width="2.4" stroke-linecap="round"><path d="M3 10h30"/><path d="M41 10l-9-5v10z" fill="#151b2b" stroke="none"/></svg>',
     scr: '<svg viewBox="0 0 44 20" fill="none" stroke="#151b2b" stroke-width="2.4" stroke-linecap="round"><path d="M3 10h34"/><path d="M38 3v14" stroke-width="3"/></svg>',
     drv: '<svg viewBox="0 0 44 20" fill="none" stroke="#151b2b" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l4-5 5 10 5-10 5 10 5-10 4 5h3"/><path d="M41 10l-9-5v10z" fill="#151b2b" stroke="none"/></svg>',
@@ -144,17 +144,20 @@
     BB.LEVELS.forEach(function (L) { if (!nextL && !pr[L.id]) nextL = L; }); for (k in pr) stars += pr[k];
     sc.classList.add('scene');
     var yourMove = turns.filter(function (t) { return (ui.peek || {})[t.code] && ui.peek[t.code].go; }).length; if (turns.length) peek();
-    var resume = saved && saved.teams, title = h('.title', h('h1.wm', { text: 'Sideline' }), h('.court', cv));
+    var resume = saved && saved.teams, total = BB.LEVELS.length * 3, title = h('.title', h('.brand', h('h1.wm', { text: 'Sideline' }), h('.stripe'), h('p.tagline', { text: 'Draw the play. Beat the defense.' })), h('.court', cv));
+    function tile(ic, name, small, fn, extra) { return h('button.dk', { onclick: function () { buzz(); fn(); } }, svg(ICON[ic]), name, h('small', { text: small }), extra || null); }
     add(sc, title,
-      h('.dock.home', resume ? btn('Continue', function () { resumeCpu(); }, '.go') : btn(nextL ? 'Play ' + nextL.id : 'Play', function () { if (nextL) startLevel(nextL.id); else go('levels'); }, '.go'),
-        h('.sub', { text: resume ? 'You ' + saved.score[0] + ', CPU ' + saved.score[1] : nextL ? nextL.name + ' · ' + B.GYMS[GYM_OF[(nextL.ch || 1) - 1]].name : 'Every gym cleared' }),
-        h('.menu', h('button.dk', { onclick: function () { buzz(); go('levels'); } }, 'Tour', h('small', { text: '★ ' + stars + ' of ' + BB.LEVELS.length * 3 })),
-          h('button.dk', { onclick: function () { buzz(); ui.setup = ui.setup || { lvl: 1, n: 7, teams: 'auction' }; go('setup'); } }, 'Quick game', h('small', { text: resume ? 'In progress' : 'vs computer' })),
-          h('button.dk', { onclick: function () { buzz(); go('friend'); } }, 'Friend', h('small', { text: yourMove ? 'Your move' : turns.length ? turns.length + ' game' + (turns.length === 1 ? '' : 's') : 'Turn-based' }), yourMove ? h('span.dot', { text: yourMove }) : null)),
+      h('.dock.home',
+        resume ? h('.resume', h('span.lab', { text: 'Your game' }), h('.mini', h('i', { text: 'You' }), h('b.me', { text: saved.score[0] }), h('b', { text: saved.score[1] }), h('i', { text: 'CPU' })), h('span.lab', { text: 'Trip ' + Math.min(saved.n, Math.floor(saved.pos / 2) + 1) + ' of ' + saved.n })) : null,
+        resume ? btn('Continue', function () { resumeCpu(); }, '.go') : btn(nextL ? 'Play ' + nextL.id : 'Play', function () { if (nextL) startLevel(nextL.id); else go('levels'); }, '.go'),
+        resume ? null : h('.sub', { text: nextL ? nextL.name + ' · ' + B.GYMS[GYM_OF[(nextL.ch || 1) - 1]].name : 'Every gym cleared' }),
+        h('.menu', tile('flag', 'Tour', '★ ' + stars + ' of ' + total, function () { go('levels'); }, h('span.pbar', h('i', { style: 'width:' + Math.round(stars / total * 100) + '%' }))),
+          tile('hoop', 'Quick game', resume ? 'In progress' : 'vs computer', function () { ui.setup = ui.setup || { lvl: 1, n: 7, teams: 'auction' }; go('setup'); }),
+          tile('people', 'Friend', yourMove ? 'Your move' : turns.length ? turns.length + ' game' + (turns.length === 1 ? '' : 's') : 'Turn-based', function () { go('friend'); }, yourMove ? h('span.dot', { text: yourMove }) : null)),
         h('.icons', btn('How it works', howSheet, '.plain.sm'), btn('Players', poolSheet, '.plain.sm'), btn(ls('sideline.sound', true) ? 'Sound on' : 'Sound off', function () { lsSet('sideline.sound', !ls('sideline.sound', true)); render(); }, '.plain.sm'))));
     var wm = title.querySelector('.wm'), fitWm = function () { if (!wm.isConnected) return; wm.style.fontSize = ''; var fs = parseFloat(getComputedStyle(wm).fontSize), probe = h('span', { text: 'Sideline', style: 'font:inherit;font-stretch:inherit;text-transform:uppercase;white-space:nowrap;position:absolute;visibility:hidden' }); wm.appendChild(probe); var tw = probe.offsetWidth; probe.remove(); var room = wm.clientWidth - 28; if (tw > room) wm.style.fontSize = Math.floor(fs * room / tw) + 'px'; }; fitWm(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitWm);
-    setTimeout(function () { var box = title.querySelector('.court'), w = box.clientWidth || 360, depth = Math.max(30, Math.min(92, (box.clientHeight || 400) / (w / 53) - 2.5)); var L = ['hpnr', 'pin', 'back', 'dho'].map(function (id) { return C.PLAYS.filter(function (p) { return p.id === id; })[0]; }), dk0 = sc.querySelector('.dock.home'), s0 = w / 53, nameY = s0 * 1.4 + 61 * s0, room = dk0 && getComputedStyle(sc).flexDirection !== 'row' ? dk0.getBoundingClientRect().top - box.getBoundingClientRect().top : 1e4; // the gym's name painted on the floor is left off when the menu would cover half of it
-      B.inkOn(cv, L[0], w, { depth: depth, noName: nameY + s0 * 3.5 > room && nameY - s0 * 3.5 < box.clientHeight }, 620, L); }, 30);
+    setTimeout(function () { var box = title.querySelector('.court'), w = box.clientWidth || 360, depth = Math.max(30, Math.min(92, (box.clientHeight || 400) / (w / 53) - 2.5)); var L = ['hpnr', 'pin', 'back', 'dho'].map(function (id) { return C.PLAYS.filter(function (p) { return p.id === id; })[0]; });
+      B.inkOn(cv, L[0], w, { depth: depth, noName: true }, 620, L); }, 30); // the wordmark is already up top, so the floor stays clean under the menu
   };
   function howSheet() {
     function ln(kind, txt) { var cv = h('canvas'); setTimeout(function () { var c = cv.getContext('2d'); cv.width = 120; cv.height = 28; cv.style.width = '60px'; cv.style.height = '14px'; c.scale(2, 2); strokeOn(c, null, kind); }, 0); return h('.row', { style: 'margin:6px 0' }, cv, h('span', { text: txt })); }
@@ -580,14 +583,14 @@
     setTimeout(function () {
       var f = fitBoard(stage);
       player = B.player(cv, { frames: r.frames, log: r.log, off: rep.off, pts: r.pts }, { names: names, mine: ME, speed: fast ? 2.2 : 1, w: f.w, depth: f.depth, noName: f.noName, trait: function (i, code) { var p = C.P(ids[i]); return (p.r.tn && p.r.tn[E.BADGE_IDS[code - 30]]) || ''; } },
-        { log: function (t) { lines.push(t); showLog(); }, clock: function (sx) { clock.textContent = Math.max(0, Math.ceil(sx)); }, done: finish, fx: function (k, v) { sfx(k, v); if (k === 'make' || k === 'block') { try { if (navigator.vibrate) navigator.vibrate(k === 'make' ? [12, 40, 22] : 30); } catch (e) { /* none */ } } } });
+        { log: function (t) { lines.push(t); showLog(); }, clock: function (sx) { var n = Math.max(0, Math.ceil(sx)); if (clock.textContent !== String(n)) { clock.textContent = n; clock.classList.toggle('late', n > 0 && n <= 5); } }, done: finish, fx: function (k, v) { sfx(k, v); if (k === 'make' || k === 'block') { try { if (navigator.vibrate) navigator.vibrate(k === 'make' ? [12, 40, 22] : 30); } catch (e) { /* none */ } } } });
       player.start();
     }, 0);
   };
   VIEWS.final = function (sc, hud) {
     var a = G.score[ME], b = G.score[1 - ME], won = a > b; hudGame(hud, 'Final');
     if (!ui.finalSfx) { ui.finalSfx = 1; sfx('buzzer'); setTimeout(function () { sfx(won ? 'win' : a === b ? 'good' : 'bad'); }, 650); if (won) confetti(); }
-    add(sc, h('.fin', h('h1.stamp' + (won ? '.win' : ''), { text: won ? 'You win' : a === b ? 'Tied' : 'You lose' }), h('.bigsb', h('div.me', h('small', { text: 'You' }), h('b', { text: a })), h('div', h('small', { text: who(1 - ME) }), h('b', { text: b })))));
+    add(sc, h('.fin', h('h1.stamp' + (won ? '.win' : ''), { text: won ? 'You win' : a === b ? 'Tied' : 'You lose' }), h('.bigsb', h('div.me', h('small', { text: 'You' }), h('b', { text: a })), h('div', h('small', { text: who(1 - ME) }), h('b', { text: b }))), tripStrip()));
     // who scored
     [ME, 1 - ME].forEach(function (t) { var pts = [0, 0, 0, 0, 0]; G.hist.forEach(function (x) { if (x.off === t && x.whoSlot >= 0) pts[x.whoSlot] += x.pts; });
       add(sc, h('.sec', h('h3', { text: t === ME ? 'Your scorers' : 'Theirs' }), h('.box', pts.some(function (v) { return v > 0; }) ? G.teams[t].map(function (pid, i) { return [pid, pts[i]]; }).sort(function (x, y) { return y[1] - x[1]; }).filter(function (x) { return x[1] > 0; }).map(function (x) { return h('.pl', h('.nm', { text: C.P(x[0]).name, style: 'flex:1' }), h('.ov', { text: x[1] })); }) : h('p.muted.small', { text: 'Nobody scored.', style: 'margin:0' })))); });
@@ -596,6 +599,12 @@
     foot(btn('Home', function () { ui.finalSfx = 0; leave(); }, '.side'), G.mode === 'cpu' ? btn('New game', function () { ui.finalSfx = 0; G = null; go('setup'); }, '.go') : null);
   };
 
+  // how the game went, one chip per trip: orange when you scored, white when they did, hollow when nobody did
+  function tripStrip() {
+    var L = G.hist.filter(function (x) { return x.off === 0 || x.off === 1; }); if (L.length < 2) return null;
+    return h('.trips', h('.lab', { text: 'Trip by trip' }), h('.chips2', L.map(function (x, i) { var mine = x.off === ME; return h('span' + (x.pts ? (mine ? '.me' : '.op') : '.none') + (mine ? '' : '.th'), { text: x.pts || '', style: 'animation-delay:' + (300 + i * 40) + 'ms', title: (mine ? 'You' : who(1 - ME)) + ': ' + x.pts }); })),
+      h('.legend2', h('span', h('i.me'), 'You scored'), h('span', h('i.op'), who(1 - ME) + ' scored'), h('span', h('i.none'), 'Empty trip')));
+  }
   // the coach's report: what your calls earned (shot quality) next to what went in (shot making), so a result has a reason
   function coachReport() {
     var LOOKN = ['Man (drop)', 'Man (show)', 'Man (trap)', 'Switch', '2-3 zone', '3-2 zone', '1-3-1 zone', 'Pressure'];

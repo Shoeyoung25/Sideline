@@ -5,11 +5,13 @@ description: Sideline's visual identity in index.html and board.js (painted-cour
 
 # Art direction: painted courts
 
-The rules in `playability-ux` still hold (court is the world, one white tray, orange is the ball only, yellow is your next tap, every pressable thing has a lip, Archivo only, motion on transform and opacity only). This skill is the how.
+The rules in `playability-ux` still hold (court is the world, one white tray, every pressable thing has a lip, Archivo only, motion on transform and opacity only), with one change from Dec 1 2026: the palette is night navy and basketball orange. Orange is the ball, and the ball is what you play, so every next tap is orange (`--go`). Yellow (`--hi`, `GO` in board.js) survives only on the court canvas, as the spotlight ring on the man with the ball. This skill is the how.
 
 ## Tokens (`:root` in index.html)
 - Paint per gym, set by `Board.theme()`: `--out` (apron), `--floor`, `--key`, `--arc`. On defense the paint flips. Never hard-code a gym color in CSS.
-- Fixed: `--ink` #14151c (theirs, dark), `--white` #fffdf8 (yours, trays), `--card`/`--lip`/`--line` (tray surfaces), `--go` #ffd23f + `--go-d` lip, `--ball` #ff7a1a.
+- Fixed: `--ink` #14151c (theirs, dark), `--white` #fffdf8 (yours, trays), `--card`/`--lip`/`--line` (tray surfaces), `--go` #ff7a1a + `--go-d` #c2500c lip (the action color), `--ball` #ff7a1a, `--navy` #0b1531 (Sideline itself).
+- The front door and the tour use the `home` gym in board.js (navy floor, navy key, orange rim); the game modes use the Field House (navy apron, hardwood floor). Chapter gyms keep their own paint.
+- Front page: wordmark, a painted orange sideline stripe, tagline, the inking court fading into the navy apron (`.court::after`), then the orange Play button and white mode tiles with orange icons.
 - Radii 10 / 16 / 24. Grid 4px. Lips: `box-shadow: 0 Npx 0 <lip>` and the press is `translateY(Npx)` with the shadow to 0.
 
 ## Type: one family, three widths

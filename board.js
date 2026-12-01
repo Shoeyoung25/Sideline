@@ -9,6 +9,7 @@
   B.COL = { ink: INK, blue: BLUE, red: RED, green: GREEN, go: GO };
   // every gym has its own paint. On defense the paint flips, so the floor itself says which end you are on.
   var GYMS = {
+    home: { name: 'Sideline', out: '#0b1531', floor: '#13234c', arc: '#162956', key: '#1c3270' }, // the front door: night-game navy, the ball is the only color
     rec: { name: 'Rec Center', out: '#0d5a5e', floor: '#1e8f8a', arc: '#187d79', key: '#f2684a' },
     annex: { name: 'The Annex', out: '#232879', floor: '#3d49d6', arc: '#3440c2', key: '#ff8ab0' },
     top: { name: 'Blacktop', out: '#202229', floor: '#474b59', arc: '#3c404d', key: '#2fae7c' },
