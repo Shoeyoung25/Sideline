@@ -304,6 +304,14 @@ Measured (`tests/pointers.js`, expected points so the make-or-miss luck is out):
 - **Mid-range habit.** Plays that run to the end finish at the rim more often, which pulled mid-range share under the 10% floor. `HABM` (0.07) is a small lean toward mid-range looks, like `HAB3` for threes.
 - **Measured.** Curry drawn-play audibles fell from 0.024 to 0.011 per possession, all at 0.78 open or better, none to a covered Curry. All 14 league gates in band at 4,000 and 12,000 possessions; open-man, reads, late-game and level checks unchanged. The feel baseline was re-saved for this change (the only number past tolerance was free throw %, which no shot rule touches).
 
+### 22. Skill beats a hand, not a body (Dec 1)
+
+Shu: smothered was not strong enough; Curry kept making smothered threes. Two changes in `shotInfo`, for every shooter and shot type:
+- The shooter's contest resistance (quick release, handle, Deadeye) fades as pressure rises: full up to contested, gone at the tightest smothered (`E.SKFADE` 0.9). At the rim, finishing craft keeps half of it.
+- A smothered jumper costs up to 4 extra points (`E.SMOT`), 60% of that on floaters.
+
+Expected make, smothered three: league 34% to 30%, Curry 38% to 34%, Durant 40% to 36%. Contested shots barely move. Smothered mid: Curry 46% to 40%. League scoring holds (PPP 1.277 to 1.270 over 20k trips); players take a few fewer threes (share 0.387 to 0.347) because they pass up the smothered ones. Feel baseline re-saved on Shu's ask.
+
 ## Still wrong (measured, not fixed)
 
 | Problem | Measured | Real | Note |
