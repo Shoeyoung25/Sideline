@@ -239,7 +239,7 @@
   };
 
   // ---------- the recording player ----------
-  var TAG = { 1: 'screened', 2: 'switch', 3: 'beats him', 4: 'cut off', 5: 'double!', 6: 'open', 7: 'denied', 8: 'trap!', 14: 'hot', 15: 'over him', 16: 'open lane!', 9: 'not seen', 10: 'can\'t get it there', 11: 'lane closed', 12: 'leave him', 13: 'stayed on play', 17: 'found him' }; // 9 to 13: why an open man did not get the ball
+  var TAG = { 1: 'screened', 2: 'switch', 3: 'beats him', 4: 'cut off', 5: 'double!', 6: 'open', 7: 'denied', 8: 'trap!', 14: 'hot', 15: 'over him', 16: 'open lane!', 9: 'not seen', 10: 'can\'t get it there', 11: 'lane closed', 12: 'leave him', 13: 'stayed on play', 17: 'found him', 21: 'too late', 22: 'tunnel vision', 23: 'can\'t see over' }; // 9 to 13: why an open man did not get the ball
   // rec: { frames: ['a,b,c', ...], log: [[frame, text, kind]], off }, meta: { names: [10], mine: 0|1, trait: function (i, code) }
   B.player = function (cv, rec, meta, cb) {
     var F = rec.frames.map(function (s) { return s.split(',').map(Number); }), n = F.length, FPS = 15, t = -0.6, last = 0, raf = 0, speed = meta.speed || 1, done = false, logAt = 0, trail = [], bt = [], stopped = false, off = rec.off, slowUntil = 0, shotSeen = -1, shotFrom = null, cam = { z: 1, x: 0, y: 0, on: 0 }, trauma = 0, fx = [], lastHolder = -2, sqAt = {}, ended = false, endAt = 0, btrail = [], calm = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches), tReal = 0;
@@ -427,7 +427,11 @@
       bt.push(a); sel = d.k; change();
     };
     api.tool = function (t) { if (t) { tool = t; } return tool; };
-    function change() { draw(); if (opt.onChange) opt.onChange(api); }
+    function syncReads() { // the coach's reads belong to whoever has the ball when the step ends; keep them his as the step changes
+      var S = st(); play.beats.forEach(function (bt, i) { bt.forEach(function (a) { if (a.k !== 'opt') return; a.s = S[i + 1].ball; a.list = (a.list || []).filter(function (q, j, L) { return !(q.k === 'pass' && q.to === a.s) && L.findIndex(function (z) { return z.k === q.k && z.to === q.to; }) === j; }); }); });
+      play.beats.forEach(function (bt) { for (var j = bt.length - 1; j >= 0; j--) if (bt[j].k === 'opt' && !bt[j].list.length) bt.splice(j, 1); });
+    }
+    function change() { syncReads(); draw(); if (opt.onChange) opt.onChange(api); }
     api.draw = draw; api.step = function () { return step; };
     api.go = function (k) { step = Math.max(0, Math.min(play.beats.length, k)); sel = -1; change(); };
     api.add = function () { sel = -1; if (play.beats.length >= 5) return; if (play.beats.length && !play.beats[play.beats.length - 1].length) { step = play.beats.length; change(); return; } play.beats.push([]); step = play.beats.length; change(); };
@@ -435,6 +439,24 @@
     api.kind = function (k) { var a = api.sel(); if (a && (a.k === 'mv' || a.k === 'scr')) { a.k = k; change(); } };
     api.erase = function () { var a = api.sel(), bt = play.beats[step - 1]; if (a) { bt.splice(bt.indexOf(a), 1); sel = -1; change(); } };
     api.removeStep = function () { if (step === 0) return; play.beats.splice(step - 1, 1); step = Math.min(step, play.beats.length); sel = -1; change(); };
+    // the whole play at once: two players trade places and jobs, or the play runs on the other side of the floor
+    api.swap = function (i, j) {
+      if (i === j || i < 0 || j < 0 || i > 4 || j > 4) return; function sw(v) { return v === i ? j : v === j ? i : v; }
+      var t = play.setup[i]; play.setup[i] = play.setup[j]; play.setup[j] = t; play.ball = sw(play.ball || 0);
+      play.beats.forEach(function (bt) { bt.forEach(function sa(a) { if (a.s != null) a.s = sw(a.s); if (a.to != null) a.to = sw(a.to); if (a.list) a.list.forEach(sa); }); });
+      sel = -1; change();
+    };
+    api.flip = function () {
+      function fx(q) { if (q && q[0] != null) q[0] = -q[0] || 0; }
+      play.setup.forEach(fx);
+      play.beats.forEach(function (bt) { bt.forEach(function fa(a) { if (a.x != null) a.x = -a.x || 0; (a.w || []).forEach(fx); if (a.c) fx(a.c); if (a.list) a.list.forEach(fa); }); });
+      sel = -1; change();
+    };
+    // the coach's reads for this step: who the man with the ball looks at first, in order (pass to a man, shoot, go to the rim)
+    api.reads = function () { var bt = play.beats[step - 1] || [], o = bt.filter(function (a) { return a.k === 'opt'; })[0]; return { holder: step > 0 ? st()[step].ball : -1, list: o ? o.list.slice() : [] }; };
+    api.setReads = function (list) { var bt = play.beats[step - 1]; if (!bt) return; var o = bt.filter(function (a) { return a.k === 'opt'; })[0];
+      if (!list.length) { if (o) bt.splice(bt.indexOf(o), 1); } else { if (!o) { o = { k: 'opt', s: st()[step].ball, list: [] }; bt.push(o); } o.list = list.map(function (q) { return q.k === 'pass' ? { k: 'pass', to: q.to } : { k: q.k }; }); }
+      change(); };
     api.view = function () { return V; }; // for the browser test
     api.endHolder = function () { var S = st(); return S[S.length - 1].ball; };
     // play it back on an empty floor, so the coach can see the timing before it counts

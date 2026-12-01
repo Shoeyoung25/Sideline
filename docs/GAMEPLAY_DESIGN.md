@@ -235,6 +235,20 @@ Before this pass, bigs dominated and ball-handling stars played far under their 
 - **Finishing craft**: a guard's handle and touch get a layup around a contest (up to 30% less). Straight-up post bigs get none.
 - **Rim protection and dunks** were softened: rim skill counts 0.25 instead of 0.35, height reach 0.04 ft per inch, and a contested dunk loses more.
 
+### 19. Smoother plays, improvised cuts and coach reads (Dec 1)
+
+The engine's outcome numbers are protected: `tests/feel.js` replays 6,000 seeded possessions and compares them to `tests/feel-baseline.json`. Re-save the baseline only when Shu asks for a mechanics change.
+
+**Play editor.** "Swap two players" trades two players' spots without redrawing; every action, pass target and read follows the player. "Flip the play" mirrors it left to right. Both round-trip in `tests/editor.js`.
+
+**Coach reads per step.** The player who ends a step with the ball can be given an ordered list of looks (pass to a teammate, shoot, go to the rim). He checks them in order and takes the first one that is there. It only tells him where to look; it never makes a look better. Stored as an `opt` action on the step, owned by whoever holds the ball at its end, and kept in sync by the editor when the play changes.
+
+**Stuck movers.** A player held up on his drawn route (a body or a screen in the way, nearly stopped) settles where he is and plays on. A smart player does it in about half a second, a poor one waits up to 1.25 s.
+
+**Improvised cuts to open spots (`findGap`).** An idle off-ball player can read where the defense is not and go there: the zone's middle seam, an elbow, a short corner, the dunker spot, a corner or wing three. How often he sees it is IQ squared plus the Zone Buster trait, scaled by the coach's leash and halved inside a drawn play. Where he goes fits his game: shooters find threes, bigs and slashers the short corner and dunker spot, passers and mid-range scorers the elbows. He does not move if he is already open, if the next step needs him, or if the holder already has a clean pass to an open man (moving then walks through the lane and costs the read; `tests/openman.js` caught this). About 0.1 relocations per possession.
+
+**Why he didn't pass.** More reasons on the play-by-play when an open man is passed up: a beat too late, can't see over the defender, eyes on the trap, tunnel vision (low IQ), a skip pass he never looks for. Up to three per possession.
+
 ## Still wrong (measured, not fixed)
 
 | Problem | Measured | Real | Note |
@@ -278,3 +292,4 @@ Run these from the repo root:
 - Guo and Wang, time pressure and decision making, Frontiers in Psychology (2025): https://pmc.ncbi.nlm.nih.gov/articles/PMC12380712/
 - Cleaning the Glass, "Flipping the switch" (2017): https://cleaningtheglass.com/flipping-the-switch/
 - Zapata-Hall, "College basketball: an in-depth study of the foul up 3 dilemma" (2024): https://arxiv.org/pdf/2402.13289
+
