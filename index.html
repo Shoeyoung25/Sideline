@@ -13,10 +13,11 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+/* Archivo (SIL Open Font License) ships with the app, so the type is right with no signal and inside the native app */
+@font-face { font-family: 'Archivo'; font-style: normal; font-weight: 400 900; font-stretch: 62% 125%; font-display: swap; src: url(fonts/archivo-latin-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Archivo'; font-style: normal; font-weight: 400 900; font-stretch: 62% 125%; font-display: swap; src: url(fonts/archivo-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 /* SIDELINE: painted courts.
    The court is the world and fills the screen. The interface is equipment sitting on it: chips up top, one white tray at the bottom.
    Color has fixed jobs. Court paint (--out, --floor, --key, set per gym by board.js) = where you are. White = yours. Dark = theirs.
@@ -31,7 +32,7 @@
   --f: "Archivo", "Roboto", "Helvetica Neue", Arial, sans-serif;
   --ease: cubic-bezier(.2,.8,.2,1); --spring: cubic-bezier(.3,1.6,.5,1); --quick: 120ms; --base: 220ms; --slow: 420ms;
 }
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; } /* no double-tap zoom anywhere: quick taps (bids, steppers) stay taps. Pinch zoom still works */
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; -webkit-touch-callout: none; } input, textarea, select { -webkit-user-select: text; user-select: text; } /* a long press never pops the phone's copy menu; typing still works */ /* no double-tap zoom anywhere: quick taps (bids, steppers) stay taps. Pinch zoom still works */
 html, body { margin: 0; height: 100%; overflow: hidden; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { background: var(--out); transition: background-color var(--slow) var(--ease); color: var(--ink); font: 400 14.5px/1.45 var(--f); -webkit-font-smoothing: antialiased; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
 button { font-family: var(--f); cursor: pointer; touch-action: manipulation; }
@@ -338,9 +339,19 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
   // Every file downloads at once and still runs in order (async = false), and nothing blocks the first paint.
   // The friend-game library starts first, so it has run before app.js needs it.
   function add(src) { var s = document.createElement('script'); s.src = src; s.async = false; document.body.appendChild(s); }
-  add('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js'); add('https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js');
+  // The friend-game library is only needed for friend games, so it never holds up the game: it loads after the game is
+  // up, and a friend-game screen waits for it (or gives up after 12 s with no signal).
+  var fbP = null;
+  window.sidelineFb = function () {
+    if (window.firebase && typeof window.firebase.database === 'function') return Promise.resolve(true);
+    if (fbP) return fbP;
+    function one(src) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+    fbP = Promise.race([one('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js').then(function () { return one('https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js'); }).then(function () { return true; }),
+      new Promise(function (ok) { setTimeout(function () { ok(false); }, 12000); })]).catch(function () { return false; }).then(function (ok) { if (!ok) fbP = null; return ok; });
+    return fbP;
+  };
   function load(v) { ['data.js', 'engine.js', 'coach.js', 'board.js', 'learn.js', 'app.js'].forEach(function (f) { add(f + '?v=' + encodeURIComponent(v)); }); }
-  window.sidelineLatest = function () { return fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { return String(j.v); }); };
+  window.sidelineLatest = function () { return Promise.race([fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { return String(j.v); }), new Promise(function (ok, no) { setTimeout(function () { no(new Error('slow')); }, 2500); })]); }; // a slow network never holds up the first screen
   window.sidelineReload = function (v) { var g = (location.search.match(/[?&]g=([A-Za-z0-9]{4,8})/) || [])[1]; location.replace(location.pathname + '?v=' + encodeURIComponent(v) + (g ? '&g=' + g : '')); };
   var asked = (location.search.match(/[?&]v=([^&]+)/) || [])[1];
   window.sidelineLatest().then(function (v) {
