@@ -342,7 +342,7 @@
       if (near) risk += 0.005;
     });
     if (this.doubled(H)) risk += 0.04 * (1 - 0.5 * Math.min(1.2, bg(H, 'bail')));
-    risk *= E.TO_K * (d.press === 'tight' ? 1.3 : 1);
+    risk *= E.TO_K * (d.press === 'tight' ? 1.3 : 1) * (d.dblBy >= 0 && d.dbl && d.dbl.o === H.slot ? 1.4 : 1); // a pass out of a double team is a hard pass
     var sp = this.d ? this.d.spots : null; // a marked steal spot: a defender is waiting on any pass thrown there
     if (sp) for (var si = 0; si < sp.length; si++) if (sp[si].k === 'steal' && dist(T.tx, T.ty, sp[si].x, sp[si].y) < 6 && dist(T.x, T.y, sp[si].x, sp[si].y) < 9) { risk += 0.12; break; }
     return clamp(risk, 0.005, 0.9);
@@ -1066,7 +1066,7 @@
     return a;
   };
 
-  var E = { Sim: Sim, h2w: h2w, w2h: w2h, hoop: hoop, CW: CW, CL: CL, RIMY: RIMY, BADGE_IDS: BADGE_IDS, BADGE_BASE: 0, TO_K: 1.15, ZC: 0.008, ZRIM: 0.022, FREE: 0.05 };
+  var E = { Sim: Sim, h2w: h2w, w2h: w2h, hoop: hoop, CW: CW, CL: CL, RIMY: RIMY, BADGE_IDS: BADGE_IDS, BADGE_BASE: 0.025, TO_K: 1.15, ZC: 0.008, ZRIM: 0.022, FREE: 0.05 };
   root.BBEngine = E;
   if (typeof module !== 'undefined') module.exports = E;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -241,6 +241,49 @@ html, body { height: 100%; overflow: hidden; } #app { height: 100dvh; min-height
 #screen > .cvwrap { position: relative; top: 0; }
 .stage { align-items: center; } .stage.fit { flex: 0 0 auto; align-items: flex-start; } .dock.scroll { flex: 1; min-height: 0; overflow-y: auto; gap: 8px; } .dock.scroll > * { flex: 0 0 auto; }
 .dock .sec { margin-top: 6px; } .dock h3 { color: var(--fg); }
+
+/* ---------- finish pass ----------
+   Handwriting is an accent only: the wordmark, the result scrawled on the board, one-word tags over players. Everything you read is set in type. */
+.note, .pill.note { font-family: var(--ui); font-size: 14px; line-height: 1.45; background: #fff; color: var(--ink); border-radius: 14px; padding: 12px 14px 12px 16px; position: relative; overflow: hidden; box-shadow: 0 3px 0 rgba(0,0,0,.28); }
+.note::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--go2); } .note.blue::before { background: var(--blue); } .note.pink::before { background: var(--red); }
+.note.blue, .note.pink { background: #fff; }
+.note b { display: block; font: 700 11px var(--disp); letter-spacing: .06em; text-transform: uppercase; color: var(--go3); margin-bottom: 2px; } .note.blue b { color: var(--blue); } .note.pink b { color: var(--red); }
+.sheet .note { box-shadow: 0 0 0 1px var(--edge), 0 3px 0 rgba(16,24,38,.08); }
+.pill.note { padding: 6px 11px; font: 700 12.5px var(--disp); box-shadow: 0 0 0 1px var(--edge), 0 2px 0 rgba(16,24,38,.1); border-left: 4px solid var(--go2); border-radius: 10px; }
+.pbp { font-family: var(--ui); font-size: 14px; line-height: 1.4; color: var(--fg); min-height: 44px; } .pbp div { padding-left: 14px; position: relative; } .pbp div::before { content: ""; position: absolute; left: 2px; top: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--go2); } .pbp .old { color: #62708a; } .pbp .old::before { background: #3a465c; }
+/* the arena: court lines in the dark */
+#app { background-image: radial-gradient(circle at 50% 122%, transparent 0 44%, rgba(255,255,255,.05) 44% 44.35%, transparent 44.35% 60%, rgba(255,255,255,.04) 60% 60.3%, transparent 60.3%), radial-gradient(120% 46% at 50% 0%, #1c2c50 0%, rgba(12,19,34,0) 72%); background-size: auto, auto; }
+/* the board: a real object. Aluminium rim, marker tray along the bottom edge. */
+.stage { border-radius: 0 0 22px 22px; box-shadow: inset 0 0 0 1px rgba(16,24,38,.1), inset 0 2px 8px rgba(16,24,38,.06), 0 22px 36px -22px #000; padding-bottom: 9px; }
+.stage::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 9px; background: linear-gradient(#e9edf1, #b9c1ca 55%, #8f98a3); border-top: 1px solid rgba(255,255,255,.9); box-shadow: 0 -1px 0 rgba(16,24,38,.12); z-index: 1; }
+.stage::before { content: ""; position: absolute; left: 50%; bottom: 2px; width: 46px; height: 5px; margin-left: -70px; border-radius: 3px; background: linear-gradient(90deg, var(--blue) 0 70%, #0f2a6e 70%); box-shadow: 54px 0 0 0 var(--red), 108px 0 0 0 #1c2433; z-index: 2; }
+.stage .bl { bottom: 18px; }
+.title .floor .card { border-radius: 16px; box-shadow: 0 0 0 5px #d9dee4, 0 0 0 6px #9aa3ae, 0 34px 54px -26px #000; }
+/* scoreboard: a small lit panel */
+.sb { border-radius: 11px; background: linear-gradient(#0a101c, #03060c); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), inset 0 1px 0 rgba(255,255,255,.18), 0 8px 16px -8px #000; }
+.sb b { font-family: var(--disp); font-weight: 800; text-shadow: 0 0 12px currentColor; }
+#hud .ttl { font-family: var(--disp); font-weight: 700; font-size: 16px; letter-spacing: -0.01em; }
+/* dock: each control has its own colour, the way a remote has */
+.dk { border-radius: 15px; background: linear-gradient(#1a2540, #131c31); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), inset 0 0 0 1px rgba(255,255,255,.05), 0 3px 0 #05080f; font-family: var(--disp); font-weight: 700; font-size: 12px; letter-spacing: 0; }
+.dk small { font-family: var(--ui); } .dkrow .dk:nth-child(1) svg { color: #8fb2ff; } .dkrow .dk:nth-child(2) svg { color: #6ee0a2; } .dkrow .dk:nth-child(3) svg { color: #ffc56b; } .dkrow .dk:nth-child(4) svg { color: #ff9c90; }
+.seg { border-radius: 14px; padding: 4px; } .seg button { font-family: var(--disp); font-weight: 700; font-size: 13.5px; border-radius: 10px; padding: 10px 4px; }
+.dock .hint { font-size: 13px; color: #b7c1d3; }
+.hand .pc b { font-family: var(--disp); font-weight: 700; letter-spacing: -0.01em; }
+/* cards and lists */
+.box { border-radius: 18px; } .box.lot { padding: 14px 14px 12px; margin-top: 10px; } .box.lot .pl { border: 0; padding: 0; }
+.pl .nm { font-family: var(--disp); font-weight: 700; font-size: 16px; letter-spacing: -0.015em; }
+.tag { font-family: var(--disp); font-weight: 700; font-size: 11px; letter-spacing: .01em; border-radius: 7px; padding: 3px 7px; }
+.spark i { border-radius: 4px 4px 2px 2px; } .sparkl span { font-family: var(--disp); font-weight: 700; font-size: 8px; letter-spacing: .02em; }
+.bid { border-radius: 14px; padding: 4px; } .bid button { width: 36px; height: 36px; border-radius: 10px; font-family: var(--disp); font-weight: 700; } .bid b { font-size: 18px; min-width: 44px; }
+.cash { text-shadow: 0 0 22px rgba(95,227,154,.35); }
+.sec > h3, .chap h2 { font-family: var(--disp); letter-spacing: -0.02em; } .sec > h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--fg2); font-weight: 700; } .sheet .sec > h3, .box .sec > h3 { color: var(--ink2); } .dock .sec > h3 { color: var(--fg2); }
+.result { border-radius: 18px; } .result .q b { font-size: 34px; } .result .track { height: 10px; border-radius: 5px; } .result .track i { top: -5px; height: 20px; width: 5px; border-radius: 3px; }
+.scrawl { font-size: 84px; }
+#overlay .sheet { border-radius: 28px 28px 0 0; padding-top: 8px; } #overlay .sheet h2 { font-size: 28px; letter-spacing: -0.03em; }
+.lvt { border-radius: 16px; overflow: hidden; } .lvt b { font-size: 26px; } .lvt::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--blue); opacity: .85; } .lvt.lock::before { display: none; } .lvt.next::before { background: rgba(255,255,255,.5); }
+.chap h2 { font-size: 24px; color: #fff; }
+.title .logo h1 { font-size: 68px; } .title .logo p { font-family: var(--disp); font-weight: 600; letter-spacing: -0.01em; }
+.btn { letter-spacing: -0.015em; } .btn.go { font-weight: 800; }
 </style>
 </head>
 <body>
@@ -256,7 +299,7 @@ html, body { height: 100%; overflow: hidden; } #app { height: 100dvh; min-height
    (bypassing the cache) which build is current, reloads if this page is older, and loads the game files
    under that build's name so a stale copy can never be used. */
 (function () {
-  var BUILD = 'Nov 30 19:11'; window.SIDELINE_BUILD = BUILD;
+  var BUILD = 'Nov 30 21:10'; window.SIDELINE_BUILD = BUILD;
   function load(v) {
     var files = ['data.js', 'levels.js', 'engine.js', 'coach.js', 'board.js', 'app.js'], i = 0;
     (function next() { if (i >= files.length) return; var s = document.createElement('script'); s.src = files[i++] + '?v=' + encodeURIComponent(v); s.onload = next; s.onerror = next; document.body.appendChild(s); })();

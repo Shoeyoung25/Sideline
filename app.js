@@ -209,12 +209,12 @@
     var rn = Math.min(A.round, C.ROUNDS), quota = C.aucQuota(A); hudGame(hud, 'Round ' + rn + ' of ' + C.ROUNDS + ': ' + C.RNAME[rn - 1], function () { leave(); });
     if (G.mode === 'friend' && net.pend[ME]) { add(sc, waitBox('Your bids are in.', 'When the other coach locks in, the bids are opened.')); return; }
     add(sc, h('.row', { style: 'margin-top:4px' }, h('.grow', h('.cash', { text: '$' + (A.cash[ME] - sum) }), h('.lab', { text: 'left to bid' })), h('div', { style: 'text-align:right' }, h('div', { text: 'You take ' + quota + ' of these ' + quota * 2, style: 'font-weight:700;font-size:16px' }), h('.lab', { text: who(1 - ME) + ' has $' + A.cash[1 - ME] }))));
-    add(sc, h('.note', h('b', { text: 'Secret bids. ' }), 'Bid on anyone here. High bid takes the player and pays. On a tie, whoever has more money left takes him. Once you have your ' + quota + ', the rest go to the other coach. ' + (rn < C.ROUNDS ? 'Save something: ' + C.RNAME.slice(rn).join(' and ').toLowerCase() + ' are still to come.' : 'Last round: money you keep is worth nothing.')));
+    add(sc, h('.note', h('b', { text: 'Secret bids' }), 'High bid takes him and pays. Ties go to whoever has more money left. ' + (rn < C.ROUNDS ? 'Still to come: ' + C.RNAME.slice(rn).join(', ').toLowerCase() + '.' : 'Last round: spend it all.')));
     if (A.own[ME].length) add(sc, h('.sec', h('h3', { text: 'Yours so far' }), h('div', A.own[ME].map(function (pid) { return h('span.tag.ink', { text: tag(pid) }); }))));
-    add(sc, h('.sec', h('h3', { text: 'On the block' }), h('.box', C.aucOpen(A).map(function (pid) {
+    add(sc, h('.sec', h('h3', { text: 'On the block' }), h('div', C.aucOpen(A).map(function (pid) {
       var p = C.P(pid), b = bids[pid] || 0;
       function set(v) { v = Math.max(0, v); var t = {}; for (var q in bids) t[q] = bids[q]; t[pid] = v; if (!v) delete t[pid]; var err = C.aucCheck(A, ME, t); if (err && v > b) { ui.err = err; render(); return; } ui.err = ''; ui.bids = t; render(); }
-      return h('.lot', playerLine(p, { tail: h('.bid', h('button', { text: '−', onclick: function (e) { e.stopPropagation(); set(b - 1); } }), h('b' + (b ? '' : '.zero'), { text: '$' + b }), h('button', { text: '+', onclick: function (e) { e.stopPropagation(); set(b + 1); } })) }), miniGrid(p));
+      return h('.box.lot', playerLine(p, { tail: h('.bid', h('button', { text: '−', onclick: function (e) { e.stopPropagation(); set(b - 1); } }), h('b' + (b ? '' : '.zero'), { text: '$' + b }), h('button', { text: '+', onclick: function (e) { e.stopPropagation(); set(b + 1); } })) }), miniGrid(p));
     }))));
     if (ui.err) add(sc, h('.banner', { text: ui.err }));
     foot(btn(n ? 'Lock in $' + sum : 'Bid nothing this round', function () { lockBids(); }, '.go'));
@@ -315,7 +315,7 @@
   };
   function scoutSheet() {
     var st = chalL().stages[G.chal.stage], shown = Math.min(st.clues.length, 1 + G.chal.miss);
-    sheet(h('.eyebrow', { text: situation() }), h('h2', { text: BB.goalText(st.goal, G.teams[0].map(tag)) }), st.clues.slice(0, shown).map(function (c, i) { return h('.note' + (i % 2 ? '.blue' : ''), h('b', { text: 'Scout: ' }), c); }),
+    sheet(h('.eyebrow', { text: situation() }), h('h2', { text: BB.goalText(st.goal, G.teams[0].map(tag)) }), st.clues.slice(0, shown).map(function (c, i) { return h('.note' + (i % 2 ? '.blue' : ''), h('b', { text: 'Scout' }), c); }),
       shown < st.clues.length ? h('p.muted.small', { text: (st.clues.length - shown) + ' more clue' + (st.clues.length - shown === 1 ? '' : 's') + ' if this try misses.', style: 'margin-top:10px' }) : null, h('p.muted.small', { text: 'The red marks on the board are where the scout says their defenders stand.' }), h('div', { style: 'margin-top:14px' }, btn('Got it', function () { closeSheet(); })));
   }
   function GW() { return Math.floor((Math.min(480, window.innerWidth) - 32 - 16) / 3) - 8; }
@@ -531,7 +531,7 @@
     [ME, 1 - ME].forEach(function (t) { var pts = [0, 0, 0, 0, 0]; G.hist.forEach(function (x) { if (x.off === t && x.whoSlot >= 0) pts[x.whoSlot] += x.pts; });
       add(sc, h('.sec', h('h3', { text: t === ME ? 'Your scorers' : 'Theirs' }), h('.box', G.teams[t].map(function (pid, i) { return [pid, pts[i]]; }).sort(function (x, y) { return y[1] - x[1]; }).filter(function (x) { return x[1] > 0; }).map(function (x) { return h('.pl', h('.nm', { text: C.P(x[0]).name, style: 'flex:1' }), h('.ov', { text: x[1] })); })))); });
     var mine = G.hist.filter(function (x) { return x.off === ME; }), bestP = {}; mine.forEach(function (x) { bestP[x.name] = (bestP[x.name] || 0) + x.pts; });
-    var top = Object.keys(bestP).sort(function (x, y) { return bestP[y] - bestP[x]; })[0]; if (top && bestP[top] > 0) add(sc, h('.note', h('b', { text: 'Best call: ' }), top + ', ' + bestP[top] + ' points.'));
+    var top = Object.keys(bestP).sort(function (x, y) { return bestP[y] - bestP[x]; })[0]; if (top && bestP[top] > 0) add(sc, h('.note', h('b', { text: 'Best call' }), top + ', ' + bestP[top] + ' points.'));
     if (G.mode === 'cpu') lsSet('sl2.game', null);
     foot(btn('Home', function () { ui.finalSfx = 0; leave(); }, '.side'), G.mode === 'cpu' ? btn('New game', function () { ui.finalSfx = 0; G = null; go('setup'); }, '.go') : null);
   };

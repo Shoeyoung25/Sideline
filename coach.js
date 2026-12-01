@@ -241,7 +241,7 @@
       }
     });
     var lastC = theirCalls && theirCalls.length ? theirCalls[theirCalls.length - 1] : null, match = lastC && lastC.match ? lastC.match : C.bestMatch(G.teams[1 - team], ids);
-    var odds = lvl === 2 ? lookOdds(theirCalls) : lookOdds(null);
+    var odds = lookOdds(null); if (lvl === 2) { var ho = lookOdds(theirCalls); odds = odds.map(function (u, i) { return u * 0.75 + ho[i] * 0.25; }); } // a good coach changes looks, so the last one is only a hint
     var mine = (G.hist || []).filter(function (h) { return h.off === team; }).slice(-3), best = null, bs = -1e9;
     cands.forEach(function (cd) {
       var row = C.TABLE[cd[0].id], v = 0; for (k = 0; k < n; k++) v += odds[k] * row[k];
@@ -300,7 +300,7 @@
     var share = last ? 1 : A.round === 1 ? 0.42 + rand() * 0.16 : 0.62 + rand() * 0.2, budget = Math.round(cash * share), v = open.map(function (p) { return Math.pow(Math.max(1, p.r.ovr - 72), 1.6) * (0.85 + rand() * (lvl === 0 ? 0.7 : 0.3)); });
     var order = open.map(function (p, i) { return i; }).sort(function (x, y) { return v[y] - v[x]; }), tot = 0, k; for (k = 0; k < q; k++) tot += v[order[k]];
     var left = budget; for (k = 0; k < q; k++) { var bid = k === q - 1 ? left : Math.round(budget * v[order[k]] / tot); bid = Math.max(0, Math.min(left, bid)); bids[open[order[k]].id] = bid; left -= bid; }
-    if (!last && lvl > 0 && cash - budget > 6 && rand() < 0.5 && q < open.length) bids[open[order[q]].id] = 1; // a dollar on a third man, in case the other coach forgot him
+    if (lvl > 0) for (k = q; k < open.length; k++) { var ex = Math.min(cash - budget, last ? 0 : 1 + Math.floor(rand() * 2)); if (ex > 0) bids[open[order[k]].id] = ex; } // never leave a player on the block for nothing
     return bids;
   };
   // skip the auction: two teams with two guards, two forwards and a big each, matched position by position
