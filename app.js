@@ -55,7 +55,16 @@
     (VIEWS[V] || VIEWS.home)(sc, hud);
     if (enter && G && ui.wasFlip != null && ui.wasFlip !== flip && (V === 'def' || V === 'off')) { var stg = sc.querySelector('.stage'); if (stg) { stg.classList.add('swing'); sfx('swing'); } }
     ui.wasFlip = G ? flip : null;
+    fitText(document.getElementById('app'));
     if (enter) { sc.scrollTop = 0; sc.classList.add('enter'); setTimeout(function () { sc.classList.remove('enter'); }, 240); }
+  }
+  // a name that does not fit its box gets a smaller size, never cut off: Sideline's long names (Gilgeous-Alexander, Antetokounmpo) on the smallest phones
+  function fitText(root) {
+    Array.prototype.forEach.call(root.querySelectorAll('.tile b, .tile small, .dk small, .pill.dark'), function (el) {
+      el.style.fontSize = ''; el.style.overflowWrap = ''; var fs = parseFloat(getComputedStyle(el).fontSize), min = Math.max(8, fs * 0.66), over = function () { return el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1; };
+      while (over() && fs > min) { fs -= 0.5; el.style.fontSize = fs + 'px'; }
+      if (over()) el.style.overflowWrap = 'anywhere'; // one word longer than the box even when small: split it over two lines rather than cut it
+    });
   }
   function confetti() { // the one big celebration: paper in the gym's own colors
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -69,7 +78,7 @@
   function gymNow() { if (G && G.mode === 'chal') return GYM_OF[(BB.level(G.chal.id).ch || 1) - 1] || 'rec'; if (G) return 'gym'; if (V === 'setup' || V === 'friend' || V === 'lobby') return 'gym'; return 'rec'; }
   function foot() { var f = h('.foot', h('div')); for (var i = 0; i < arguments.length; i++) add(f.firstChild, arguments[i]); document.body.appendChild(f); return f; }
   function btn(txt, fn, cls) { return h('button.btn' + (cls || ''), { text: txt, onclick: fn }); }
-  function sheet() { var o = $('#overlay'); o.innerHTML = ''; var s = h('.sheet'); for (var i = 0; i < arguments.length; i++) add(s, arguments[i]); o.appendChild(s); o.classList.add('show'); o.onclick = function (e) { if (e.target === o) closeSheet(); }; }
+  function sheet() { var o = $('#overlay'); o.innerHTML = ''; var s = h('.sheet'); for (var i = 0; i < arguments.length; i++) add(s, arguments[i]); o.appendChild(s); o.classList.add('show'); fitText(s); o.onclick = function (e) { if (e.target === o) closeSheet(); }; }
   function closeSheet(quiet) { var o = $('#overlay'), was = o.classList.contains('show'); o.classList.remove('show'); o.innerHTML = ''; if (!quiet && was && !net.hold && (V === 'off' || V === 'def')) { render(); return; } if (!quiet && net.hold) { var d = net.hold; net.hold = null; onDoc(d); } }
   function who(team) { return team === ME ? 'You' : G && G.mode === 'friend' ? 'Them' : 'CPU'; }
   var SV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
@@ -90,12 +99,17 @@
     var inGame = G && G.mode !== 'chal' && G.teams && G.phase !== 'auction';
     add(hud, backBtn(backFn || function () { leave(); }), h('.ttl', title || '', sub ? h('small', { text: sub }) : inGame ? h('small', { text: situation() }) : null));
     if (inGame) { var dots = []; if (G.total <= 24) for (var di = 0; di < G.total; di++) dots.push(h('i' + (di < G.pos ? '.d' : di === G.pos ? '.n' : '')));
-      add(hud, h('.sbw', h('.sb', h('span.t', 'You'), h('b.me', { text: G.score[ME] }), h('b.op', { text: G.score[1 - ME] }), h('span.t.op', who(1 - ME))), dots.length ? h('.dots', dots) : null)); }
+      add(hud, h('.sbw', h('.sb', h('span.t', 'You'), h('b.me', { text: G.score[ME], 'data-l': 'You' }), h('b.op', { text: G.score[1 - ME], 'data-l': who(1 - ME) }), h('span.t.op', who(1 - ME))), dots.length ? h('.dots', dots) : null)); }
   }
   function leave() { var chal = G && G.mode === 'chal'; if (G && G.mode === 'cpu') saveCpu(); if (net.ref) netClose(); G = null; go(chal ? 'levels' : 'home'); }
   function dk(ic, label, fn, small, dot) { return h('button.dk', { onclick: function () { buzz(); fn(); } }, svg(ICON[ic]), label, small ? h('small', { text: small }) : null, dot ? h('span.dot', { text: dot }) : null); }
   function fitBoard(stage) { // the biggest court that fits the stage
-    var w = stage.clientWidth || 360, hg = (stage.clientHeight || 320) - (parseFloat(getComputedStyle(stage).paddingTop) || 0), depth = Math.max(27, Math.min(92, hg / (w / 53) - 2.5)); return { w: w, depth: depth };
+    var w = stage.clientWidth || 360, hg = (stage.clientHeight || 320) - (parseFloat(getComputedStyle(stage).paddingTop) || 0), depth = Math.max(27, Math.min(92, hg / (w / 53) - 2.5));
+    if (hg > 60 && hg / (w / 53) - 2.5 < 27) w = Math.floor(hg / 29.5 * 53); // a short, wide stage (a phone held sideways): narrow the court so all of it shows
+    // the gym's name painted across the far half is left off when a chip on the stage, the tray or the stage's edge would cut into it
+    var s = w / 53, sr = stage.getBoundingClientRect(), top = sr.top + (parseFloat(getComputedStyle(stage).paddingTop) || 0), y0 = top + s * 1.4 + 57.6 * s, y1 = top + s * 1.4 + 64.4 * s, dock = stage.parentNode && stage.parentNode.querySelector('.dock'), dr = dock && dock.getBoundingClientRect(), noName = y1 > sr.bottom || (dr && dr.left < sr.right - 1 && y1 > dr.top);
+    Array.prototype.forEach.call(stage.querySelectorAll('.bl > *'), function (el) { var r = el.getBoundingClientRect(); if (r.height && r.top < y1 && r.bottom > y0) noName = true; });
+    return { w: w, depth: depth, noName: noName };
   }
   function buzz() { sfx('tap'); try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) { /* no haptics */ } }
 
@@ -139,7 +153,8 @@
           h('button.dk', { onclick: function () { buzz(); go('friend'); } }, 'Friend', h('small', { text: yourMove ? 'Your move' : turns.length ? turns.length + ' game' + (turns.length === 1 ? '' : 's') : 'Turn-based' }), yourMove ? h('span.dot', { text: yourMove }) : null)),
         h('.icons', btn('How it works', howSheet, '.plain.sm'), btn('Players', poolSheet, '.plain.sm'), btn(ls('sideline.sound', true) ? 'Sound on' : 'Sound off', function () { lsSet('sideline.sound', !ls('sideline.sound', true)); render(); }, '.plain.sm'))));
     var wm = title.querySelector('.wm'), fitWm = function () { if (!wm.isConnected) return; wm.style.fontSize = ''; var fs = parseFloat(getComputedStyle(wm).fontSize), probe = h('span', { text: 'Sideline', style: 'font:inherit;font-stretch:inherit;text-transform:uppercase;white-space:nowrap;position:absolute;visibility:hidden' }); wm.appendChild(probe); var tw = probe.offsetWidth; probe.remove(); var room = wm.clientWidth - 28; if (tw > room) wm.style.fontSize = Math.floor(fs * room / tw) + 'px'; }; fitWm(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitWm);
-    setTimeout(function () { var box = title.querySelector('.court'), w = box.clientWidth || 360, depth = Math.max(30, Math.min(92, (box.clientHeight || 400) / (w / 53) - 2.5)); var L = ['hpnr', 'pin', 'back', 'dho'].map(function (id) { return C.PLAYS.filter(function (p) { return p.id === id; })[0]; }); B.inkOn(cv, L[0], w, { depth: depth }, 620, L); }, 30);
+    setTimeout(function () { var box = title.querySelector('.court'), w = box.clientWidth || 360, depth = Math.max(30, Math.min(92, (box.clientHeight || 400) / (w / 53) - 2.5)); var L = ['hpnr', 'pin', 'back', 'dho'].map(function (id) { return C.PLAYS.filter(function (p) { return p.id === id; })[0]; }), dk0 = sc.querySelector('.dock.home'), s0 = w / 53, nameY = s0 * 1.4 + 61 * s0, room = dk0 && getComputedStyle(sc).flexDirection !== 'row' ? dk0.getBoundingClientRect().top - box.getBoundingClientRect().top : 1e4; // the gym's name painted on the floor is left off when the menu would cover half of it
+      B.inkOn(cv, L[0], w, { depth: depth, noName: nameY + s0 * 3.5 > room && nameY - s0 * 3.5 < box.clientHeight }, 620, L); }, 30);
   };
   function howSheet() {
     function ln(kind, txt) { var cv = h('canvas'); setTimeout(function () { var c = cv.getContext('2d'); cv.width = 120; cv.height = 28; cv.style.width = '60px'; cv.style.height = '14px'; c.scale(2, 2); strokeOn(c, null, kind); }, 0); return h('.row', { style: 'margin:6px 0' }, cv, h('span', { text: txt })); }
@@ -340,7 +355,7 @@
       btn('Run it', function () { sfx('whistle'); submitOff(); }, '.go')));
     if (ui.keepScroll) { var ks = ui.keepScroll; ui.keepScroll = 0; setTimeout(function () { hand.scrollLeft = ks; }, 0); } else setTimeout(function () { var on = hand.querySelector('.pc.on'); if (on) hand.scrollLeft = Math.max(0, on.offsetLeft - 120); }, 0);
     setTimeout(function () {
-      var f = fitBoard(stage), o = { nums: perm.map(function (s) { return s + 1; }), names: names, defs: chal ? chalDefs(base, perm) : null, hi: hi, depth: f.depth }, Vw = B.diagram(cv, shown2, f.w, o);
+      var f = fitBoard(stage), o = { nums: perm.map(function (s) { return s + 1; }), names: names, defs: chal ? chalDefs(base, perm) : null, hi: hi, depth: f.depth, noName: f.noName }, Vw = B.diagram(cv, shown2, f.w, o);
       if (ui.inkPid !== base.id + perm.join('')) { ui.inkPid = base.id + perm.join(''); B.inkOn(cv, shown2, f.w, o, 360); }
       cv.onclick = function (e) { // tap two players to swap who stands where
         var r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, best = -1, bd = Vw.s * 3.2;
@@ -457,7 +472,7 @@
           h('p.small.muted', { style: 'margin:8px 2px 0', text: fin === 'read' ? 'He takes what the defense gives: the shot, the drive or the open man.' : fin === 'shoot' ? 'A shot the play was drawn for is taken in rhythm and goes in more often. If he is smothered, the play breaks down.' : 'He attacks the basket and finishes if it is there.' }))); }
     }
     sc.classList.add('scene');
-    add(sc, wrap, h('.dock.scroll', stepsEl, say, toolsEl, msgEl, ctxEl, finEl, h('div', h('.lab', { text: 'Name' }), h('div', { style: 'margin-top:6px' }, nameIn)), h('div', { style: 'height:84px;flex:0 0 auto' })));
+    add(sc, wrap, h('.dock.scroll', stepsEl, say, toolsEl, msgEl, ctxEl, finEl, h('div', h('.lab', { text: 'Name' }), h('div', { style: 'margin-top:6px' }, nameIn)), h('div', { style: 'height:calc(96px + env(safe-area-inset-bottom));flex:0 0 auto' })));
     setTimeout(function () { ed = B.editor(cv, p, { step: ui.drawStep, nums: [1, 2, 3, 4, 5], names: names, defs: G.mode === 'chal' ? chalDefs(p, [0, 1, 2, 3, 4]) : null, onChange: function (api) { msgEl.textContent = ''; refresh(api); }, onTool: function () { refresh(ed); }, onMsg: function (t) { msgEl.textContent = t; } }); refresh(ed); ui.ed = ed; }, 0);
     foot(btn('Walk through', function () { if (ed) ed.walk(); }, '.side'),
       btn('Save', function () {
@@ -488,7 +503,7 @@
       h('p.hint', { text: note }),
       h('.dkrow', zone ? null : dk('people', 'Matchups', matchSheet, 'Who guards who'), box1 ? dk('target', 'Chase', matchSheet, tag(theirs[call.chase])) : zone ? dk('people', 'Their five', matchSheet, 'Scouting') : dk('target', 'Take away', matchSheet, f ? (f.k === 'dbl' ? 'Double ' : f.k === 'deny' ? 'Deny ' : 'Sag off ') + tag(theirs[f.s]) : 'Nobody')),
       btn('Set it', function () { sfx('whistle'); submitDef(); }, '.go')));
-    setTimeout(function () { var ft = fitBoard(stage); if (zone && !(late && call.late)) { var pz = C.defPlan(call, mine), cz = {}; if (pz.zone.man) for (var jz in pz.zone.man) cz[jz] = tag(theirs[pz.zone.man[jz]]); B.zoneView(cv, pz.zone.spots, mine.map(tag), ft.w, cz, ft.depth); } else B.matchView(cv, theirs.map(tag), mine.map(tag), call.match, ft.w, ui.swap, ft.depth); }, 0);
+    setTimeout(function () { var ft = fitBoard(stage); if (zone && !(late && call.late)) { var pz = C.defPlan(call, mine), cz = {}; if (pz.zone.man) for (var jz in pz.zone.man) cz[jz] = tag(theirs[pz.zone.man[jz]]); B.zoneView(cv, pz.zone.spots, mine.map(tag), ft.w, cz, ft.depth, ft.noName); } else B.matchView(cv, theirs.map(tag), mine.map(tag), call.match, ft.w, ui.swap, ft.depth, ft.noName); }, 0);
   };
   function matchSheet() {
     var call = ui.call, mine = G.teams[ME], theirs = G.teams[1 - ME], zone = call.sch === 'zone', box1 = zone && call.zone === 'box1';
@@ -553,7 +568,7 @@
     function controls() { return h('.dkrow', dk('ff', fast ? 'Fast' : 'Normal speed', function () { fast = !fast; lsSet('sl2.fast', fast); if (player) player.speed(fast ? 2.2 : 1); dock.replaceChild(controls(), dock.lastChild); }), dk('skip', 'Skip to the result', function () { if (player) player.skip(); })); }
     function finish() {
       var good = (r.pts > 0) === mineOff, txt = r.pts > 0 ? (r.shot && r.shot.and1 ? 'And one +' : '+') + r.pts : r.type === 'to' ? (r.label === 'Steal' ? 'Stolen' : r.label === 'Shot clock' ? 'No shot' : 'Turnover') : 'No good';
-      add(stage, h('.scrawl.pop' + (r.pts > 0 ? '.good' : '.bad'), { text: txt })); if (r.pts <= 0 && r.type === 'to') sfx('bad');
+      var scr = h('.scrawl.pop' + (r.pts > 0 ? '.good' : '.bad'), { text: txt }); add(stage, scr); var room = stage.clientWidth * 0.9, sw = scr.offsetWidth; if (sw > room) scr.style.fontSize = Math.floor(parseFloat(getComputedStyle(scr).fontSize) * room / sw) + 'px'; if (r.pts <= 0 && r.type === 'to') sfx('bad');
       if (hs && G.mode !== 'chal') { hs.querySelector('.me').textContent = rep.pre[ME] + (mineOff ? r.pts : 0); hs.querySelector('.op').textContent = rep.pre[1 - ME] + (mineOff ? 0 : r.pts); if (r.pts > 0) { var bm = hs.querySelector(mineOff ? '.me' : '.op'); bm.classList.add('bump'); setTimeout(function () { bm.classList.remove('bump'); }, 700); } }
       var sh = r.shot, sl = shotLine(rep), three = sh && sh.type === 'three';
       dock.innerHTML = '';
@@ -564,7 +579,7 @@
     add(dock, controls()); add(sc, stage, dock);
     setTimeout(function () {
       var f = fitBoard(stage);
-      player = B.player(cv, { frames: r.frames, log: r.log, off: rep.off, pts: r.pts }, { names: names, mine: ME, speed: fast ? 2.2 : 1, w: f.w, depth: f.depth, trait: function (i, code) { var p = C.P(ids[i]); return (p.r.tn && p.r.tn[E.BADGE_IDS[code - 30]]) || ''; } },
+      player = B.player(cv, { frames: r.frames, log: r.log, off: rep.off, pts: r.pts }, { names: names, mine: ME, speed: fast ? 2.2 : 1, w: f.w, depth: f.depth, noName: f.noName, trait: function (i, code) { var p = C.P(ids[i]); return (p.r.tn && p.r.tn[E.BADGE_IDS[code - 30]]) || ''; } },
         { log: function (t) { lines.push(t); showLog(); }, clock: function (sx) { clock.textContent = Math.max(0, Math.ceil(sx)); }, done: finish, fx: function (k, v) { sfx(k, v); if (k === 'make' || k === 'block') { try { if (navigator.vibrate) navigator.vibrate(k === 'make' ? [12, 40, 22] : 30); } catch (e) { /* none */ } } } });
       player.start();
     }, 0);
@@ -575,7 +590,7 @@
     add(sc, h('.fin', h('h1.stamp' + (won ? '.win' : ''), { text: won ? 'You win' : a === b ? 'Tied' : 'You lose' }), h('.bigsb', h('div.me', h('small', { text: 'You' }), h('b', { text: a })), h('div', h('small', { text: who(1 - ME) }), h('b', { text: b })))));
     // who scored
     [ME, 1 - ME].forEach(function (t) { var pts = [0, 0, 0, 0, 0]; G.hist.forEach(function (x) { if (x.off === t && x.whoSlot >= 0) pts[x.whoSlot] += x.pts; });
-      add(sc, h('.sec', h('h3', { text: t === ME ? 'Your scorers' : 'Theirs' }), h('.box', G.teams[t].map(function (pid, i) { return [pid, pts[i]]; }).sort(function (x, y) { return y[1] - x[1]; }).filter(function (x) { return x[1] > 0; }).map(function (x) { return h('.pl', h('.nm', { text: C.P(x[0]).name, style: 'flex:1' }), h('.ov', { text: x[1] })); })))); });
+      add(sc, h('.sec', h('h3', { text: t === ME ? 'Your scorers' : 'Theirs' }), h('.box', pts.some(function (v) { return v > 0; }) ? G.teams[t].map(function (pid, i) { return [pid, pts[i]]; }).sort(function (x, y) { return y[1] - x[1]; }).filter(function (x) { return x[1] > 0; }).map(function (x) { return h('.pl', h('.nm', { text: C.P(x[0]).name, style: 'flex:1' }), h('.ov', { text: x[1] })); }) : h('p.muted.small', { text: 'Nobody scored.', style: 'margin:0' })))); });
     add(sc, coachReport());
     if (G.mode === 'cpu') lsSet('sl2.game', null);
     foot(btn('Home', function () { ui.finalSfx = 0; leave(); }, '.side'), G.mode === 'cpu' ? btn('New game', function () { ui.finalSfx = 0; G = null; go('setup'); }, '.go') : null);

@@ -24,7 +24,9 @@
   };
   var HAND = '"Archivo", "Roboto", "Helvetica Neue", Arial, sans-serif';
   var PRINTF = HAND;
-  function label(ctx, txt, x, y, px, col) { txt = String(txt).toUpperCase(); px = px * 0.9; ctx.save(); ctx.font = '800 ' + Math.round(px) + 'px ' + HAND; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(2.5, px * 0.3); ctx.strokeStyle = 'rgba(20,21,28,0.55)'; ctx.strokeText(txt, x, y); ctx.fillStyle = col === RED ? 'rgba(255,253,248,0.72)' : CHALK; ctx.fillText(txt, x, y); ctx.restore(); }
+  // keep a name on the canvas: a player on the sideline gets his label nudged in rather than cut in half
+  function inside(ctx, x, half) { if (!ctx.getTransform) return x; var m = ctx.getTransform(), a = m.a || 1, sx = a * x + m.e, lo = (half + 2) * a, hi = ctx.canvas.width - (half + 2) * a; if (hi <= lo) return x; return (Math.max(lo, Math.min(hi, sx)) - m.e) / a; }
+  function label(ctx, txt, x, y, px, col) { txt = String(txt).toUpperCase(); px = px * 0.9; ctx.save(); ctx.font = '800 ' + Math.round(px) + 'px ' + HAND; x = inside(ctx, x, ctx.measureText(txt).width / 2 + px * 0.15); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(2.5, px * 0.3); ctx.strokeStyle = 'rgba(20,21,28,0.55)'; ctx.strokeText(txt, x, y); ctx.fillStyle = col === RED ? 'rgba(255,253,248,0.72)' : CHALK; ctx.fillText(txt, x, y); ctx.restore(); }
   B.DEPTH = 37; // feet of court shown, from the baseline out
 
   function fit(cv, wCss, hCss) {
@@ -47,7 +49,7 @@
       var nm = String(T.name || '').toUpperCase(), mono = nm.replace(/^THE /, '').charAt(0);
       ctx.fillStyle = T.key; ctx.beginPath(); ctx.arc(X(0), Y(47), 6 * s, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = T.floor; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '900 ' + Math.round(s * 7.4) + 'px ' + HAND; ctx.fillText(mono, X(0), Y(47) + s * 0.5);
-      ctx.fillStyle = T.arc; ctx.font = '900 ' + Math.round(s * 5.6) + 'px ' + HAND; var tw = ctx.measureText(nm).width, mx = 44 * s; ctx.save(); ctx.translate(X(0), Y(61)); if (tw > mx) ctx.scale(mx / tw, 1); ctx.fillText(nm, 0, 0); ctx.restore();
+      if (!V.noName) { ctx.fillStyle = T.arc; ctx.font = '900 ' + Math.round(s * 5.6) + 'px ' + HAND; var tw = ctx.measureText(nm).width, mx = 44 * s; ctx.save(); ctx.translate(X(0), Y(61)); if (tw > mx) ctx.scale(mx / tw, 1); ctx.fillText(nm, 0, 0); ctx.restore(); }
     }
     ctx.strokeStyle = PRINT; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
     ctx.strokeRect(X(-25), Y(0), 50 * s, 94 * s); ctx.beginPath(); ctx.moveTo(X(-25), Y(47)); ctx.lineTo(X(25), Y(47)); ctx.stroke();
@@ -128,7 +130,7 @@
     ctx.restore();
   }
   function ball(ctx, x, y, r) { ctx.save(); ctx.fillStyle = ORANGE; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = DARK; ctx.lineWidth = Math.max(1, r * 0.24); ctx.stroke(); ctx.lineWidth = Math.max(0.8, r * 0.14); ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x + r, y); ctx.moveTo(x, y - r); ctx.lineTo(x, y + r); ctx.stroke(); ctx.restore(); }
-  function write(ctx, txt, x, y, px, col, align, w) { txt = String(txt).toUpperCase(); ctx.save(); ctx.font = '900 ' + Math.round(px) + 'px ' + HAND; ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = Math.max(3, px * 0.3); ctx.strokeStyle = DARK; ctx.lineJoin = 'round'; ctx.strokeText(txt, x, y); ctx.fillStyle = !col || col === RED ? CHALK : col; ctx.fillText(txt, x, y); ctx.restore(); }
+  function write(ctx, txt, x, y, px, col, align, w) { txt = String(txt).toUpperCase(); ctx.save(); ctx.font = '900 ' + Math.round(px) + 'px ' + HAND; if (!align || align === 'center') x = inside(ctx, x, ctx.measureText(txt).width / 2 + px * 0.15); ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = Math.max(3, px * 0.3); ctx.strokeStyle = DARK; ctx.lineJoin = 'round'; ctx.strokeText(txt, x, y); ctx.fillStyle = !col || col === RED ? CHALK : col; ctx.fillText(txt, x, y); ctx.restore(); }
   B.magnet = magnet; B.write = write;
 
   // ---------- play diagrams ----------
@@ -165,7 +167,7 @@
   }
   // opt: { step: only draw up to this step (editor), nums: lineup numbers, names: [5] labels under magnets, defs: [[x,y]] red X marks, small: card size }
   B.diagram = function (cv, play, wCss, opt) {
-    opt = opt || {}; var depth = opt.depth || 36, hCss = B.size(wCss, depth), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss, depth); V.depth = depth;
+    opt = opt || {}; var depth = opt.depth || 36, hCss = B.size(wCss, depth), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss, depth); V.depth = depth; V.noName = opt.noName;
     ctx.clearRect(0, 0, wCss, hCss); court(ctx, V);
     var st = states(play), n = play.beats.length, upto = opt.step == null ? n : opt.step, R = V.s * (opt.small ? 1.9 : 1.62), lw = Math.max(1.8, V.s * (opt.small ? 0.5 : 0.42)), k;
     (opt.defs || []).forEach(function (d) { magnet(ctx, V.X(d[0]), V.Y(d[1]), R * 0.86, RED, null, { x: 1 }); });
@@ -191,15 +193,15 @@
   };
 
   // where each defender stands in a zone: spots[j] for defender j, chase = { j: label } for a man who follows one player
-  B.zoneView = function (cv, spots, names, wCss, chase, dp) {
-    var depth = dp || 31, hCss = B.size(wCss, depth), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss, depth); V.depth = depth; ctx.clearRect(0, 0, wCss, hCss); court(ctx, V);
+  B.zoneView = function (cv, spots, names, wCss, chase, dp, noName) {
+    var depth = dp || 31, hCss = B.size(wCss, depth), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss, depth); V.depth = depth; V.noName = noName; ctx.clearRect(0, 0, wCss, hCss); court(ctx, V);
     spots.forEach(function (p, j) { if (chase && chase[j] != null) return; ctx.fillStyle = 'rgba(255,253,248,0.14)'; ctx.beginPath(); ctx.arc(V.X(p[0]), V.Y(p[1]), V.s * 7, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = 'rgba(255,253,248,0.8)'; ctx.setLineDash([V.s * 0.8, V.s * 0.8]); ctx.lineWidth = Math.max(1.2, V.s * 0.2); ctx.stroke(); ctx.setLineDash([]); });
     spots.forEach(function (p, j) { var x = V.X(p[0]), y = V.Y(p[1]); magnet(ctx, x, y, V.s * 1.5, BLUE, j + 1); label(ctx, names[j] + (chase && chase[j] != null ? ' chases ' + chase[j] : ''), x, y + V.s * 2.6, Math.max(9.5, V.s * 1.3), INK); });
   };
 
   // who guards who, on the floor: their five in red, your defenders in blue next to them
-  B.matchView = function (cv, theirs, mine, match, wCss, hot, dp) {
-    var depth = dp || 34, hCss = B.size(wCss, depth), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss, depth), SP = [[0, 29], [-18, 21.5], [18, 21.5], [-21.5, 7], [9, 9]]; V.depth = depth; ctx.clearRect(0, 0, wCss, hCss); court(ctx, V);
+  B.matchView = function (cv, theirs, mine, match, wCss, hot, dp, noName) {
+    var depth = dp || 34, hCss = B.size(wCss, depth), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss, depth), SP = [[0, 29], [-18, 21.5], [18, 21.5], [-21.5, 7], [9, 9]]; V.depth = depth; V.noName = noName; ctx.clearRect(0, 0, wCss, hCss); court(ctx, V);
     SP.forEach(function (p, os) { var dj = match.indexOf(os), x = V.X(p[0]), y = V.Y(p[1]), l = Math.hypot(p[0], p[1] - 5.25) || 1, dx = V.X(p[0] - p[0] / l * 4.6), dy = V.Y(p[1] - (p[1] - 5.25) / l * 4.6);
       ctx.strokeStyle = 'rgba(255,253,248,.55)'; ctx.lineWidth = Math.max(2, V.s * 0.3); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(dx, dy); ctx.stroke();
       magnet(ctx, dx, dy, V.s * 1.45, BLUE, dj + 1, { ring: hot === dj ? GO : null }); label(ctx, mine[dj], dx, dy - V.s * 2.35, Math.max(9, V.s * 1.2), BLUE);
@@ -212,16 +214,25 @@
   B.player = function (cv, rec, meta, cb) {
     var F = rec.frames.map(function (s) { return s.split(',').map(Number); }), n = F.length, FPS = 15, t = -0.6, last = 0, raf = 0, speed = meta.speed || 1, done = false, logAt = 0, trail = [], bt = [], stopped = false, off = rec.off, slowUntil = 0, shotSeen = -1, shotFrom = null, cam = { z: 1, x: 0, y: 0, on: 0 }, trauma = 0, fx = [], lastHolder = -2, sqAt = {}, ended = false, calm = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches), tReal = 0;
     function emit(k, v) { if (cb.fx) cb.fx(k, v); }
+    // the printed floor never changes during a possession, so it is painted once and copied each frame. While the camera
+    // pushes in on a shot it is painted fresh, so the lines stay sharp.
+    var floorCache = null;
+    function floorOf(ctx, V, wCss, hCss) {
+      var dpr = Math.min(3, root.devicePixelRatio || 1), key = wCss + 'x' + hCss + '@' + dpr + T.floor + T.key + T.name;
+      if (cam.z > 1.02 || !root.document) { court(ctx, V); return; }
+      if (!floorCache || floorCache.key !== key) { var oc = root.document.createElement('canvas'); oc.width = Math.round(wCss * dpr); oc.height = Math.round(hCss * dpr); var c2 = oc.getContext('2d'); c2.setTransform(dpr, 0, 0, dpr, 0, 0); court(c2, V); floorCache = { key: key, cv: oc }; }
+      ctx.fillStyle = T.out; ctx.fillRect(-wCss, -hCss, wCss * 3, hCss * 3); ctx.drawImage(floorCache.cv, 0, 0, wCss, hCss);
+    }
     function pos(f, i) { var h = E.w2h(off, f[5 + i * 3] / 10, f[6 + i * 3] / 10); return [h.hx, h.hy]; }
     function draw() {
-      var wCss = meta.w || cv.parentNode.clientWidth || 340, dep = meta.depth || B.DEPTH, hCss = B.size(wCss, dep), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss, dep); V.depth = dep;
+      var wCss = meta.w || cv.parentNode.clientWidth || 340, dep = meta.depth || B.DEPTH, hCss = B.size(wCss, dep), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss, dep); V.depth = dep; V.noName = meta.noName;
       // the camera: it pushes in on a shot and shakes on contact. It only moves the picture, never the play.
       var shooting = shotFrom && F[Math.max(0, Math.min(n - 1, Math.floor(t * FPS)))][54] >= 0 && !calm, tz = shooting ? 1.26 : 1, tx = shooting ? (V.X(shotFrom[0]) + V.X(0)) / 2 : wCss / 2, ty = shooting ? (V.Y(shotFrom[1]) + V.Y(5.25)) / 2 : hCss / 2;
       if (!cam.on) { cam.on = 1; cam.x = wCss / 2; cam.y = hCss / 2; }
       cam.z += (tz - cam.z) * 0.1; cam.x += (tx - cam.x) * 0.1; cam.y += (ty - cam.y) * 0.1;
       var shk = calm ? 0 : trauma * trauma * 7, sxo = shk * Math.sin(tReal * 51), syo = shk * Math.sin(tReal * 69);
       ctx.save(); ctx.translate(wCss / 2 + sxo, hCss / 2 + syo); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y);
-      court(ctx, V);
+      floorOf(ctx, V, wCss, hCss);
       var fp = Math.max(0, Math.min(n - 1, t * FPS)), i0 = Math.floor(fp), i1 = Math.min(n - 1, i0 + 1), u = fp - i0, a = F[i0], b = F[i1], R = V.s * 1.45, i, P = [];
       for (i = 0; i < 10; i++) { var pa = pos(a, i), pb = pos(b, i), jump = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) > 12; P.push(jump ? pa : [pa[0] + (pb[0] - pa[0]) * u, pa[1] + (pb[1] - pa[1]) * u]); }
       var ba = E.w2h(off, a[1] / 10, a[2] / 10), bb = E.w2h(off, b[1] / 10, b[2] / 10), bx = ba.hx + (bb.hx - ba.hx) * u, by = ba.hy + (bb.hy - ba.hy) * u, bz = (a[3] + (b[3] - a[3]) * u) / 10, holder = a[4];
