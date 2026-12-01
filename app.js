@@ -187,7 +187,7 @@
       h('p.muted.small', { text: st.lvl === 0 ? 'Calls plays at random and always plays you straight up.' : st.lvl === 1 ? 'Sets real matchups and changes its defense to fit your team.' : 'Hunts its best mismatch, remembers what you run, and takes your hot hand away.' })),
       h('.sec', h('h3', { text: 'Possessions each' }), seg('n', [[5, '5'], [7, '7'], [10, '10']]), h('p.muted.small', { text: st.n === 5 ? 'About 5 minutes.' : st.n === 7 ? 'About 8 minutes.' : 'About 12 minutes.' })),
       h('.sec', h('h3', { text: 'Your team' }), seg('teams', [['auction', 'Auction'], ['deal', 'Deal me a team']]),
-        h('p.muted.small', { text: st.teams === 'auction' ? 'You and the computer each get $20 and five spots. A block of players goes up and you bid in secret.' : 'Two fair random teams. Straight to the game.' })));
+        h('p.muted.small', { text: st.teams === 'auction' ? '$20 each, three rounds of secret bids: four guards, four forwards, two big men. You leave each round with half of them.' : 'Two matched teams, position by position: two guards, two forwards and a big man each.' })));
     foot(btn(st.teams === 'auction' ? 'Open the auction' : 'Deal the teams', function () { startCpu(); }, '.go'));
   };
   function newGame(mode, n, lvl, seed) { return { mode: mode, n: n, lvl: lvl, seed: seed, phase: 'auction', auc: null, teams: null, off: seed % 2, pos: 0, total: n * 2, score: [0, 0], hist: [], hot: {}, calls: [[], []] }; }
@@ -206,10 +206,10 @@
   // ---------- the auction ----------
   VIEWS.auction = function (sc, hud) {
     var A = G.auc, open = 5 - A.own[ME].length, bids = ui.bids, sum = 0, n = 0, id; for (id in bids) if (bids[id]) { sum += bids[id]; n++; }
-    hudGame(hud, 'Auction · round ' + Math.min(A.round, C.ROUNDS) + ' of ' + C.ROUNDS, function () { leave(); });
+    var rn = Math.min(A.round, C.ROUNDS), quota = C.aucQuota(A); hudGame(hud, 'Round ' + rn + ' of ' + C.ROUNDS + ': ' + C.RNAME[rn - 1], function () { leave(); });
     if (G.mode === 'friend' && net.pend[ME]) { add(sc, waitBox('Your bids are in.', 'When the other coach locks in, the bids are opened.')); return; }
-    add(sc, h('.row', { style: 'margin-top:4px' }, h('.grow', h('.cash', { text: '$' + (A.cash[ME] - sum) }), h('.lab', { text: 'left to bid' })), h('div', { style: 'text-align:right' }, h('div', { text: open + ' open spot' + (open === 1 ? '' : 's'), style: 'font-weight:700;font-size:16px' }), h('.lab', { text: who(1 - ME) + ' has $' + A.cash[1 - ME] + ', ' + (5 - A.own[1 - ME].length) + ' open' }))));
-    if (A.round === 1) add(sc, h('.note', h('b', { text: 'Secret bids. ' }), 'High bid gets the player and pays. Lose and you keep your money. After round ' + C.ROUNDS + ', empty spots get walk-ons and leftover cash is worth nothing.'));
+    add(sc, h('.row', { style: 'margin-top:4px' }, h('.grow', h('.cash', { text: '$' + (A.cash[ME] - sum) }), h('.lab', { text: 'left to bid' })), h('div', { style: 'text-align:right' }, h('div', { text: 'You take ' + quota + ' of these ' + quota * 2, style: 'font-weight:700;font-size:16px' }), h('.lab', { text: who(1 - ME) + ' has $' + A.cash[1 - ME] }))));
+    add(sc, h('.note', h('b', { text: 'Secret bids. ' }), 'Bid on anyone here. High bid takes the player and pays. On a tie, whoever has more money left takes him. Once you have your ' + quota + ', the rest go to the other coach. ' + (rn < C.ROUNDS ? 'Save something: ' + C.RNAME.slice(rn).join(' and ').toLowerCase() + ' are still to come.' : 'Last round: money you keep is worth nothing.')));
     if (A.own[ME].length) add(sc, h('.sec', h('h3', { text: 'Yours so far' }), h('div', A.own[ME].map(function (pid) { return h('span.tag.ink', { text: tag(pid) }); }))));
     add(sc, h('.sec', h('h3', { text: 'On the block' }), h('.box', C.aucOpen(A).map(function (pid) {
       var p = C.P(pid), b = bids[pid] || 0;
@@ -217,7 +217,7 @@
       return h('.lot', playerLine(p, { tail: h('.bid', h('button', { text: '−', onclick: function (e) { e.stopPropagation(); set(b - 1); } }), h('b' + (b ? '' : '.zero'), { text: '$' + b }), h('button', { text: '+', onclick: function (e) { e.stopPropagation(); set(b + 1); } })) }), miniGrid(p));
     }))));
     if (ui.err) add(sc, h('.banner', { text: ui.err }));
-    foot(btn(n ? 'Lock in ' + n + ' bid' + (n === 1 ? '' : 's') + ' ($' + sum + ')' : 'Bid on nobody this round', function () { lockBids(); }, '.go'));
+    foot(btn(n ? 'Lock in $' + sum : 'Bid nothing this round', function () { lockBids(); }, '.go'));
   };
   function lockBids() {
     var b = ui.bids; ui.bids = {}; ui.err = '';
@@ -229,15 +229,15 @@
   VIEWS.reveal = function (sc, hud) {
     var A = G.auc, res = A.last || [];
     hudGame(hud, 'Bids opened');
-    add(sc, h('h2', { text: res.length ? 'Round ' + (A.round - 1) + ': sold' : 'Round ' + (A.round - 1) + ': nobody bid', style: 'margin-top:6px' }));
+    add(sc, h('h2', { text: C.RNAME[A.round - 2] + ': sold', style: 'margin-top:6px' }), h('p.muted.small', { text: 'You have $' + A.cash[ME] + ' left. ' + who(1 - ME) + ' has $' + A.cash[1 - ME] + '.' }));
     add(sc, h('.box', res.length ? res.map(function (r, i) {
       var p = C.P(r.id), mine = r.to === ME;
       return h('.pl.pop', { style: 'animation-delay:' + (i * 0.12) + 's;animation-fill-mode:backwards', onclick: function () { playerSheet(p); } }, h('.grow', { style: 'flex:1' }, h('.nm', { text: p.name }),
-        h('.meta', { text: 'You $' + r.b[ME] + ' · ' + who(1 - ME) + ' $' + r.b[1 - ME] + (r.tie ? ' · tie, coin flip' : '') })), h('span.tag' + (mine ? '' : '.bad'), { text: mine ? 'yours' : 'theirs' }));
+        h('.meta', { text: 'You $' + r.b[ME] + ' · ' + who(1 - ME) + ' $' + r.b[1 - ME] + ' · paid $' + r.price + (r.tie ? ' · tie: more money left' : r.forced ? ' · other coach was full' : '') })), h('span.tag' + (mine ? '' : '.bad'), { text: mine ? 'yours' : 'theirs' }));
     }) : h('p.muted', { text: 'No bids from either coach.' })));
-    if (A.done && A.fill && (A.fill[0].length || A.fill[1].length)) add(sc, h('.note', h('b', { text: 'Walk-ons. ' }), [0, 1].filter(function (t) { return A.fill[t].length; }).map(function (t) { return (t === ME ? 'You get ' : who(t) + ' gets ') + A.fill[t].map(tag).join(', ') + '. '; })));
+
     if (G.mode === 'friend') markSeen('auc', A.round);
-    foot(btn(A.done ? 'See the teams' : 'Round ' + A.round, function () { go(A.done ? 'teams' : 'auction'); }, '.go'));
+    foot(btn(A.done ? 'See the teams' : 'Next: ' + C.RNAME[A.round - 1], function () { go(A.done ? 'teams' : 'auction'); }, '.go'));
   };
   VIEWS.teams = function (sc, hud) {
     hudGame(hud, 'The teams');

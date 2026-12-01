@@ -256,61 +256,61 @@
   };
 
   // ---------- the auction ----------
-  // Each coach has $20 and five spots. A block of players goes up; both bid in secret; high bid takes the player and pays.
-  C.CASH = 20; C.ROUNDS = 3;
-  C.aucNew = function (seed) {
-    var rand = mulberry(seed), by = BB.players.slice().sort(function (a, b) { return b.r.ovr - a.r.ovr || a.id - b.id; });
+  // $20 each, three rounds: four guards, four forwards, two big men. Each round has as many strong players as weaker ones.
+  // Both coaches bid in secret on every player in the round. Each coach leaves a round with half of it: two guards, two forwards, one big.
+  // High bid takes the player and pays. On a tie the coach with more money left takes him.
+  C.CASH = 20; C.ROUNDS = 3; C.RNAME = ['Guards', 'Forwards', 'Big men'];
+  function groupOf(p) { return p.pos === 'C' || (p.pos === 'PF' && p.r.hgt >= 82) ? 2 : p.pos === 'PG' || p.pos === 'SG' ? 0 : 1; }
+  C.groupOf = groupOf;
+  function pools(rand) { // for each group: half strong, half weaker, picked at random from the top and the bottom of that group
     function take(arr, n) { var a = arr.slice(), out = []; while (out.length < n && a.length) out.push(a.splice(Math.floor(rand() * a.length), 1)[0]); return out; }
-    var block = take(by.slice(0, 12), 3).concat(take(by.slice(12, 36), 5), take(by.slice(36), 6)), inB = {}; block.forEach(function (p) { inB[p.id] = 1; });
-    var walk = take(by.slice(46).filter(function (p) { return !inB[p.id]; }), 10).map(function (p) { return p.id; });
-    block.sort(function (a, b) { return b.r.ovr - a.r.ovr || a.id - b.id; });
-    return { block: block.map(function (p) { return p.id; }), sold: {}, round: 1, cash: [C.CASH, C.CASH], own: [[], []], walk: walk, last: null, done: false, seed: seed };
+    return [0, 1, 2].map(function (g) {
+      var L = BB.players.filter(function (p) { return groupOf(p) === g; }).sort(function (x, y) { return y.r.ovr - x.r.ovr || x.id - y.id; }), n = g === 2 ? 1 : 2, cut = Math.max(n, Math.round(L.length * 0.3));
+      return take(L.slice(0, cut), n).concat(take(L.slice(Math.max(cut, Math.round(L.length * 0.5))), n)).sort(function (x, y) { return y.r.ovr - x.r.ovr; });
+    });
+  }
+  C.aucNew = function (seed) {
+    var P = pools(mulberry(seed));
+    return { lots: P.map(function (L) { return L.map(function (p) { return p.id; }); }), block: [].concat.apply([], P).map(function (p) { return p.id; }), sold: {}, round: 1, cash: [C.CASH, C.CASH], own: [[], []], last: null, done: false, seed: seed };
   };
-  C.aucOpen = function (A) { return A.block.filter(function (id) { return A.sold[id] == null; }); };
+  C.aucOpen = function (A) { return A.done ? [] : A.lots[A.round - 1].slice(); };
+  C.aucQuota = function (A) { return A.lots[Math.min(A.round, C.ROUNDS) - 1].length / 2; };
   C.aucCheck = function (A, team, bids) {
-    var n = 0, sum = 0, open = 5 - A.own[team].length;
-    for (var id in bids) { var v = bids[id]; if (!v) continue; if (v !== Math.floor(v) || v < 1 || A.sold[id] != null || A.block.indexOf(+id) < 0) return 'Bad bid.'; n++; sum += v; }
-    if (n > open) return 'You have ' + open + ' open spot' + (open === 1 ? '' : 's') + '. Bid on no more than that.';
+    var sum = 0, open = C.aucOpen(A);
+    for (var id in bids) { var v = bids[id]; if (!v) continue; if (v !== Math.floor(v) || v < 0 || open.indexOf(+id) < 0) return 'Bad bid.'; sum += v; }
     if (sum > A.cash[team]) return 'That is $' + sum + '. You have $' + A.cash[team] + '.';
     return '';
   };
   C.aucResolve = function (A, bids) {
-    var rand = mulberry(A.seed + A.round * 7919), res = [];
-    C.aucOpen(A).forEach(function (id) {
-      var b0 = (bids[0] && bids[0][id]) || 0, b1 = (bids[1] && bids[1][id]) || 0; if (!b0 && !b1) return;
-      var to = b0 > b1 ? 0 : b1 > b0 ? 1 : (rand() < 0.5 ? 0 : 1), tie = b0 === b1;
-      if (A.own[to].length >= 5) { to = 1 - to; if (!(to ? b1 : b0) || A.own[to].length >= 5) return; }
-      var price = to ? b1 : b0; A.sold[id] = to; A.own[to].push(id); A.cash[to] -= price; res.push({ id: id, b: [b0, b1], to: to, tie: tie });
+    var rand = mulberry(A.seed + A.round * 7919), open = C.aucOpen(A), q = open.length / 2, got = [0, 0], res = [], cash = A.cash.slice();
+    function b(t, id) { return (bids[t] && bids[t][id]) || 0; }
+    // the most wanted player is settled first; once a coach has his share of the round, the rest go to the other coach at his own bid
+    open.slice().sort(function (x, y) { return Math.max(b(0, y), b(1, y)) - Math.max(b(0, x), b(1, x)) || (b(0, y) + b(1, y)) - (b(0, x) + b(1, x)); }).forEach(function (id) {
+      var b0 = b(0, id), b1 = b(1, id), tie = b0 === b1, to = b0 > b1 ? 0 : b1 > b0 ? 1 : cash[0] > cash[1] ? 0 : cash[1] > cash[0] ? 1 : (rand() < 0.5 ? 0 : 1), forced = false;
+      if (got[to] >= q) { to = 1 - to; forced = true; }
+      var price = Math.min(to ? b1 : b0, A.cash[to]); A.sold[id] = to; A.own[to].push(id); A.cash[to] -= price; got[to]++;
+      res.push({ id: id, b: [b0, b1], to: to, tie: tie && !forced, forced: forced, price: price });
     });
-    A.last = res; A.round++;
-    if (A.round > C.ROUNDS || !C.aucOpen(A).length || (A.own[0].length >= 5 && A.own[1].length >= 5)) C.aucFill(A);
+    A.last = res; A.round++; if (A.round > C.ROUNDS) A.done = true;
     return res;
   };
-  C.aucFill = function (A) { // empty spots get walk-ons: the money you did not spend buys nothing
-    var w = A.walk.slice(), t = A.cash[0] >= A.cash[1] ? 0 : 1, guard = 0; A.fill = [[], []];
-    while ((A.own[0].length < 5 || A.own[1].length < 5) && w.length && guard++ < 20) { if (A.own[t].length < 5) { var id = w.shift(); A.own[t].push(id); A.fill[t].push(id); } t = 1 - t; }
-    A.done = true;
-  };
   C.aiBids = function (A, team, lvl, rand) {
-    var open = 5 - A.own[team].length, cash = A.cash[team], bids = {}; if (open <= 0 || cash <= 0) return bids;
-    var mine = A.own[team].map(C.P), hasBig = mine.some(function (p) { return p.r.hgt >= 81; }), hasPG = mine.some(function (p) { return p.c.hdl >= 85; }), hasD = mine.some(function (p) { return p.c.per >= 78; });
-    var last = A.round >= C.ROUNDS, greed = 0.75 + rand() * 0.35; // every coach values the room a little differently
-    var av = C.aucOpen(A).map(C.P).map(function (p) {
-      var v = p.val + (!hasBig && p.r.hgt >= 81 ? 1.5 : 0) + (!hasPG && p.c.hdl >= 85 ? 1.2 : 0) + (!hasD && p.c.per >= 78 ? 0.6 : 0);
-      return { p: p, v: v, price: Math.max(1, Math.round(v * greed * (0.85 + rand() * (lvl === 0 ? 0.6 : 0.3)))) };
-    });
-    // build the best five it can afford: a star first or a balanced group, by temperament
-    var starry = rand() < 0.5; av.sort(function (x, y) { return starry ? y.v - x.v : (y.v / y.price) - (x.v / x.price) + (rand() - 0.5) * 0.3; });
-    var left = cash, n = 0; av.forEach(function (x) { if (n >= open) return; var keep = open - n - 1; if (x.price <= left - keep) { bids[x.p.id] = x.price; left -= x.price; n++; } });
-    if (last && n) { // last round: money left over is worth nothing, so put it on the best target
-      var top = null; for (var id in bids) if (!top || C.P(+id).val > C.P(+top).val) top = id; bids[top] += left;
-    }
+    var open = C.aucOpen(A).map(C.P), cash = A.cash[team], bids = {}, q = open.length / 2, last = A.round >= C.ROUNDS;
+    // how much of what is left to spend now: about what this round's share of a team is worth, with a coach's own temperament
+    var share = last ? 1 : A.round === 1 ? 0.42 + rand() * 0.16 : 0.62 + rand() * 0.2, budget = Math.round(cash * share), v = open.map(function (p) { return Math.pow(Math.max(1, p.r.ovr - 72), 1.6) * (0.85 + rand() * (lvl === 0 ? 0.7 : 0.3)); });
+    var order = open.map(function (p, i) { return i; }).sort(function (x, y) { return v[y] - v[x]; }), tot = 0, k; for (k = 0; k < q; k++) tot += v[order[k]];
+    var left = budget; for (k = 0; k < q; k++) { var bid = k === q - 1 ? left : Math.round(budget * v[order[k]] / tot); bid = Math.max(0, Math.min(left, bid)); bids[open[order[k]].id] = bid; left -= bid; }
+    if (!last && lvl > 0 && cash - budget > 6 && rand() < 0.5 && q < open.length) bids[open[order[q]].id] = 1; // a dollar on a third man, in case the other coach forgot him
     return bids;
   };
-  // skip the auction: two fair random teams
+  // skip the auction: two teams with two guards, two forwards and a big each, matched position by position
   C.deal = function (seed) {
-    var rand = mulberry(seed), by = BB.players.slice().sort(function (a, b) { return b.r.ovr - a.r.ovr; }), t = [[], []], first = rand() < 0.5 ? 0 : 1;
-    [[0, 10], [10, 24], [24, 40], [40, 56], [56, 70]].forEach(function (band, bi) { var a = by.slice(band[0], band[1]); for (var k = 0; k < 2; k++) { var who = (first + bi + k) % 2; t[who].push(a.splice(Math.floor(rand() * a.length), 1)[0].id); } });
+    var rand = mulberry(seed), t = [[], []], sum = [0, 0];
+    [0, 1, 2].forEach(function (g) { // neighbours in the ranking are dealt as a pair, one to each team: a strong pair and a weaker pair of guards and forwards, one pair of bigs
+      var L = BB.players.filter(function (p) { return groupOf(p) === g; }).sort(function (x, y) { return y.r.ovr - x.r.ovr || x.id - y.id; }), cut = Math.max(2, Math.round(L.length * 0.3)), half = Math.round(L.length * 0.5);
+      var starts = g === 2 ? [Math.floor(rand() * (L.length - 1))] : [Math.floor(rand() * (cut - 1)), half + Math.floor(rand() * (L.length - half - 1))];
+      starts.forEach(function (i) { var hi = sum[0] < sum[1] ? 0 : sum[1] < sum[0] ? 1 : (rand() < 0.5 ? 0 : 1); t[hi].push(L[i].id); t[1 - hi].push(L[i + 1].id); sum[hi] += L[i].r.ovr; sum[1 - hi] += L[i + 1].r.ovr; });
+    });
     return [C.lineup(t[0]), C.lineup(t[1])];
   };
 
