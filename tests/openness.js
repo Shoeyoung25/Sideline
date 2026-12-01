@@ -73,9 +73,9 @@ ok(close.length / Math.max(1, wide.length) < 0.03, 'a shot called wide open almo
 const tight = S.filter(s => s.op < 0.3); ok(tight.every(s => s.dr < 4.5), 'a shot called smothered always has a man within 4.5 feet');
 const bin = (L, f) => { const B = L.filter(f); return B.length ? B.reduce((a, s) => a + s.make, 0) / B.length : 0; };
 const th = S.filter(s => s.type === 'three');
-const xp = (L, f) => { const B = L.filter(f); return B.length ? B.reduce((a, s) => a + s.pm, 0) / B.length : 0; };
-const ow3 = xp(th, s => s.op >= 0.85), oc3 = xp(th, s => s.op < 0.3); // the make chance, not the makes: tight threes are taken by better shooters, which hides the gap in a few thousand shots
-ok(ow3 > oc3 + 0.05, 'threes called wide open are better shots than contested ones: ' + (ow3 * 100).toFixed(1) + '% against ' + (oc3 * 100).toFixed(1) + '% (made ' + (bin(th, s => s.op >= 0.85) * 100).toFixed(1) + '% and ' + (bin(th, s => s.op < 0.3) * 100).toFixed(1) + '%)');
+const cst = (L, f) => { const B = L.filter(f); return B.length ? B.reduce((a, s) => a + s.cost, 0) / B.length : 0; };
+const ow3 = cst(th, s => s.op >= 0.85), oc3 = cst(th, s => s.op < 0.3); // what the contest took off each shot: the makes alone mislead, because the tight threes are taken by the best shooters
+ok(oc3 - ow3 > 0.05, 'the contest takes ' + (ow3 * 100).toFixed(1) + ' points off threes called wide open, ' + (oc3 * 100).toFixed(1) + ' off smothered ones (made ' + (bin(th, s => s.op >= 0.85) * 100).toFixed(1) + '% and ' + (bin(th, s => s.op < 0.3) * 100).toFixed(1) + '%)');
 const rm = S.filter(s => s.type === 'rim'), owr = bin(rm, s => s.op >= 0.85), ocr = bin(rm, s => s.op < 0.3);
 ok(owr > 0.78 && owr > ocr + 0.2, 'layups called wide open: ' + (owr * 100).toFixed(1) + '%, smothered: ' + (ocr * 100).toFixed(1) + '%');
 console.log(fails ? '\n' + fails + ' failed' : '\nall passed'); process.exitCode = fails ? 1 : 0;

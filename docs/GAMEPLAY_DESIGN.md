@@ -225,6 +225,16 @@ Shu's rule: openness and shot making are two separate things. You see openness. 
 - **Checked** in `tests/openness.js`, in two parts. Rules with hand-placed players: closer, taller, bouncier and better defenders all lower openness; the shooter's rating never changes it; a better shooter makes more at the same openness. Real games: a shot called wide open never has a man within 3 ft, and a smothered one always has a man within 4.5 ft.
 - **Measured** (10,000 possessions): wide open threes about 42%, tight 34%; layups called wide open about 88%, smothered 57%.
 
+### 18. Player balance: specialists and stars (Dec 1)
+
+`tests/players.js` plays random fives from the whole pool. It fits each player's offense and defense impact per 100 possessions (ridge regression on who was on the floor, like RAPM) and compares it to his overall rating. It also checks that each skill shows in its own stat: rebounds, blocks, steals and assists track their ratings at 0.97, 0.90, 0.71 and 0.83.
+
+Before this pass, bigs dominated and ball-handling stars played far under their ratings: impact against overall correlated at only 0.40. Four simple blends moved it to 0.65 and cut the spread from 4.1 to 3.5:
+- **Pull-ups** (`live`): a shot maker on the move rises up when the defense gives him room. His habit grows with his rating there. Pull-up threes went from under 1% of threes to about 7%.
+- **Shooting over a hand**: a contest costs a great shooter less. Off the bounce, the handle helps too (up to 35% less), and on the catch, a quick release (up to 15%).
+- **Finishing craft**: a guard's handle and touch get a layup around a contest (up to 30% less). Straight-up post bigs get none.
+- **Rim protection and dunks** were softened: rim skill counts 0.25 instead of 0.35, height reach 0.04 ft per inch, and a contested dunk loses more.
+
 ## Still wrong (measured, not fixed)
 
 | Problem | Measured | Real | Note |
@@ -232,7 +242,7 @@ Shu's rule: openness and shot making are two separate things. You see openness. 
 | Mid-range is still light | about 22% of shots | about 30% | Threes and rim shots are now close to the NBA. Floaters and pull-ups are the next lever. |
 | Possessions are short | about 6 seconds of game time | about 14 | This is partly deliberate: a shorter replay is a faster 10 minute game. |
 | The computer loves cuts | cut plays about a third of its calls | cuts are about 6% of NBA plays | Cuts are the most efficient play type, in Sideline as in Synergy, so a points-maximizing coach calls them often. A human facing it should switch to a zone. |
-| Bigs carry too much | Wembanyama, Embiid, Giannis and Davis sit about 10 points per 100 above their overall rating (`tests/players.js`). Ball-handling stars sit below it. | | Next pass: bigs take about half of all rim shots, and stars almost never pull up off the dribble. |
+| Two stars still above their rating | Giannis and Wembanyama sit about 10 to 12 points per 100 above the overall-rating line (`tests/players.js`, 120,000 possessions). Bigs take most rim shots, and the computer feeds the best finisher nearly every time. | | Usage is the next lever: no defense keys on a hot star yet beyond the scouting focus. |
 | Not checked on a phone | | | All screenshots come from headless Chromium at 390 by 800. |
 
 ## How to check all of this
