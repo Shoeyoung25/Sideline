@@ -81,6 +81,7 @@
     var old = document.querySelector('.foot'); if (old) old.remove();
     var flip = !!G && (V === 'def' || (V === 'watch' && ui.rep && ui.rep.off !== ME)), gymId = gymNow(); B.theme(gymId, flip);
     (VIEWS[V] || VIEWS.home)(sc, hud);
+    var ttl = hud.querySelector('.ttl'); if (ttl && !sc.querySelector('h1')) { ttl.setAttribute('role', 'heading'); ttl.setAttribute('aria-level', '1'); } // every screen has one title a screen reader can jump to
     if (enter && G && ui.wasFlip != null && ui.wasFlip !== flip && (V === 'def' || V === 'off')) { var stg = sc.querySelector('.stage'); if (stg) { stg.classList.add('swing'); sfx('swing'); } }
     ui.wasFlip = G ? flip : null;
     fitText(document.getElementById('app'));
