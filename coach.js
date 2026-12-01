@@ -93,6 +93,7 @@
     else { pd.style = 'man'; pd.cover = call.cover || 'drop'; pd.press = 'normal'; pd.help = 'help'; }
     if (f && f.s != null && call.sch !== 'zone') { if (f.k === 'dbl') pd.dbl = f.s; else if (f.k === 'deny') pd.pp[f.s] = 'deny'; else if (f.k === 'sag') pd.pp[f.s] = 'sag'; }
     if (call.late === 'no3') { pd.style = 'switch'; pd.cover = 'switch'; pd.zone = null; pd.dbl = null; for (var s0 = 0; s0 < 5; s0++) pd.pp[s0] = 'tight'; pd.noThree = true; } // switch everything and stay attached to shooters: a layup does not beat you
+    pd.lk = C.lookOf(call); if (call.free) pd.free = call.free;
     return pd;
   };
   C.callText = function (call, offIds) {
@@ -138,6 +139,8 @@
   C.offPlan = function (play, G, noRead, fb) {
     var po = { style: fb && fb.style ? fb.style : 'motion', plays: play ? [play] : [], read: 0, fresh: false }; if (fb && fb.focus != null && po.style !== 'motion') po.focus = fb.focus;
     if (fb && fb.need3) { po.sel = 'three'; po.need3 = true; }
+    var sh = fb && fb.shot; if (sh === 'try2') po.sel = 'two'; else if (sh === 'try3') po.sel = 'three'; else if (sh === 'must2') { po.sel = 'two'; po.must = 2; po.need3 = false; } else if (sh === 'must3') { po.sel = 'three'; po.must = 3; } // the coach's shot call
+    if (fb && fb.free) po.free = fb.free; // stick to it, normal, or freedom
     if (play && G && G.hist && !noRead) {
       var mine = G.hist.filter(function (h) { return h.off === G.off; }), last = mine.slice(-3), n = 0, ever = false;
       last.forEach(function (h) { if (h.pid === play.id) n++; }); mine.forEach(function (h) { if (h.pid === play.id) ever = true; });
@@ -153,14 +156,24 @@
   }
   // quick version for the computer coach's thinking: no recording
   C.quick = function (G, po, pd, seed, opt) {
-    var sim = simOf(G, seed, opt), pre = sim.score[G.off], g = 0;
+    var sim = simOf(G, seed, opt), pre = sim.score[G.off], g = 0; C.memory(G, po, pd);
     sim.startPossession(G.off, po, pd);
     while (!sim.done && g++ < 1500) sim.step(1 / 30);
     if (!sim.done) sim.finish('to', 0, true);
     return sim.score[G.off] - pre;
   };
   // the real thing: plays it out and keeps a recording (15 frames a second) with the play by play
+  // memory: what the defense has seen of this play (or ones like it), and how this kind of play has done against this look
+  C.memory = function (G, po, pd) {
+    var P0 = po && po.plays && po.plays[0]; if (!G || !G.hist || !pd) return;
+    var pid = P0 && P0.id, kind = P0 ? C.kindOf(P0) : null, n = 0, k = 0, s = 0, w = 0, sd = 0;
+    G.hist.forEach(function (h) { if (h.off !== G.off) return; if (pd.lk != null && h.look === pd.lk) sd++; if (!P0) return;
+      if (pid && h.pid === pid) n++; else if (h.kind === kind) k++;
+      if (pd.lk != null && h.look === pd.lk && ((pid && h.pid === pid) || h.kind === kind)) { s += (h.xp || 0) - 1.1; w++; } });
+    pd.seen = { n: n, k: k }; po.seenD = sd; if (w) po.mem = Math.max(-1, Math.min(1, s / w / 0.6));
+  };
   C.run = function (G, po, pd, seed, opt) {
+    C.memory(G, po, pd);
     var sim = simOf(G, seed, opt), pre = sim.score[G.off], frames = [], log = [], seen = sim.events.length, g = 0, k;
     function grab() { frames.push(sim.frame().join(',')); while (seen < sim.events.length) { log.push([frames.length - 1, sim.events[seen].txt, sim.events[seen].kind]); seen++; } }
     sim.startPossession(G.off, po, pd); grab();
@@ -174,9 +187,9 @@
   // ---------- the computer coach ----------
   // lvl 0 easy, 1 normal, 2 hard. It never sees the call you are making now: only the rosters and what you have already done.
   // What each play is worth against each look, in points per possession. Measured with matrix.js (900 possessions a cell, random teams).
-  C.TABLE = { hpnr: [1.31, 1.26, 1.27, 1.38, 1.43, 1.45, 1.40, 1.18], ppop: [1.22, 1.21, 1.27, 1.24, 1.32, 1.23, 1.23, 1.26], horns: [1.19, 1.24, 1.38, 1.31, 1.39, 1.45, 1.42, 1.26], pin: [1.27, 1.27, 1.27, 1.08, 1.38, 1.31, 1.19, 1.15], flare: [1.23, 1.23, 1.23, 1.16, 1.05, 1.19, 1.05, 1.26], dho: [1.21, 1.18, 1.11, 1.14, 1.33, 1.30, 1.31, 1.10], weave: [1.17, 1.07, 1.14, 1.15, 1.23, 1.24, 1.11, 1.03], gng: [1.31, 1.31, 1.31, 1.31, 1.39, 1.35, 1.23, 1.50], back: [1.35, 1.35, 1.35, 1.35, 1.31, 1.30, 1.28, 1.31], post: [1.24, 1.24, 1.24, 1.24, 1.18, 1.18, 1.12, 1.25], iso: [1.09, 1.09, 1.09, 1.08, 1.35, 1.13, 1.22, 1.12], dnk: [1.26, 1.26, 1.26, 1.26, 1.47, 1.41, 1.26, 1.32] };
-  var KTAB = { pnr: [1.24, 1.24, 1.31, 1.31, 1.38, 1.38, 1.35, 1.23], screen: [1.25, 1.25, 1.25, 1.12, 1.21, 1.25, 1.12, 1.21], drive: [1.18, 1.15, 1.15, 1.16, 1.34, 1.27, 1.23, 1.14], cut: [1.33, 1.33, 1.33, 1.33, 1.35, 1.33, 1.25, 1.41], post: [1.24, 1.24, 1.24, 1.24, 1.18, 1.18, 1.12, 1.25] };
-  var BASE = [1.24, 1.23, 1.24, 1.23, 1.32, 1.29, 1.24, 1.23];
+  C.TABLE = { hpnr: [1.24, 1.28, 1.23, 1.44, 1.39, 1.44, 1.39, 1.21], ppop: [1.25, 1.23, 1.27, 1.20, 1.22, 1.28, 1.29, 1.21], horns: [1.21, 1.30, 1.35, 1.36, 1.40, 1.40, 1.37, 1.24], pin: [1.24, 1.24, 1.24, 1.13, 1.38, 1.24, 1.12, 1.08], flare: [1.13, 1.13, 1.13, 1.07, 1.03, 1.16, 1.05, 1.15], dho: [1.11, 1.13, 1.16, 1.16, 1.30, 1.23, 1.24, 1.08], weave: [1.12, 1.11, 1.11, 1.06, 1.24, 1.27, 1.15, 1.09], gng: [1.29, 1.29, 1.29, 1.29, 1.31, 1.31, 1.19, 1.32], back: [1.28, 1.28, 1.28, 1.30, 1.23, 1.25, 1.27, 1.29], post: [1.18, 1.18, 1.18, 1.20, 1.14, 1.12, 1.04, 1.14], iso: [1.04, 1.04, 1.04, 1.04, 1.35, 1.12, 1.15, 0.95], dnk: [1.21, 1.21, 1.21, 1.21, 1.35, 1.37, 1.25, 1.27] };
+  var KTAB = { pnr: [1.23, 1.27, 1.28, 1.33, 1.34, 1.37, 1.35, 1.22], screen: [1.19, 1.19, 1.19, 1.10, 1.21, 1.20, 1.08, 1.11], drive: [1.12, 1.12, 1.13, 1.12, 1.31, 1.25, 1.20, 1.10], cut: [1.29, 1.29, 1.29, 1.29, 1.27, 1.28, 1.23, 1.31], post: [1.18, 1.18, 1.18, 1.20, 1.14, 1.12, 1.04, 1.14] };
+  var BASE = [1.19, 1.20, 1.21, 1.21, 1.28, 1.27, 1.21, 1.17];
   // what kind of play a drawn play is, so the computer can react to it the way it reacts to the playbook
   C.kindOf = function (play) {
     if (C.KIND[play.id]) return C.KIND[play.id];

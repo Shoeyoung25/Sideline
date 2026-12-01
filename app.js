@@ -409,9 +409,9 @@
     var shown2 = B.compile(base, true), hi = {}; if (ui.swapA != null) hi[ui.swapA] = '#ffd23f';
     var hand = h('.hand', h('.pc.new', { onclick: function () { openDraw(null); } }, svg(ICON.pencil), h('b', { text: 'Draw' })), mine.slice().reverse().concat(C.PLAYS).map(function (p) { return playCard(p, function (q) { ui.pid = q.id; ui.swapA = null; ui.keepScroll = hand.scrollLeft; render(); }, chal); }));
     var fb = fbGet(), lead = roles[0] ? tag(ids[perm[roles[0][0]]]) : tag(ids[perm[base.ball || 0]]), ls = chal ? null : C.lateSpot(G), late3 = ls && ls.final && ls.lead >= 3;
-    if (late3 && ui.need3 == null) ui.need3 = true;
-    add(sc, stage, h('.dock', hand, late3 ? h('.seg.late', [[false, 'Best shot'], [true, 'Need a three']].map(function (o) { return h('button' + (!!ui.need3 === o[0] ? '.on' : ''), { text: o[1], onclick: function () { ui.need3 = o[0]; buzz(); ui.keepScroll = hand.scrollLeft; render(); } }); })) : null,
-      late3 ? h('p.hint', { text: ui.need3 ? 'Down ' + ls.lead + ' with the last ball: nobody takes a two. Everyone knows it is coming, so expect a hand in the shooter\'s face.' : 'Take the best shot the play gives you, even if it is a two.' }) : null, h('.dkrow', dk('book', 'Plays', playsSheet, plays.length + ' plays'), dk('people', 'Lineup', lineupSheet, lead), dk('swap', 'If it breaks', backupSheet, C.byId(C.STYLES, fb.style).name), dk('pencil', 'Edit', function () { openDraw(base); }, base.mine ? 'Yours' : 'Make a copy')),
+    if (ui.shot == null) ui.shot = late3 ? 'must3' : 'best';
+    add(sc, stage, h('.dock', hand, h('.seg.shot' + (late3 ? '.late' : ''), { role: 'group', 'aria-label': 'Shot call' }, SHOTS.map(function (o) { return h('button' + (ui.shot === o[0] ? '.on' : ''), { text: o[1], 'aria-pressed': ui.shot === o[0] ? 'true' : 'false', onclick: function () { ui.shot = o[0]; buzz(); ui.keepScroll = hand.scrollLeft; render(); } }); })),
+      ui.shot === 'best' ? null : h('p.hint', { text: late3 && ui.shot === 'must3' ? 'Down ' + ls.lead + ' with the last ball: nobody takes a two. Everyone knows it is coming, so expect a hand in the shooter\'s face.' : SHOT_NOTE[ui.shot] }), h('.dkrow', dk('book', 'Plays', playsSheet, plays.length + ' plays'), dk('people', 'Lineup', lineupSheet, lead), dk('swap', 'If it breaks', backupSheet, C.byId(C.STYLES, fb.style).name), dk('flag', 'Leash', function () { leashSheet('sl2.ofree', false); }, LEASH_NAME[ls2free('sl2.ofree')]), dk('pencil', 'Edit', function () { openDraw(base); }, base.mine ? 'Yours' : 'Make a copy')),
       btn('Run it', function () { sfx('whistle'); submitOff(); }, '.go')));
     if (ui.keepScroll) { var ks = ui.keepScroll; ui.keepScroll = 0; setTimeout(function () { hand.scrollLeft = ks; }, 0); } else setTimeout(function () { var on = hand.querySelector('.pc.on'); if (on) hand.scrollLeft = Math.max(0, on.offsetLeft - 120); }, 0);
     setTimeout(function () {
@@ -450,6 +450,23 @@
       })),
       h('.box', ids.map(function (pid, i) { return playerLine(C.P(pid), { lead: h('span.mag', { text: i + 1 }) }); })));
   }
+  // the coach's shot call for this trip, and the leash (how tightly the players stick to the call) on both ends
+  var SHOTS = [['best', 'Best'], ['try2', 'Try 2'], ['try3', 'Try 3'], ['must2', 'Must 2'], ['must3', 'Must 3']];
+  var SHOT_NOTE = { best: 'Best look: they work the clock for the best shot, two or three.', try2: 'Lean toward twos: drives, cuts and the post. An open three still goes up.', try3: 'Lean toward threes. A layup that is there still goes up.', must2: 'Twos only: nobody takes a three.', must3: 'Threes only: nobody takes a two.' };
+  var LEASH_NAME = { stick: 'Stick to it', normal: 'Balanced', free: 'Freedom' };
+  function ls2free(key) { var v = ls(key, 'normal'); return LEASH_NAME[v] ? v : 'normal'; }
+  function leashSheet(key, def) {
+    var cur = def ? ((ui.call && ui.call.free) || 'normal') : ls2free(key), opts = def ? [
+      ['stick', 'Play the scheme exactly as called. Nobody guesses, so nobody gets burned, and nobody jumps a play he has seen.'],
+      ['normal', 'Smart defenders who have seen a play may jump it. Usually right, sometimes not.'],
+      ['free', 'Everyone plays on instinct. Smart defenders read plays and sit in the lanes; poor ones guess and give up open men.']] : [
+      ['stick', 'Run the play as drawn. Fewer reads off it and fewer mistakes, even when something better opens up.'],
+      ['normal', 'Smart players leave the play for a clearly better look and remember what worked against this defense.'],
+      ['free', 'Everyone reads and improvises. Great with smart players; with poor ones you get forced shots and forgotten plays.']];
+    sheet(h('h2', { text: def ? 'Defensive leash' : 'Offensive leash' }), h('p.muted.small', { text: 'How tightly your players stick to the call. Freedom helps smart players and hurts poor ones.' }),
+      opts.map(function (o) { return h('.box.tap' + (cur === o[0] ? '.on' : ''), { onclick: function () { if (def) { ui.call.free = o[0]; } else lsSet(key, o[0]); leashSheet(key, def); } }, h('h3', { text: LEASH_NAME[o[0]] }), h('p.small.muted', { text: o[1], style: 'margin:3px 0 0' })); }),
+      h('div', { style: 'margin-top:14px' }, btn('Done', function () { closeSheet(true); render(); })));
+  }
   function backupSheet() {
     var fb = fbGet(), fo = fbFocus(fb), ids = G.teams[ME];
     sheet(h('h2', { text: 'If the play breaks down' }), h('p.muted.small', { text: 'What your team runs when the play is stopped or ends without a shot. A shot from a drawn play is always a better shot than an improvised one.' }),
@@ -475,7 +492,7 @@
   function pickOf(base) { // the play as the engine and the record need it
     var perm = permFor(base), ids = G.teams[ME], play = C.remap(B.compile(base), perm), roles = (C.ROLES[base.id] || []).map(function (ro) { return tag(ids[perm[ro[0]]]); }).join(', '), fb = fbGet(), fo = fbFocus(fb);
     var ls = G.mode === 'chal' ? null : C.lateSpot(G);
-    return { play: play, pid: base.id, kind: C.kindOf(base), name: base.name + (roles ? ' (' + roles + ')' : ''), fb: { style: fb.style, focus: fo, need3: !!(ls && ls.final && ls.lead >= 3 && ui.need3) } };
+    return { play: play, pid: base.id, kind: C.kindOf(base), name: base.name + (roles ? ' (' + roles + ')' : ''), fb: { style: fb.style, focus: fo, need3: !!(ls && ls.final && ls.lead >= 3 && ui.shot === 'must3'), shot: ui.shot || 'best', free: ls2free('sl2.ofree') } };
   }
   function submitOff() {
     var pick = pickOf(findPlay(ui.pid)), seed = Math.floor(Math.random() * 1e9) + 1;
@@ -556,7 +573,7 @@
       late && call.late ? null : seg(C.SCHEMES, call.sch, function (v) { call.sch = v; }),
       late && call.late ? null : call.sch === 'man' ? seg(C.COVERS, call.cover, function (v) { call.cover = v; }) : zone ? seg(C.ZONES, call.zone, function (v) { call.zone = v; }) : null,
       h('p.hint', { text: note }),
-      h('.dkrow', zone ? null : dk('people', 'Matchups', matchSheet, 'Who guards who'), box1 ? dk('target', 'Chase', matchSheet, tag(theirs[call.chase])) : zone ? dk('people', 'Their five', matchSheet, 'Scouting') : dk('target', 'Take away', matchSheet, f ? (f.k === 'dbl' ? 'Double ' : f.k === 'deny' ? 'Deny ' : 'Sag off ') + tag(theirs[f.s]) : 'Nobody')),
+      h('.dkrow', zone ? null : dk('people', 'Matchups', matchSheet, 'Who guards who'), box1 ? dk('target', 'Chase', matchSheet, tag(theirs[call.chase])) : zone ? dk('people', 'Their five', matchSheet, 'Scouting') : dk('target', 'Take away', matchSheet, f ? (f.k === 'dbl' ? 'Double ' : f.k === 'deny' ? 'Deny ' : 'Sag off ') + tag(theirs[f.s]) : 'Nobody'), dk('flag', 'Leash', function () { leashSheet(null, true); }, LEASH_NAME[call.free || 'normal'])),
       btn('Set it', function () { sfx('whistle'); submitDef(); }, '.go')));
     setTimeout(function () { var ft = fitBoard(stage); if (zone && !(late && call.late)) { var pz = C.defPlan(call, mine), cz = {}; if (pz.zone.man) for (var jz in pz.zone.man) cz[jz] = tag(theirs[pz.zone.man[jz]]); B.zoneView(cv, pz.zone.spots, mine.map(tag), ft.w, cz, ft.depth, ft.noName); } else B.matchView(cv, theirs.map(tag), mine.map(tag), call.match, ft.w, ui.swap, ft.depth, ft.noName); }, 0);
   };
@@ -602,7 +619,7 @@
     if (g.pos >= g.total) { if (g.score[0] === g.score[1]) g.total += 2; else g.phase = 'final'; }
     return rep;
   }
-  function watch(rep, after) { ui.rep = rep; ui.after = after; ui.call = null; ui.need3 = null; go('watch'); }
+  function watch(rep, after) { ui.rep = rep; ui.after = after; ui.call = null; ui.shot = null; go('watch'); }
   function afterWatch() { if (G.mode === 'friend') { markSeen('rep', ui.rep.id); onDoc(net.doc, true); return; } route(); }
   function shotLine(rep) { // who took it and who was on him; the quality is on the meter above
     var r = rep.res, s = r.shot, ids = G.teams[0].concat(G.teams[1]), out = [];
