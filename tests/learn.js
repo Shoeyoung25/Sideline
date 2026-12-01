@@ -87,7 +87,7 @@ const SIZES = [[390, 800, 'phone'], [320, 568, 'small'], [844, 390, 'sideways']]
     // a lesson ends quietly when the player leaves it, and nothing from a practice game is saved
     await pg.evaluate(() => __sl.lesson('first')); await pg.waitForTimeout(300); await click('#hud .back'); await pg.waitForTimeout(400);
     const after = await pg.evaluate(() => ({ a: __sl.learn().active(), v: __sl.state().V, games: JSON.parse(localStorage.getItem('sl2.games') || '[]').length, log: JSON.parse(localStorage.getItem('sl2.log') || '[]').length, note: !!document.querySelector('.coach') }));
-    if (after.a || after.note || after.v !== 'learn') { bad++; console.log(tag + ': leaving a lesson did not end it cleanly ' + JSON.stringify(after)); }
+    if (after.a || after.note || after.v !== 'home') { /* started from Home, so Back goes Home */ bad++; console.log(tag + ': leaving a lesson did not end it cleanly ' + JSON.stringify(after)); }
     if (after.games || after.log) { bad++; console.log(tag + ': a practice game was saved into your games'); }
     await pg.evaluate(() => __sl.go('home')); await pg.waitForTimeout(300);
     const home = await pg.evaluate(() => ({ go: document.querySelector('.dock.home .btn.go').textContent, tile: [...document.querySelectorAll('.menu .dk')].map(e => e.textContent).join(' | ') }));

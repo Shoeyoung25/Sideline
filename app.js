@@ -997,7 +997,7 @@
   // Back (the browser's, or Android's inside the native app) works like the in-app Back: it closes a sheet, or goes up one screen.
   // One extra history entry is kept under every screen but Home, so Back never drops out of the game by surprise.
   var trap = false;
-  function armBack() { if (!window.history || !history.pushState) return; if (V !== 'home' && !trap) { try { history.pushState({ sl: 1 }, ''); trap = true; } catch (e) { /* sandboxed */ } } }
+  function armBack() { var hs = window.history; if (!hs || !hs.pushState) return; if (V !== 'home' && !trap) { try { hs.pushState({ sl: 1 }, ''); /* window.history: history() here is the list of finished games */ trap = true; } catch (e) { /* sandboxed */ } } }
   window.addEventListener('popstate', function () {
     trap = false;
     if ($('#overlay').classList.contains('show')) closeSheet();
