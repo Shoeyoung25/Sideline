@@ -12,7 +12,7 @@ description: Sideline's computer coach in coach.js: offense play choice, defensi
 4. **Anti-repeat**: a look just used, and scored on, is worth less.
 5. **Softmax pick**: tau 0.06 Normal, 0.03 Hard. Never take a pure argmin: humans read it.
 6. **Matchups**: `C.bestMatch` (5! permutations). Hard weights the attackers who have been scoring.
-7. **Late**: `C.lateSpot(G)`. Up 2 or 3 on the final possession: `late: 'no3'`, or Hard fouls up 3 against an elite shooter.
+7. **Late**: `C.lateSpot(G)`. Up 2 or 3 on the final possession: `late: 'no3'`. There is no foul-up-3 call.
 
 ## Offense (`C.aiOff`)
 - Each play's row in `C.TABLE`, weighted by the looks it expects (Hard reads the defense's recent calls), plus `fitBonus` for who fills the key roles against who guards them.

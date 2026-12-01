@@ -35,7 +35,7 @@ const OUT = process.argv[2] || '/tmp/shots'; fs.mkdirSync(OUT, { recursive: true
   await pg.evaluate('__sl.go("home")'); await pg.evaluate('__sl.ui.setup={lvl:2,n:5,teams:"deal"}; __sl.go("setup")'); await pg.locator('.foot .btn').click(); await wait(120); await pg.locator('.foot .btn').first().click(); await wait(120);
   await pg.evaluate('(function(){var G=__sl.state().G;G.pos=G.total-1;G.off=0;G.score=[20,23];__sl.go("off")})()'); await wait(300); await shot('late_offense');
   await pg.evaluate('__sl.run()'); await wait(300); await pg.evaluate('__sl.skip()'); await wait(400); await shot('late_offense_result');
-  await pg.evaluate('(function(){var G=__sl.state().G;G.phase="play";G.pos=G.total-1;G.off=1;G.score=[23,20];__sl.go("def")})()'); await wait(300); await pg.getByText('Foul', { exact: true }).click(); await wait(200); await shot('late_defense');
+  await pg.evaluate('(function(){var G=__sl.state().G;G.phase="play";G.pos=G.total-1;G.off=1;G.score=[23,20];__sl.go("def")})()'); await wait(300); await pg.getByText('No threes', { exact: true }).click(); await wait(200); await shot('late_defense');
   await pg.getByText('Set it').click(); await wait(2600); await shot('late_defense_watch'); await pg.evaluate('__sl.skip()'); await wait(400); await shot('late_defense_result');
   await pg.evaluate('__sl.next()'); await wait(300); await pg.screenshot({ path: OUT + '/late_final.png', fullPage: true });
   console.log(errs.length ? 'PAGE ERRORS:\n' + errs.slice(0, 8).join('\n') : 'No page errors.'); process.exitCode = errs.length ? 1 : 0; await b.close();

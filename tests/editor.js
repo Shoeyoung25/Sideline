@@ -1,0 +1,33 @@
+// The play drawing tool, driven with real pointer drags in headless Chromium: draw a handoff, dribble the taker on out of it,
+// and give the man who handed it off a screen. Serve the repo first: python3 -m http.server 8765. node tests/editor.js
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch(), pg = await (await b.newContext({ viewport: { width: 390, height: 800 } })).newPage(), errs = [];
+  pg.on('pageerror', e => errs.push(String(e))); await pg.route('**/*gstatic.com/firebasejs/**', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
+  await pg.goto('http://localhost:8765/index.html'); await pg.waitForFunction('window.Board && window.__sl'); await pg.waitForTimeout(600); // let the app finish its first render before the page is cleared for the test board
+  await pg.evaluate(() => {
+    document.body.innerHTML = '<div id="w" style="width:360px;position:fixed;left:10px;top:10px;background:#123"><canvas id="cv"></canvas></div>';
+    window.P = { setup: [[0, 30], [-18, 22], [18, 22], [-20, 6], [8, 19]], ball: 0, beats: [[{ k: 'pass', s: 0, to: 4 }, { k: 'mv', s: 0, x: -6, y: 24 }], []] };
+    window.ED = Board.editor(document.getElementById('cv'), window.P, { step: 2 });
+  });
+  async function drag(from, to, tool) {
+    await pg.evaluate(t => ED.tool(t), tool);
+    const pts = await pg.evaluate(([f, t]) => { const V = ED.view(), r = document.getElementById('cv').getBoundingClientRect(); return [[r.left + V.X(f[0]), r.top + V.Y(f[1])], [r.left + V.X(t[0]), r.top + V.Y(t[1])]]; }, [from, to]);
+    await pg.mouse.move(pts[0][0], pts[0][1]); await pg.mouse.down();
+    for (let i = 1; i <= 8; i++) await pg.mouse.move(pts[0][0] + (pts[1][0] - pts[0][0]) * i / 8, pts[0][1] + (pts[1][1] - pts[0][1]) * i / 8);
+    await pg.mouse.up();
+    return pg.evaluate(() => JSON.stringify(P.beats[1]));
+  }
+  let bad = 0; const out = [];
+  out.push('handoff: ' + await drag([-6, 24], [8, 19], 'ho'));          // 1 runs onto 5, who has the ball: a handoff
+  out.push('taker dribbles: ' + await drag([8, 19], [-3, 9], 'drv'));   // at the handoff spot, Dribble grabs the man who took it
+  out.push('giver screens: ' + await drag([8, 19], [-12, 14], 'scr'));  // and Screen grabs the man who gave it
+  console.log(out.join('\n'));
+  const bt = await pg.evaluate(() => P.beats[1]);
+  if (!bt.some(a => a.k === 'ho' && a.s === 4 && a.to === 0)) { bad++; console.log('OUT: no handoff from 5 to 1'); }
+  if (!bt.some(a => a.k === 'drv' && a.s === 0)) { bad++; console.log('OUT: the taker cannot dribble on'); }
+  if (!bt.some(a => (a.k === 'scr' || a.k === 'mv') && a.s === 4)) { bad++; console.log('OUT: the giver cannot screen or cut after the handoff'); }
+  await pg.screenshot({ path: (process.argv[2] || '/tmp/shots') + '/editor_handoff.png', clip: { x: 0, y: 0, width: 390, height: 420 } });
+  if (errs.length) { bad++; console.log('PAGE ERRORS:\n' + errs.join('\n')); }
+  console.log(bad ? bad + ' check(s) failed.' : 'All editor checks pass.'); process.exitCode = bad ? 1 : 0; await b.close();
+})();

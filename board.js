@@ -157,6 +157,7 @@
       if (a.k === 'opt') return;
       if (a.k === 'sh') { if (frac != null && frac < 0.9) return; var p = S0.end[a.s], x = V.X(p[0]), y = V.Y(p[1]); ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash([lw * 1.5, lw * 1.8]); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(V.X(0), V.Y(5.25)); ctx.stroke(); ctx.restore(); write(ctx, 'shot', (x + V.X(0)) / 2 + R, (y + V.Y(5.25)) / 2, R * 1.15, col); return; }
       var from = a.k === 'ho' ? S0.start[a.to] : (a.k === 'pass' ? S0.end[a.s] : S0.start[a.s]);
+      var hoT = bt.filter(function (b) { return b.k === 'ho' && b.to === a.s; })[0]; if (hoT && (a.k === 'drv' || a.k === 'lay')) from = S0.start[hoT.s]; // he dribbles on from where he took it
       if (a.k === 'pass') { var pre = bt.some(function (b) { return (b.k === 'drv' || b.k === 'lay') && b.s === a.s; }); from = pre ? S0.end[a.s] : S0.start[a.s]; }
       var pts = actPts(a, from, S0, V), kind = a.k === 'mv' ? 'cut' : a.k === 'lay' ? 'drv' : a.k === 'ho' ? 'cut' : a.k;
       stroke(ctx, trim(dense(pts), R * 1.1, a.k === 'pass' ? R * 1.2 : R * 0.2), kind, col, lw, bi * 31 + ai * 7 + 1, frac);
@@ -285,7 +286,7 @@
   B.compile = function (play, forDisplay) {
     var p = JSON.parse(JSON.stringify(play)), beats = [];
     p.beats.forEach(function (bt) {
-      var scr = bt.filter(function (a) { return a.k === 'scr'; }), rest = bt.filter(function (a) { return a.k !== 'scr'; });
+      var hoG = bt.filter(function (a) { return a.k === 'ho'; }).map(function (a) { return a.s; }), scr = bt.filter(function (a) { return a.k === 'scr' && hoG.indexOf(a.s) < 0; }), rest = bt.filter(function (a) { return !(a.k === 'scr' && hoG.indexOf(a.s) < 0); }); // the man handing off screens after the handoff, in the same step
       if (!forDisplay && scr.length && rest.length) { beats.push(scr); beats.push(rest); } else if (bt.length || forDisplay) beats.push(bt);
     });
     p.beats = beats;
@@ -302,7 +303,8 @@
     opt = opt || {}; var step = opt.step || 0, V = null, drag = null, api = {}, wCss = 340, sel = -1, anim = null;
     function st() { return states(play); }
     function holderIn(k) { var S = st(), hd = S[k - 1].ball; play.beats[k - 1].forEach(function (a) { if (a.k === 'pass') hd = a.to; }); return hd; }
-    function routeOf(k) { var bt = play.beats[step - 1] || []; return bt.filter(function (a) { return (a.k === 'ho' ? a.to : a.s) === k && a.k !== 'sh'; })[0] || null; }
+    function routeOf(k) { var bt = play.beats[step - 1] || [], L = bt.filter(function (a) { return (a.k === 'ho' ? a.to : a.s) === k && a.k !== 'sh'; }); return L.filter(function (a) { return a.k !== 'ho'; })[0] || L[0] || null; }
+    function hoIn(k) { return (play.beats[k - 1] || []).filter(function (a) { return a.k === 'ho'; })[0] || null; } // the handoff in this step, if any
     function draw() {
       if (anim) return; wCss = cv.parentNode.clientWidth || 340;
       var cp = B.compile(play, true), upto = step === play.beats.length && cp.beats.length > play.beats.length ? step + 1 : step, hi = {}; if (sel >= 0 && step > 0) hi[sel] = GO;
@@ -320,9 +322,14 @@
     cv.onpointerdown = function (e) {
       if (anim) return; var S = st()[Math.max(0, step === 0 ? 0 : step - 1)], px = at(e), k = hit(px, S); if (k < 0) { if (sel >= 0) { sel = -1; change(); } return; }
       try { cv.setPointerCapture(e.pointerId); } catch (x) { /* fine */ }
+      var hoA = step > 0 ? hoIn(step) : null;
+      if (hoA && k === hoA.s && (tool === 'drv' || tool === 'pass')) k = hoA.to; // at the handoff spot the Dribble tool grabs the man who took it; Screen or Cut grabs the man who gave it
       var has = step > 0 && holderIn(step) === k;
+      if (hoA && k === hoA.to) has = true; else if (hoA && k === hoA.s) has = false; // after the handoff the taker has the ball and the giver is free to screen or cut
+      if (hoA && k === hoA.s && (tool === 'drv' || tool === 'pass' || tool === 'cut')) setTool('scr');
       if (step > 0) { if (has && (tool === 'cut' || tool === 'scr')) setTool('drv'); else if (!has && (tool === 'drv' || tool === 'pass')) setTool('cut'); } // the tool follows who you grabbed
-      drag = { k: k, pts: [[V.X(S.pos[k][0]), V.Y(S.pos[k][1])]], moved: false, kind: tool === 'ho' ? 'cut' : tool, has: has, S: S, to: -1 }; e.preventDefault();
+      var sp0 = hoA && k === hoA.to ? S.pos[hoA.s] : S.pos[k]; // out of a handoff he starts where he took it
+      drag = { k: k, pts: [[V.X(sp0[0]), V.Y(sp0[1])]], moved: false, kind: tool === 'ho' ? 'cut' : tool, has: has, S: S, to: -1 }; e.preventDefault();
     };
     cv.onpointermove = function (e) {
       if (!drag) return; var px = at(e), l = drag.pts[drag.pts.length - 1], k;
@@ -343,6 +350,14 @@
       var end = d.pts[d.pts.length - 1], xy = clampXY(V.hx(end[0]), V.hy(end[1]));
       function dropBall() { for (j = bt.length - 1; j >= 0; j--) if (bt[j].k === 'pass' || bt[j].k === 'ho') bt.splice(j, 1); }
       function dropRoutes(k) { for (j = bt.length - 1; j >= 0; j--) if ((bt[j].k === 'ho' ? bt[j].to : bt[j].s) === k && bt[j].k !== 'pass' && bt[j].k !== 'sh') bt.splice(j, 1); }
+      var hoU = hoIn(step);
+      if (hoU && d.k === hoU.to && d.to >= 0 && tool !== 'ho') { msg('Add a step to pass after the handoff.'); change(); return; }
+      if (hoU && d.k === hoU.to && tool === 'drv') { // dribble on out of the handoff: keep the handoff, replace any earlier drive
+        for (j = bt.length - 1; j >= 0; j--) if (bt[j].s === d.k && (bt[j].k === 'drv' || bt[j].k === 'lay' || bt[j].k === 'mv' || bt[j].k === 'scr')) bt.splice(j, 1);
+        var ad = { k: 'drv', s: d.k, x: xy[0], y: xy[1] }, md = d.pts[Math.floor(d.pts.length / 2)], sd = d.pts[0];
+        if (Math.hypot(md[0] - (sd[0] + end[0]) / 2, md[1] - (sd[1] + end[1]) / 2) > V.s * 2.2) ad.w = [clampXY(V.hx(md[0]), V.hy(md[1]))];
+        bt.push(ad); sel = d.k; change(); return;
+      }
       if (tool === 'pass' || (tool === 'drv' && d.to >= 0)) { if (d.to < 0) { msg('Let go on a teammate to pass to him.'); change(); return; } dropBall(); bt.push({ k: 'pass', s: d.k, to: d.to }); sel = -1; change(); return; }
       if (tool === 'ho') {
         if (d.to < 0) { msg(d.has ? 'Let go on the teammate who takes the handoff.' : 'Drag him onto the man with the ball to take a handoff.'); change(); return; }
@@ -362,6 +377,7 @@
     api.kind = function (k) { var a = api.sel(); if (a && (a.k === 'mv' || a.k === 'scr')) { a.k = k; change(); } };
     api.erase = function () { var a = api.sel(), bt = play.beats[step - 1]; if (a) { bt.splice(bt.indexOf(a), 1); sel = -1; change(); } };
     api.removeStep = function () { if (step === 0) return; play.beats.splice(step - 1, 1); step = Math.min(step, play.beats.length); sel = -1; change(); };
+    api.view = function () { return V; }; // for the browser test
     api.endHolder = function () { var S = st(); return S[S.length - 1].ball; };
     // play it back on an empty floor, so the coach can see the timing before it counts
     api.walk = function (done) {
@@ -373,7 +389,11 @@
         ctx.clearRect(0, 0, wCss, B.size(wCss, 36)); court(ctx, V);
         for (k = 0; k <= bi; k++) drawBeat(ctx, V, cp, S, k, k < bi ? PRINT : GREY, Math.max(1.4, V.s * 0.3), V.s * 1.5);
         var ease = u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u);
-        for (k = 0; k < 5; k++) { var act = bt.filter(function (a) { return (a.k === 'ho' ? a.to : a.s) === k && a.x != null || (a.k === 'ho' && a.to === k); })[0]; P.push(along(path(act, A.pos[k], Z.pos[k]), ease)); }
+        for (k = 0; k < 5; k++) {
+          var hk = bt.filter(function (a) { return a.k === 'ho' && a.to === k; })[0], mk = bt.filter(function (a) { return a.s === k && a.k !== 'ho' && a.x != null; })[0], act = mk || hk;
+          if (hk && mk) { var hp0 = [A.pos[k]].concat(hk.w || [], [A.pos[hk.s]]), rest = (mk.w || []).concat([Z.pos[k]]); P.push(along(hp0.concat(rest), ease)); continue; } // into the handoff, then on with the ball
+          P.push(along(path(act, A.pos[k], Z.pos[k]), ease));
+        }
         var pass = bt.filter(function (a) { return a.k === 'pass'; })[0], ho = bt.filter(function (a) { return a.k === 'ho'; })[0], sh = bt.some(function (a) { return a.k === 'sh' || a.fin; }), bp;
         if (pass) { var moving = bt.some(function (a) { return a.s === pass.to && a.x != null; }) || bt.some(function (a) { return a.s === pass.s && (a.k === 'drv' || a.k === 'lay'); }), w0 = moving ? 0.55 : 0.05, pu = Math.max(0, Math.min(1, (u - w0) / 0.4)); bp = [P[pass.s][0] + (P[pass.to][0] - P[pass.s][0]) * pu, P[pass.s][1] + (P[pass.to][1] - P[pass.s][1]) * pu]; }
         else if (ho) bp = u < 0.9 ? P[ho.s] : P[ho.to]; else bp = P[A.ball];

@@ -93,7 +93,6 @@
     else { pd.style = 'man'; pd.cover = call.cover || 'drop'; pd.press = 'normal'; pd.help = 'help'; }
     if (f && f.s != null && call.sch !== 'zone') { if (f.k === 'dbl') pd.dbl = f.s; else if (f.k === 'deny') pd.pp[f.s] = 'deny'; else if (f.k === 'sag') pd.pp[f.s] = 'sag'; }
     if (call.late === 'no3') { pd.style = 'switch'; pd.cover = 'switch'; pd.zone = null; pd.dbl = null; for (var s0 = 0; s0 < 5; s0++) pd.pp[s0] = 'tight'; pd.noThree = true; } // switch everything and stay attached to shooters: a layup does not beat you
-    else if (call.late === 'foul') pd.foulUp = true;
     return pd;
   };
   C.callText = function (call, offIds) {
@@ -101,7 +100,6 @@
     if (call.sch === 'zone') { var Z = byId(C.ZONES, call.zone || 'z23'); t = Z.name + (Z.id === 'box1' ? '' : ' zone') + (Z.id === 'box1' && offIds ? ' on ' + C.P(offIds[call.chase || 0]).tag : ''); }
     else if (call.sch === 'man' && call.cover && call.cover !== 'drop') t += ' (' + byId(C.COVERS, call.cover).name.toLowerCase() + ')';
     if (call.late === 'no3') return 'No threes: switch everything';
-    if (call.late === 'foul') return 'Foul up three';
     if (f && f.s != null && call.sch !== 'zone' && offIds) t += ', ' + (f.k === 'dbl' ? 'doubled ' : f.k === 'deny' ? 'denied ' : 'sagged off ') + C.P(offIds[f.s]).tag;
     return t;
   };
@@ -132,7 +130,7 @@
   function simOf(G, seed, opt) {
     var sim = new E.Sim([G.teams[0].map(C.P), G.teams[1].map(C.P)], seed);
     sim.score = G.score.slice(); sim.hot = {}; if (G.hot) for (var k in G.hot) sim.hot[k] = G.hot[k];
-    sim.clutch = !!G.clutch; if (opt && opt.sharp) sim.sharp = opt.sharp; sim.begin(G.off);
+    sim.clutch = !!G.clutch; sim.lastOwn = !!G.total && G.pos >= G.total - 2; if (opt && opt.sharp) sim.sharp = opt.sharp; sim.begin(G.off);
     return sim;
   }
   C.STYLES = [{ id: 'motion', name: 'Motion', note: 'Pass, cut, screen away. Everyone touches it and the open man shoots.' }, { id: 'pnr', name: 'Pick and roll', note: 'Your go-to man gets a ball screen and makes the read.' },
@@ -148,9 +146,9 @@
     return po;
   };
   function outcome(sim, off, pre) {
-    var dn = sim.done, ls = sim.ftIntent || sim.lastShot || null, pts = sim.score[off] - pre, tr = sim.trace && sim.trace[0];
+    var dn = sim.done, ls = sim.ftShot || sim.lastShot || null, pts = sim.score[off] - pre, tr = sim.trace && sim.trace[0];
     var xp = !ls ? 0 : ls.foul ? (ls.and1 ? ls.pts + ls.xpf : ls.xpf) : ls.pm * (ls.type === 'three' ? 3 : 2); // what the final look was worth on average: the part of the result that was the call, not the luck
-    return { pts: pts, type: dn.type, label: dn.label || '', who: ls ? ls.i : -1, xp: Math.round(xp * 100) / 100, shot: ls ? { type: ls.type, pm: Math.round(ls.pm * 100), d1: Math.round(ls.d1 * 10) / 10, by: ls.by, foul: !!ls.foul, and1: !!ls.and1, intent: !!ls.intent, fta: ls.fta || 0, ftm: ls.ftm || 0 } : null,
+    return { pts: pts, type: dn.type, label: dn.label || '', who: ls ? ls.i : -1, xp: Math.round(xp * 100) / 100, shot: ls ? { type: ls.type, pm: Math.round(ls.pm * 100), d1: Math.round(ls.d1 * 10) / 10, by: ls.by, foul: !!ls.foul, and1: !!ls.and1, tank: !!ls.tank, fta: ls.fta || 0, ftm: ls.ftm || 0 } : null,
       why: tr && tr.why ? tr.why : '', score: sim.score.slice(), hot: sim.hot || {} };
   }
   // quick version for the computer coach's thinking: no recording
@@ -176,9 +174,9 @@
   // ---------- the computer coach ----------
   // lvl 0 easy, 1 normal, 2 hard. It never sees the call you are making now: only the rosters and what you have already done.
   // What each play is worth against each look, in points per possession. Measured with matrix.js (900 possessions a cell, random teams).
-  C.TABLE = { hpnr: [1.11, 1.13, 1.05, 1.24, 1.25, 1.24, 1.22, 0.95], ppop: [1.04, 1.10, 1.06, 0.99, 1.04, 1.11, 1.09, 1.12], horns: [1.04, 1.10, 1.27, 1.29, 1.17, 1.31, 1.17, 1.03], pin: [1.17, 1.17, 1.17, 0.97, 1.22, 1.17, 1.04, 1.13], flare: [1.14, 1.14, 1.14, 0.89, 0.98, 0.91, 0.98, 0.88], dho: [1.25, 1.14, 1.13, 1.26, 1.16, 1.17, 1.01, 1.10], weave: [1.16, 1.13, 1.07, 1.16, 1.08, 1.14, 1.06, 1.05], gng: [1.19, 1.19, 1.19, 1.19, 0.97, 0.89, 0.92, 1.14], back: [1.22, 1.22, 1.22, 1.22, 0.90, 1.01, 0.93, 1.16], post: [1.15, 1.15, 1.15, 1.15, 1.02, 1.09, 0.93, 1.06], iso: [1.03, 1.03, 1.03, 0.99, 1.11, 1.01, 1.02, 0.98], dnk: [1.04, 1.04, 1.04, 1.06, 1.04, 1.04, 0.96, 1.13] };
-  var KTAB = { pnr: [1.06, 1.11, 1.13, 1.17, 1.15, 1.22, 1.16, 1.03], screen: [1.15, 1.15, 1.15, 0.93, 1.10, 1.04, 1.01, 1.00], drive: [1.12, 1.08, 1.07, 1.12, 1.10, 1.09, 1.01, 1.06], cut: [1.21, 1.21, 1.21, 1.21, 0.94, 0.95, 0.93, 1.15], post: [1.15, 1.15, 1.15, 1.15, 1.02, 1.09, 0.93, 1.06] };
-  var BASE = [1.13, 1.13, 1.13, 1.12, 1.08, 1.09, 1.03, 1.06];
+  C.TABLE = { hpnr: [1.25, 1.26, 1.17, 1.34, 1.31, 1.30, 1.32, 1.18], ppop: [1.18, 1.23, 1.25, 1.26, 1.24, 1.33, 1.34, 1.17], horns: [1.23, 1.17, 1.37, 1.25, 1.30, 1.39, 1.28, 1.24], pin: [1.24, 1.24, 1.24, 1.02, 1.25, 1.16, 1.03, 1.15], flare: [1.12, 1.12, 1.12, 0.93, 1.08, 0.95, 0.96, 0.93], dho: [1.31, 1.18, 1.26, 1.35, 1.33, 1.33, 1.20, 1.24], weave: [1.18, 1.19, 1.05, 1.16, 1.08, 1.16, 1.08, 1.10], gng: [1.31, 1.31, 1.31, 1.31, 1.02, 1.01, 0.97, 1.26], back: [1.36, 1.36, 1.36, 1.36, 0.98, 1.11, 1.01, 1.31], post: [1.21, 1.21, 1.21, 1.21, 1.17, 1.13, 1.12, 1.26], iso: [0.97, 0.97, 0.97, 0.96, 1.05, 1.01, 1.06, 1.04], dnk: [1.07, 1.07, 1.07, 1.07, 1.04, 1.03, 0.99, 1.18] };
+  var KTAB = { pnr: [1.22, 1.22, 1.26, 1.28, 1.28, 1.34, 1.31, 1.20], screen: [1.18, 1.18, 1.18, 0.98, 1.17, 1.05, 0.99, 1.04], drive: [1.13, 1.10, 1.09, 1.14, 1.12, 1.13, 1.08, 1.14], cut: [1.33, 1.33, 1.33, 1.33, 1.00, 1.06, 0.99, 1.29], post: [1.21, 1.21, 1.21, 1.21, 1.17, 1.13, 1.12, 1.26] };
+  var BASE = [1.20, 1.19, 1.20, 1.19, 1.15, 1.16, 1.11, 1.17];
   // what kind of play a drawn play is, so the computer can react to it the way it reacts to the playbook
   C.kindOf = function (play) {
     if (C.KIND[play.id]) return C.KIND[play.id];
@@ -245,7 +243,7 @@
     if (call.sch !== 'zone' && foci.length && rand() < (lvl === 2 ? 0.75 : 0.45)) call.focus = pts[star] >= 5 || rand() < 0.5 ? foci[0] : foci[foci.length - 1];
     // the last possession, ahead: take the three away. Up three, a hard coach fouls when they have a shooter who can tie it
     var ls = C.lateSpot(G);
-    if (ls.final && ls.lead >= 2 && ls.lead <= 3) { var bs = 0; O.forEach(function (p) { bs = Math.max(bs, p.c.sht); }); call.late = ls.lead === 3 && lvl === 2 && bs >= 88 ? 'foul' : 'no3'; if (call.late === 'no3') { call.focus = null; } }
+    if (ls.final && ls.lead >= 2 && ls.lead <= 3) { call.late = 'no3'; call.focus = null; }
     return call;
   };
   // what the computer falls back on when its play is stopped

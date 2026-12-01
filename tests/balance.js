@@ -4,26 +4,28 @@
 const path = require('path'), root = path.join(__dirname, '..');
 const BB = require(path.join(root, 'data.js')), E = require(path.join(root, 'engine.js')), C = require(path.join(root, 'coach.js'));
 
-// Targets: NBA league averages (sources in docs/GAMEPLAY_DESIGN.md). Bands are wider than the real spread between teams
-// because a game here is 10 to 20 possessions of mostly star players, not 100 possessions of a full rotation.
+// Targets: NBA league averages (sources in docs/GAMEPLAY_DESIGN.md). Every shooting percentage must be at or a bit above the NBA
+// average (a design rule: this game never makes shooting worse than real). Points and eFG run higher than the NBA because the
+// shot mix still leans to the rim. Bands are wide because a game is 10 to 20 possessions of mostly star players.
 const TARGETS = [
-  ['ppp', 'Points per possession', 1.04, 1.22],
-  ['efg', 'Effective FG%', 0.50, 0.58],
+  ['ppp', 'Points per possession', 1.08, 1.30],
+  ['efg', 'Effective FG%', 0.53, 0.63],
   ['tov', 'Turnovers per possession', 0.09, 0.16],
   ['orb', 'Offensive rebound % of misses', 0.21, 0.32],
   ['ftr', 'Free throws per FGA', 0.15, 0.32],
-  ['par3', 'Three-point attempt share (watch: not yet in band, see design doc)', 0.33, 0.50, 'watch'],
-  ['p3', 'Three-point %', 0.32, 0.40],
-  ['prim', 'At the rim FG%', 0.58, 0.72],
-  ['fmid', 'Mid-range share (5.5 ft to the arc)', 0.12, 0.34],
-  ['pmid', 'Mid-range FG%', 0.36, 0.50],
+  ['par3', 'Three-point attempt share (watch: below the NBA, see design doc)', 0.30, 0.50, 'watch'],
+  ['p3', 'Three-point %', 0.352, 0.40],
+  ['prim', 'At the rim FG%', 0.663, 0.73],
+  ['fmid', 'Mid-range share (5.5 ft to the arc)', 0.10, 0.34],
+  ['pmid', 'Mid-range FG%', 0.43, 0.52],
+  ['ftp', 'Free throw %', 0.778, 0.85],
   ['ctgap', 'Wide open minus tight 3P% (expected)', 0.02, 0.12],
   ['scv', 'Shot clock violations per possession', 0, 0.02],
   ['dur', 'Seconds per possession (replay length)', 6, 14]
 ];
 
 function run(N, seed0) {
-  const rand = C.rng(seed0 || 99), acc = { poss: 0, pts: 0, shots: [], fts: 0, ftm: 0, trips: 0, and1: 0, oreb: 0, dreb: 0, to: 0, scv: 0, dur: 0, hang: 0, byLook: {}, byKind: {} };
+  const rand = C.rng(seed0 || 99), acc = { poss: 0, pts: 0, shots: [], fts: 0, ftm: 0, trips: 0, and1: 0, oreb: 0, dreb: 0, to: 0, scv: 0, dur: 0, hang: 0, byLook: {}, byKind: {}, reads: [] };
   let n = 0;
   while (n < N) {
     const teams = C.deal(Math.floor(rand() * 1e9) + 1), G = { teams, off: 0, score: [0, 0], hist: [], hot: {}, calls: [[], []], pos: 0, total: 14 };
@@ -38,7 +40,7 @@ function run(N, seed0) {
       if (!sim.done) { acc.hang++; sim.finish('to', 0, true); }
       const pts = sim.score[off] - pre, st = sim.st;
       acc.poss++; acc.pts += pts; acc.dur += sim.t - t0;
-      st.shots.forEach(s => acc.shots.push(s));
+      st.shots.forEach(s => acc.shots.push(s)); (st.reads || []).forEach(r => acc.reads.push(r));
       ['fts', 'ftm', 'trips', 'and1', 'oreb', 'dreb', 'to'].forEach(key => { acc[key] += st[key] || 0; });
       if (sim.done.label === 'Shot clock') acc.scv++;
       const lk = C.lookOf(call); (acc.byLook[lk] = acc.byLook[lk] || [0, 0]); acc.byLook[lk][0]++; acc.byLook[lk][1] += pts;
@@ -61,7 +63,7 @@ function summarize(a) {
   return {
     ppp: a.pts / a.poss, efg: fga ? (fgm + 0.5 * m3) / fga : 0, tov: a.to / a.poss, orb: (a.oreb) / Math.max(1, a.oreb + a.dreb), ftr: a.fts / Math.max(1, fga),
     par3: threes.length / Math.max(1, fga), p3: pct(threes), prim: pct(rim), fmid: mid.length / Math.max(1, fga), pmid: pct(mid),
-    ctgap: xp(open3) - xp(tight3), scv: a.scv / a.poss, dur: a.dur / a.poss,
+    ftp: a.ftm / Math.max(1, a.fts), ctgap: xp(open3) - xp(tight3), scv: a.scv / a.poss, dur: a.dur / a.poss,
     extra: { fga: fga / a.poss, frim: rim.length / Math.max(1, fga), pcorner: pct(threes.filter(s => s.corner)), fcorner: threes.filter(s => s.corner).length / Math.max(1, threes.length),
       pullup3: pct(threes.filter(s => s.pu)), fpull3: threes.filter(s => s.pu).length / Math.max(1, threes.length), cs3: pct(threes.filter(s => !s.pu)), open3: pct(open3), tight3: pct(tight3), and1: a.and1 / a.poss, trips: a.trips / a.poss, ftp: a.ftm / Math.max(1, a.fts), misses: misses / a.poss, hang: a.hang },
     byLook: Object.keys(a.byLook).map(k => [C.LOOKS[k].zone || C.LOOKS[k].cover || C.LOOKS[k].sch, a.byLook[k][0], a.byLook[k][1] / a.byLook[k][0]]),

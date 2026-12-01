@@ -436,7 +436,7 @@
     var nameIn = h('input.txt', { value: p.name, maxlength: 22, style: 'font-size:17px;letter-spacing:0;text-transform:none', oninput: function () { p.name = this.value; } });
     var stepsEl = h('.chips'), toolsEl = h('div'), cv = h('canvas'), wrap = h('.stage.fit', cv), say = h('p', { style: 'min-height:42px;margin:12px 2px 0;font-weight:600' }), ctxEl = h('div', { style: 'min-height:40px' }), finEl = h('div'), msgEl = h('.banner', { style: 'min-height:18px;margin:6px 2px 0' });
     var TOOLS = [['cut', 'Cut'], ['scr', 'Screen'], ['drv', 'Dribble'], ['pass', 'Pass'], ['ho', 'Handoff']];
-    var HELP = { cut: 'Drag from a player without the ball to where he runs.', scr: 'Drag from a player to where he sets the screen. Screens are set before anyone else in the step moves.', drv: 'Drag from the man with the ball to where he dribbles.', pass: 'Drag from the man with the ball onto a teammate, or onto the spot the teammate is cutting to.', ho: 'Drag a teammate onto the man with the ball. He takes it as he runs past.' };
+    var HELP = { cut: 'Drag from a player without the ball to where he runs.', scr: 'Drag from a player to where he sets the screen. Screens are set before anyone else in the step moves.', drv: 'Drag from the man with the ball to where he dribbles.', pass: 'Drag from the man with the ball onto a teammate, or onto the spot the teammate is cutting to.', ho: 'Drag a teammate onto the man with the ball. He takes it as he runs past. Then drag him again to dribble on, and drag the man who handed it off to screen or cut. Left alone, he screens for him and then rolls or pops.' };
     function chip(txt, on, fn, ic) { return h('button.chip' + (on ? '.on' : ''), { onclick: fn }, ic ? svg(NOTE[ic]) : null, txt); }
     function refresh(api) {
       var k = api.step(), a = api.sel(), tool = api.tool(); ui.drawStep = k; stepsEl.innerHTML = ''; ctxEl.innerHTML = ''; finEl.innerHTML = ''; toolsEl.innerHTML = '';
@@ -479,9 +479,9 @@
     var cv = h('canvas'), stage = h('.stage', cv, h('.tl', h('span.pill.dark', { text: C.callText(call, theirs) })), h('.bl', hst ? h('span.pill.soft', { text: 'Last: ' + who(hst.off) + (hst.pts ? ' scored ' + hst.pts : ' came up empty') + (hst.off !== ME ? ' with ' + hst.name : '') }) : null));
     function seg(list, val, fn) { return h('.seg', list.map(function (s) { return h('button' + (val === s.id ? '.on' : ''), { text: s.name, onclick: function () { fn(s.id); buzz(); render(); } }); })); }
     var note = call.sch === 'man' ? C.byId(C.COVERS, call.cover).note : zone ? C.byId(C.ZONES, call.zone).note : C.byId(C.SCHEMES, call.sch).note;
-    var ls = C.lateSpot(G), late = ls.final && ls.lead >= 2 && ls.lead <= 3, lopts = [{ id: '', name: 'Straight' }, { id: 'no3', name: 'No threes' }].concat(ls.lead === 3 ? [{ id: 'foul', name: 'Foul' }] : []);
+    var ls = C.lateSpot(G), late = ls.final && ls.lead >= 2 && ls.lead <= 3, lopts = [{ id: '', name: 'Straight' }, { id: 'no3', name: 'No threes' }];
     if (!late) delete call.late;
-    if (call.late) note = call.late === 'foul' ? 'Two free throws, not a tying three. Risks: a three-shot foul, or a rebound off a missed free throw.' : 'Switch everything, stay glued to shooters. A two ' + (ls.lead === 3 ? 'only cuts it to one.' : 'only ties it.');
+    if (call.late) note = 'Switch everything, stay glued to shooters. A two ' + (ls.lead === 3 ? 'only cuts it to one.' : 'only ties it.');
     add(sc, stage, h('.dock', late ? h('.seg.late', lopts.map(function (o) { return h('button' + ((call.late || '') === o.id ? '.on' : ''), { text: o.name, onclick: function () { call.late = o.id || null; buzz(); render(); } }); })) : null,
       late && call.late ? null : seg(C.SCHEMES, call.sch, function (v) { call.sch = v; }),
       late && call.late ? null : call.sch === 'man' ? seg(C.COVERS, call.cover, function (v) { call.cover = v; }) : zone ? seg(C.ZONES, call.zone, function (v) { call.zone = v; }) : null,
@@ -538,7 +538,7 @@
     var r = rep.res, s = r.shot, ids = G.teams[0].concat(G.teams[1]), out = [];
     if (r.why) out.push('The play broke down: ' + r.why + '.');
     if (r.type === 'to') out.push((r.label === 'Steal' ? 'Stolen' : r.label === 'Shot clock' ? 'The shot clock ran out' : r.label || 'Turnover') + '.');
-    else if (s && s.intent) out.push('Fouled on purpose' + (s.by ? ' by ' + s.by : '') + ': ' + s.ftm + ' of ' + s.fta + ' free throws' + (r.pts > s.ftm ? ', then a putback.' : '.'));
+    else if (s && s.foul && s.tank) out.push(tag(ids[r.who]) + ' was fouled' + (s.by ? ' by ' + s.by : '') + (s.and1 ? ', scored through it' : '') + (s.fta > 1 ? ', made ' + s.ftm + ' of ' + (s.fta - 1) + ',' : '') + ' and missed the last free throw on purpose' + (r.pts > (s.and1 ? s.pts : 0) + s.ftm ? ', and his team scored again off the rebound.' : '. The rebound did not come back.'));
     else if (s && s.and1) out.push(tag(ids[r.who]) + ' scored through the foul' + (s.by ? ' by ' + s.by : '') + (s.ftm ? ' and made the free throw.' : ', missed the free throw.'));
     else if (s && s.foul) out.push(tag(ids[r.who]) + ' was fouled' + (s.by ? ' by ' + s.by : '') + (s.type === 'three' ? ' on a three' : '') + ': ' + s.ftm + ' of ' + s.fta + ' free throws.');
     else if (s) out.push(tag(ids[r.who]) + (s.foul ? ' was fouled' : s.type === 'three' ? ' from three' : s.type === 'rim' ? ' at the rim' : s.type === 'short' ? ' in the paint' : ' from mid-range') + (s.foul ? (s.by ? ' by ' + s.by : '') + '.' : s.d1 >= 6 ? ', nobody near him.' : s.by ? (s.d1 < 3.2 ? ', ' + s.by + ' right on him.' : ', ' + s.by + ' closing late.') : '.'));
