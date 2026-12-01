@@ -27,6 +27,15 @@ description: Rules for any player-facing change in Sideline (app.js, board.js, i
 - Accessibility: `h()` makes any non-button with `onclick` a button (role, tab stop, Enter and Space). `ariaState` keeps `aria-pressed` in step with `.on`. Sheets are modal dialogs (focus in, Escape, focus back, `#app` inert). `say()` speaks results through the `#say` live region. Give every new court canvas an `aria-label`; unlabeled canvases are hidden from screen readers. Double-tap zoom is off on every element (`touch-action: manipulation`).
 - `tests/games.js` covers all of this, including keyboard-only use.
 
+## Beta review rules (Dec 1 2026, tests/beta.js)
+- **Double taps never reach the next screen.** `changed()` marks the spot of a tap that changed the screen (render(true), a sheet opening, the result appearing); a click within 350 ms and 40 px of it is dropped. Keyboard presses always go through. Tests that click the same spot twice on purpose wait 400 ms.
+- **Back stays in the app.** `armBack()` keeps one history entry under every screen but Home; `popstate` closes a sheet or presses the in-app Back. Use `window.history`: `history()` in app.js is the finished-games list.
+- **A trip is never lost.** `G.unseen` holds the replay until Next; Continue after a reload or Home plays it first.
+- **Redraws keep keyboard focus** (`focusKey`/`refocus`); Ctrl or Cmd + Enter presses the screen's orange button.
+- **No network at boot.** Firebase loads after the game is up (`window.sidelineFb`, `needDb`); the version check times out at 2.5 s; Archivo ships in `fonts/`. Invite links use `HOME_URL` off http(s) (inside the native app). Haptics go through `haptic()` (Capacitor Haptics when present).
+- New first games default to dealt teams; the last settings are kept in `sl2.setup`.
+- Every bug fixed gets a check in `tests/beta.js`; `tests/fuzz.js` fuzzes the game loop (400 games in ~30 s).
+
 ## Lessons (Dec 1 2026, replaced the Tour)
 - `learn.js` holds `BB.LESSONS` (eight walk-throughs: first play, spots, draw, edit, shot call and leash, defense, auction, your games and friends) and `BB.Learn`, the runner. Each lesson runs in a practice game (`G.mode = 'learn'`, dealt teams, 3 trips each, never saved) or opens a screen, and a navy note points at the real control with an orange ring.
 - A step is data: `t` (selector or finder), `say`, `doit` + `wait` (waits for the player), `next`, `enter`, `v`. A new control gets a new step in the lesson it belongs to; new defense controls go in `defense`.
