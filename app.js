@@ -306,7 +306,7 @@
     function scorers(t) { var pts = [0, 0, 0, 0, 0]; g.hist.forEach(function (x) { if (x.off === t && x.whoSlot >= 0) pts[x.whoSlot] += x.pts; }); return g.teams ? g.teams[t].map(function (pid, i) { return [tag(pid), pts[i]]; }).filter(function (x) { return x[1] > 0; }).sort(function (x, y) { return y[1] - x[1]; }) : []; }
     var rec = { id: id, mode: g.mode, opp: opp, code: g.mode === 'friend' ? code : null, lvl: g.lvl, n: g.n, deal: !!g.deal, at: g.at || null, end: Date.now(), score: [a, b],
       res: g.ended ? 'ended' : a > b ? 'win' : a < b ? 'loss' : 'tie', endedBy: g.ended ? (g.ended.by === me ? 'you' : 'them') : null, trips: g.hist.map(function (x) { return [x.off === me ? 1 : 0, x.pts]; }),
-      sc: [scorers(me), scorers(1 - me)], five: g.teams ? [g.teams[me].map(tag), g.teams[1 - me].map(tag)] : null };
+      sc: [scorers(me), scorers(1 - me)], bx: g.teams && g.hist.some(function (x) { return x.bx; }) ? [boxRows(g, me), boxRows(g, 1 - me)] : null, five: g.teams ? [g.teams[me].map(tag), g.teams[1 - me].map(tag)] : null };
     var L = history().filter(function (r) { return r.id !== id; }); L.unshift(rec); lsSet('sl2.log', L.slice(0, MAXLOG));
   }
   function route() { // where a game in this state belongs
@@ -611,7 +611,7 @@
     g.clutch = !!g.total && g.pos >= g.total - 2 && Math.abs(g.score[0] - g.score[1]) <= 5;
     var res = C.run(g, C.offPlan(pick.play, g, opt.noRead, pick.fb), opt.pd || C.defPlan(call, g.teams[1 - g.off]), seed, opt), dtxt = call ? C.callText(call, g.teams[g.off]) : '';
     var rep = { id: g.pos + ':' + seed, off: g.off, pos: g.pos, pre: g.score.slice(), res: res, pname: pick.name, dtxt: dtxt };
-    g.hist.push({ off: g.off, pid: pick.pid, kind: pick.kind, name: pick.name, dtxt: dtxt, pts: res.pts, xp: res.xp || 0, st: res.type === 'to' ? 'to' : res.shot ? (res.shot.foul ? 'ft' : res.shot.type) : '', whoSlot: res.who >= 0 ? res.who % 5 : -1, sch: call ? call.sch : '', look: call ? C.lookOf(call) : -1 }); if (g.hist.length > 40) g.hist.shift();
+    g.hist.push({ bx: res.bx || [], off: g.off, pid: pick.pid, kind: pick.kind, name: pick.name, dtxt: dtxt, pts: res.pts, xp: res.xp || 0, st: res.type === 'to' ? 'to' : res.shot ? (res.shot.foul ? 'ft' : res.shot.type) : '', whoSlot: res.who >= 0 ? res.who % 5 : -1, sch: call ? call.sch : '', look: call ? C.lookOf(call) : -1 }); if (g.hist.length > 40) g.hist.shift();
     if (opt.keep) return rep;
     g.score = res.score; g.hot = res.hot;
     if (call) { g.calls = g.calls || [[], []]; g.calls[1 - g.off].push(call); if (g.calls[1 - g.off].length > 4) g.calls[1 - g.off].shift(); }
@@ -628,9 +628,12 @@
     else if (s && s.foul && s.tank) out.push(tag(ids[r.who]) + ' was fouled' + (s.by ? ' by ' + s.by : '') + (s.and1 ? ', scored through it' : '') + (s.fta > 1 ? ', made ' + s.ftm + ' of ' + (s.fta - 1) + ',' : '') + ' and missed the last free throw on purpose' + (r.pts > (s.and1 ? s.pts : 0) + s.ftm ? ', and his team scored again off the rebound.' : '. The rebound did not come back.'));
     else if (s && s.and1) out.push(tag(ids[r.who]) + ' scored through the foul' + (s.by ? ' by ' + s.by : '') + (s.ftm ? ' and made the free throw.' : ', missed the free throw.'));
     else if (s && s.foul) out.push(tag(ids[r.who]) + ' was fouled' + (s.by ? ' by ' + s.by : '') + (s.type === 'three' ? ' on a three' : '') + ': ' + s.ftm + ' of ' + s.fta + ' free throws.');
-    else if (s) out.push(tag(ids[r.who]) + (s.foul ? ' was fouled' : s.type === 'three' ? ' from three' : s.type === 'rim' ? ' at the rim' : s.type === 'short' ? ' in the paint' : ' from mid-range') + (s.foul ? (s.by ? ' by ' + s.by : '') + '.' : s.d1 >= 6 ? ', nobody near him.' : s.by ? (s.d1 < 3.2 ? ', ' + s.by + ' right on him.' : ', ' + s.by + ' closing late.') : '.'));
+    else if (s) { var op = openOf(s); out.push(tag(ids[r.who]) + (s.type === 'three' ? ' from three' : s.type === 'rim' ? ' at the rim' : s.type === 'short' ? ' in the paint' : ' from mid-range') + (op >= 85 ? (s.nr && s.dr != null && s.dr < 5 ? ', wide open: ' + s.nr + ' was beaten and could not get there.' : ', wide open. Nobody near him.') : !s.by ? '.' : op >= 55 ? ', open: ' + s.by + ' closing out late.' : op >= 30 ? ', contested by ' + s.by + '.' : ', smothered: ' + s.by + ' right on him.')); }
     return out.join(' ');
   }
+  // openness, what you can see: 0 smothered to 100 nobody can reach it (older replays only kept the contest distance)
+  function openOf(s) { return s.op != null ? s.op : Math.round(Math.max(0, Math.min(1, (s.d1 - 1.5) / 4.5)) * 100); }
+  function openWord(o) { return o >= 85 ? 'Wide open' : o >= 55 ? 'Open' : o >= 30 ? 'Contested' : 'Smothered'; }
   VIEWS.watch = function (sc, hud) {
     var rep = ui.rep, r = rep.res, ids = G.teams[0].concat(G.teams[1]), names = ids.map(tag), fast = ls('sl2.fast', false), mineOff = rep.off === ME;
     hudGame(hud, mineOff ? 'Your ball' : 'Their ball'); sc.classList.add('scene');
@@ -653,8 +656,8 @@
       var sh = r.shot, sl = shotLine(rep), three = sh && sh.type === 'three';
       var sA = rep.pre[ME] + (mineOff ? r.pts : 0), sB = rep.pre[1 - ME] + (mineOff ? 0 : r.pts); say(txt + '. ' + (sl || '') + (G.mode === 'chal' ? '' : ' Score: you ' + sA + ', ' + who(1 - ME) + ' ' + sB + '.')); var sbw = $('#hud .sbw'); if (sbw) sbw.setAttribute('aria-label', 'Score: you ' + sA + ', ' + who(1 - ME) + ' ' + sB);
       prog(1); dock.classList.remove('live'); dock.innerHTML = ''; add(dock, vs); feed.innerHTML = ''; feed.classList.remove('cut'); feed.classList.add('still');
-      add(dock, h('.result', { style: 'margin:0' }, sh && !sh.foul ? [h('.q', h('b', { text: sh.pm + '%' }), h('span', { style: 'color:' + (sh.pm >= (three ? 35 : 50) ? 'var(--green)' : 'var(--red)'), text: three ? (sh.pm >= 42 ? 'Great look' : sh.pm >= 35 ? 'Good look' : sh.pm >= 29 ? 'Tough shot' : 'Bad shot') : (sh.pm >= 62 ? 'Great look' : sh.pm >= 50 ? 'Good look' : sh.pm >= 40 ? 'Tough shot' : 'Bad shot') }), h('span.muted', { style: 'font-weight:500', text: (three ? 'three' : sh.type === 'rim' ? 'at the rim' : sh.type === 'short' ? 'in the paint' : 'mid-range') + (r.xp != null ? ' · worth ' + r.xp.toFixed(1) + ' pts' : '') })),
-        h('.track', h('i', { style: 'left:calc(' + Math.max(2, Math.min(98, Math.round(30 + (three ? (sh.pm - 29) / 6 : (sh.pm - 40) / 10) * 20))) + '% - 2px)' }))] : h('.q', h('b', { text: txt })), sl ? h('p', { text: sl }) : null),
+      add(dock, h('.result', { style: 'margin:0' }, sh && !sh.foul ? [h('.q', h('b.ow', { text: openWord(openOf(sh)) }), h('span.muted', { style: 'font-weight:500', text: three ? 'three' : sh.type === 'rim' ? (r.label === 'dunk' ? 'dunk' : 'at the rim') : sh.type === 'short' ? 'in the paint' : 'mid-range' })),
+        h('.track.open', { role: 'img', 'aria-label': 'Openness ' + openOf(sh) + ' out of 100' }, h('i', { style: 'left:calc(' + Math.max(2, Math.min(98, openOf(sh))) + '% - 3px)' }))] : h('.q', h('b', { text: txt })), sl ? h('p', { text: sl }) : null),
         tline, feed, h('.dkrow', h('div', { style: 'flex:0 0 96px;display:flex' }, dk('again', 'Replay', function () { render(); })), h('div', { style: 'flex:1' }, btn(G.mode === 'chal' ? 'Continue' : G.phase === 'final' && G.mode !== 'friend' ? 'Final score' : 'Next', function () { var a = ui.after; ui.after = null; if (a) a(); }, '.go'))));
       if (dock.classList.contains('grow')) { r.log.forEach(function (l) { logLine(l[1], l[2]); }); } else feed.remove(); // the whole story under the verdict, when there is room for it
     }
@@ -676,14 +679,23 @@
     if (!ui.finalSfx) { ui.finalSfx = 1; sfx('buzzer'); if (!G.ended) { setTimeout(function () { sfx(won ? 'win' : a === b ? 'good' : 'bad'); }, 650); if (won) confetti(); } say((G.ended ? 'Game ended. ' : won ? 'You win. ' : a === b ? 'Tied. ' : 'You lose. ') + 'You ' + a + ', ' + who(1 - ME) + ' ' + b + '.'); }
     add(sc, h('.fin', h('h1.stamp' + (won ? '.win' : ''), { text: G.ended ? 'Ended early' : won ? 'You win' : a === b ? 'Tied' : 'You lose' }), h('.bigsb', h('div.me', h('small', { text: 'You' }), h('b', { text: a })), h('div', h('small', { text: who(1 - ME) }), h('b', { text: b }))),
       G.ended ? h('p', { text: (G.ended.by === ME ? 'You ended this game' : 'The other coach ended this game') + (G.hist.length ? ' after ' + G.hist.length + ' trip' + (G.hist.length === 1 ? '' : 's') + '.' : ' before tip-off.') }) : null, tripStrip(tripsOf(G, ME), who(1 - ME))));
-    // who scored
-    if (G.teams && G.hist.length) [ME, 1 - ME].forEach(function (t) { var pts = [0, 0, 0, 0, 0]; G.hist.forEach(function (x) { if (x.off === t && x.whoSlot >= 0) pts[x.whoSlot] += x.pts; });
-      add(sc, h('.sec', h('h3', { text: t === ME ? 'Your scorers' : 'Theirs' }), h('.box', pts.some(function (v) { return v > 0; }) ? G.teams[t].map(function (pid, i) { return [pid, pts[i]]; }).sort(function (x, y) { return y[1] - x[1]; }).filter(function (x) { return x[1] > 0; }).map(function (x) { return h('.pl', h('.nm', { text: C.P(x[0]).name, style: 'flex:1' }), h('.ov', { text: x[1] })); }) : h('p.muted.small', { text: 'Nobody scored.', style: 'margin:0' })))); });
+    // the box score
+    if (G.teams && G.hist.length) [ME, 1 - ME].forEach(function (t) { add(sc, h('.sec', h('h3', { text: t === ME ? 'Your box score' : who(1 - ME) + ' box score' }), boxTable(boxRows(G, t)))); });
     add(sc, coachReport());
     if (G.mode === 'cpu') saveCpu(); else if (G.mode === 'friend') { logGame(G, ME); dropTurn(net.code); } // into the history
     foot(btn('Home', function () { ui.finalSfx = 0; leave(); }, '.side'), G.mode === 'cpu' ? btn('New game', function () { ui.finalSfx = 0; G = null; go('setup'); }, '.go') : G.mode === 'friend' ? btn('New game', function () { ui.finalSfx = 0; leave(); go('friend'); }, '.go') : null);
   };
 
+  // the box score: points, rebounds, assists, steals and blocks for each player, added up from every trip's own box
+  function boxRows(g, t) {
+    var tot = [0, 1, 2, 3, 4].map(function () { return [0, 0, 0, 0, 0]; });
+    g.hist.forEach(function (x) { (x.bx || []).forEach(function (e) { var tm = e[0] < 5 ? 0 : 1; if (tm === t) tot[e[0] % 5][e[1]] += e[2]; }); });
+    return g.teams[t].map(function (pid, i) { return [C.P(pid).tag].concat(tot[i]); }).sort(function (a, b) { return b[1] - a[1] || b[2] + b[3] - a[2] - a[3]; });
+  }
+  function boxTable(rows) {
+    return h('.box.boxsc', h('.bxr.bxh', { 'aria-hidden': 'true' }, h('span.bn', { text: '' }), ['PTS', 'REB', 'AST', 'STL', 'BLK'].map(function (c) { return h('span', { text: c }); })),
+      rows.map(function (r) { return h('.bxr', { 'aria-label': r[0] + ': ' + r[1] + ' points, ' + r[2] + ' rebounds, ' + r[3] + ' assists, ' + r[4] + ' steals, ' + r[5] + ' blocks' }, h('span.bn', { text: r[0] }), r.slice(1).map(function (v, k) { return h('span' + (k === 0 ? '.pts' : '') + (v ? '' : '.z'), { text: v }); })); }));
+  }
   // how the game went, one chip per trip: orange when you scored, white when they did, hollow when nobody did
   function tripsOf(g, me) { return g.hist.filter(function (x) { return x.off === 0 || x.off === 1; }).map(function (x) { return [x.off === me ? 1 : 0, x.pts]; }); }
   function tripStrip(L, them) { // L: [mine 1 or 0, points] per trip
@@ -865,7 +877,7 @@
       h('h2', { text: RESN[r.res] + (r.five ? ', ' + r.score[0] + ' to ' + r.score[1] : '') }),
       r.res === 'ended' ? h('p', { text: (r.endedBy === 'them' ? 'The other coach ended it' : 'You ended it') + (r.trips.length ? ' after ' + r.trips.length + ' trips.' : ' before tip-off.') }) : h('p', { text: r.n + ' possessions each' + (r.trips.length > r.n * 2 ? ', with overtime' : '') + (r.deal ? ', dealt teams.' : ', auction teams.') }),
       h('.logtrips', tripStrip(r.trips, them)),
-      r.five ? [h('.sec', h('h3', { text: 'Your scorers' }), h('.box', scorers(r.sc[0]))), h('.sec', h('h3', { text: them === 'CPU' ? 'CPU scorers' : 'Their scorers' }), h('.box', scorers(r.sc[1]))),
+      r.five ? [r.bx ? [h('.sec', h('h3', { text: 'Your box score' }), boxTable(r.bx[0])), h('.sec', h('h3', { text: them === 'CPU' ? 'CPU box score' : 'Their box score' }), boxTable(r.bx[1]))] : [h('.sec', h('h3', { text: 'Your scorers' }), h('.box', scorers(r.sc[0]))), h('.sec', h('h3', { text: them === 'CPU' ? 'CPU scorers' : 'Their scorers' }), h('.box', scorers(r.sc[1])))],
         h('.sec', h('h3', { text: 'The fives' }), h('.box', h('.lab', { text: 'Yours' }), h('div', r.five[0].map(function (t) { return h('span.tag.ink', { text: t }); })), h('.lab', { text: them === 'CPU' ? 'CPU' : 'Theirs', style: 'margin-top:8px' }), h('div', r.five[1].map(function (t) { return h('span.tag', { text: t }); }))))] : null,
       h('.row.acts', btn('Delete', function () { confirmSheet('Delete this game?', 'Its box score is removed from this phone.', 'Delete', function () { lsSet('sl2.log', history().filter(function (x) { return x.id !== r.id; })); }); }), btn('Close', function () { closeSheet(); }, '.go')));
   }

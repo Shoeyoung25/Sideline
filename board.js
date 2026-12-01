@@ -255,7 +255,7 @@
     }
     function pos(f, i) { var h = E.w2h(off, f[5 + i * 3] / 10, f[6 + i * 3] / 10); return [h.hx, h.hy]; }
     // where the last shot went up, so the final picture can mark it (made or missed) even after a skip
-    var lastShot = null; (function () { for (var k = n - 1; k >= 0; k--) if (F[k][54] >= 0 && F[k][55] > 0) { lastShot = pos(F[k], F[k][54]); return; } })();
+    var lastShot = null, relIdx = -1; (function () { for (var k = n - 1; k >= 0; k--) if (F[k][54] >= 0 && F[k][55] > 0) { lastShot = pos(F[k], F[k][54]); while (k > 0 && F[k - 1][54] === F[k][54]) k--; relIdx = k; return; } })(); // relIdx: the moment it left his hand
     function draw() {
       var wCss = meta.w || cv.parentNode.clientWidth || 340, dep = meta.depth || B.DEPTH, hCss = B.size(wCss, dep), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss, dep); V.depth = dep; V.noName = meta.noName;
       // the camera: it pushes in on a shot and shakes on contact. It only moves the picture, never the play.
@@ -266,7 +266,7 @@
       var hw = wCss / 2 / cam.z, hh0 = hCss / 2 / cam.z, cx = Math.max(hw, Math.min(wCss - hw, cam.x)), cy = Math.max(hh0, Math.min(hCss - hh0, cam.y)); // the push-in stays on the floor
       ctx.save(); ctx.translate(wCss / 2 + sxo, hCss / 2 + syo); ctx.scale(cam.z, cam.z); ctx.translate(-cx, -cy);
       floorOf(ctx, V, wCss, hCss);
-      var fp = Math.max(0, Math.min(n - 1, t * FPS)), i0 = Math.floor(fp), i1 = Math.min(n - 1, i0 + 1), u = fp - i0, a = F[i0], b = F[i1], R = V.s * 1.45, i, P = [];
+      var fp = ended && relIdx >= 0 ? relIdx : Math.max(0, Math.min(n - 1, t * FPS)), i0 = Math.floor(fp), i1 = Math.min(n - 1, i0 + 1), u = fp - i0, a = F[i0], b = F[i1], R = V.s * 1.45, i, P = [];
       for (i = 0; i < 10; i++) { var pa = pos(a, i), pb = pos(b, i), jump = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) > 12; P.push(jump ? pa : [pa[0] + (pb[0] - pa[0]) * u, pa[1] + (pb[1] - pa[1]) * u]); }
       var ba = E.w2h(off, a[1] / 10, a[2] / 10), bb = E.w2h(off, b[1] / 10, b[2] / 10), bx = ba.hx + (bb.hx - ba.hx) * u, by = ba.hy + (bb.hy - ba.hy) * u, bz = (a[3] + (b[3] - a[3]) * u) / 10, holder = a[4];
       // marker ghosts: where the offense has just been
@@ -302,14 +302,14 @@
       for (i = 0; i < 3 && !ended; i++) { var c = a[44 + i * 3], who = a[45 + i * 3], age = a[46 + i * 3] / 10; if (!c) continue; var txt = TAG[c] || (c >= 30 && meta.trait ? meta.trait(who, c) : ''); if (!txt) continue;
         notes.push({ txt: txt, x: V.X(P[who][0]), y: V.Y(P[who][1]) - R * 1.9 - age * V.s * 1.2, px: npx, col: c >= 30 ? GREEN : INK, alpha: Math.max(0, 1 - age / 1.4), pri: 2, ys: [0, -1, -2, 1.9] }); }
       if (a[54] >= 0 && a[55] > 0) { // a shot is in the air: show who was on him and how close, so the result is no mystery
-        if (shotSeen !== a[54] * 1000 + Math.floor(i0 / 30)) { shotSeen = a[54] * 1000 + Math.floor(i0 / 30); slowUntil = performance.now() + 620; shotFrom = P[a[54]].slice(); emit('shot'); if (a[58]) { trauma = Math.min(1, trauma + 0.7); emit('block'); } }
+        if (shotSeen !== a[54] * 1000 + Math.floor(i0 / 30)) { shotSeen = a[54] * 1000 + Math.floor(i0 / 30); shotFrom = P[a[54]].slice(); if (!ended) { slowUntil = performance.now() + 620; emit('shot'); if (a[58]) { trauma = Math.min(1, trauma + 0.7); emit('block'); } } }
         var sx = V.X(shotFrom[0]), sy = V.Y(shotFrom[1]), cdi = a[56], cd = a[57] / 10;
         ctx.save(); ctx.strokeStyle = 'rgba(255,122,26,0.95)'; ctx.setLineDash([V.s * 0.7, V.s * 0.7]); ctx.lineWidth = Math.max(1.2, V.s * 0.22); ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(V.X(0), V.Y(5.25)); ctx.stroke(); ctx.restore();
-        if (cdi >= 0) { var dq = P[cdi], dx = V.X(dq[0]), dy = V.Y(dq[1]), ux = sx - dx, uy = sy - dy, ul = Math.hypot(ux, uy) || 1; ux /= ul; uy /= ul; var hx0 = dx + ux * Math.min(ul - R * 0.9, R * 2.1), hy0 = dy + uy * Math.min(ul - R * 0.9, R * 2.1), tight = cd < 3.2;
+        if (cdi >= 0) { var dq = P[cdi], dx = V.X(dq[0]), dy = V.Y(dq[1]), ux = sx - dx, uy = sy - dy, ul = Math.hypot(ux, uy) || 1; ux /= ul; uy /= ul; var hx0 = dx + ux * Math.min(ul - R * 0.9, R * 2.1), hy0 = dy + uy * Math.min(ul - R * 0.9, R * 2.1), opn = Math.max(0, Math.min(1, (cd - 1.5) / 4.5)), tight = opn < 0.3;
           ctx.save(); ctx.strokeStyle = DARK; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(2.5, V.s * 0.5); ctx.globalAlpha = tight ? 1 : 0.6; ctx.beginPath(); ctx.moveTo(dx + ux * R, dy + uy * R); ctx.lineTo(hx0, hy0); ctx.moveTo(hx0 - uy * R * 0.75, hy0 + ux * R * 0.75); ctx.lineTo(hx0 + uy * R * 0.75, hy0 - ux * R * 0.75); ctx.stroke(); ctx.restore();
-          notes.push({ txt: a[58] ? 'BLOCKED!' : tight ? 'hand in his face' : 'late contest', x: dx, y: dy - R * 2.0, px: Math.max(12, V.s * (a[58] ? 2.4 : 1.75)), col: RED, pri: 1, ys: [0, -1, 1.9, -2] }); }
-        var sp = shotFrom, three = Math.hypot(sp[0], sp[1] - 5.25) > 21.5, pm = a[55], q = three ? (pm >= 42 ? 'great look' : pm >= 35 ? 'good look' : pm >= 29 ? 'tough shot' : 'bad shot') : (pm >= 62 ? 'great look' : pm >= 50 ? 'good look' : pm >= 40 ? 'tough shot' : 'bad shot');
-        notes.push({ txt: (a[56] < 0 ? 'wide open, ' : '') + q + ' ' + pm + '%', x: V.X(sp[0]), y: V.Y(sp[1]) + R * 3.0, px: Math.max(11, V.s * 1.45), col: pm >= (three ? 35 : 50) ? '#3ddc84' : '#ff5a4e', sticker: true, pri: 0, ys: [0, 1, -3.4, 2] }); }
+          notes.push({ txt: a[58] ? 'BLOCKED!' : tight ? 'hand in his face' : opn < 0.55 ? 'contest' : 'late closeout', x: dx, y: dy - R * 2.0, px: Math.max(12, V.s * (a[58] ? 2.4 : 1.75)), col: RED, pri: 1, ys: [0, -1, 1.9, -2] }); }
+        var sp = shotFrom, ow = Math.max(0, Math.min(1, (a[57] / 10 - 1.5) / 4.5)), q = ow >= 0.85 ? 'wide open' : ow >= 0.55 ? 'open' : ow >= 0.3 ? 'contested' : 'smothered'; // you see how open he is, not his odds
+        notes.push({ txt: q, x: V.X(sp[0]), y: V.Y(sp[1]) + R * 3.0, px: Math.max(11, V.s * 1.45), col: ow >= 0.55 ? '#3ddc84' : '#ff5a4e', sticker: true, pri: 0, ys: [0, 1, -3.4, 2] }); }
       placeNotes(ctx, notes, avoid);
       if (i0 >= n - 1 && !ended) { ended = true; endAt = tReal; if (rec.pts > 0) { fx.push({ k: 'score', t0: tReal, three: rec.pts >= 3 }); trauma = Math.min(1, trauma + (rec.pts >= 3 ? 0.55 : 0.4)); emit('make', rec.pts); } else emit('miss'); }
       fx = fx.filter(function (f) { var age = (tReal - f.t0) / 0.7; if (age >= 1) return false; // a made basket: rings roll out from the rim
