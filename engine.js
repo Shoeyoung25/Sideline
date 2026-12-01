@@ -1071,6 +1071,7 @@
     if (!this.ball.reb && !(this.ball.fly && this.ball.fly.type === 'shot')) this.sc -= dt;
     this.updBall();
     if (this.done) return;
+    if (this.d.foulUp && !this.d.fouled && this.o.inbPassed && this.holder() && !this.ball.fly && this.t - this.o.t0 > 1.3) { this.foulUp(this.holder()); return; }
     this.updOffense(dt);
     if (this.done) return;
     if (!(this.ball.fly && this.ball.fly.type === 'lost')) this.updDefense(dt);
