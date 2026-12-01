@@ -32,4 +32,5 @@ After that, only `rooms/t-<code>/g` can be read or written, and only as text.
 | `coach.js` | Turns calls into engine plans, the computer coach, the auction. No screen code. |
 | `board.js` | Everything drawn on a canvas: court, magnets, notation, playback, the drawing tool. |
 | `app.js` | Screens and game flow, and the friend-game sync. |
-| `tests/` | Balance and play tests. See the top line of each file. |
+| `fonts/` | Archivo (SIL Open Font License), Latin and Latin Extended, so the type is right offline and in the native app. |
+| `tests/` | Balance and play tests. See the top line of each file. `beta.js` guards every bug from the Dec 1 beta review; `fuzz.js` fuzzes the game loop. |

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sideline</title>
 <meta name="theme-color" content="#0b1531">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -13,10 +13,11 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+/* Archivo (SIL Open Font License) ships with the app, so the type is right with no signal and inside the native app */
+@font-face { font-family: 'Archivo'; font-style: normal; font-weight: 400 900; font-stretch: 62% 125%; font-display: swap; src: url(fonts/archivo-latin-ext.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Archivo'; font-style: normal; font-weight: 400 900; font-stretch: 62% 125%; font-display: swap; src: url(fonts/archivo-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 /* SIDELINE: painted courts.
    The court is the world and fills the screen. The interface is equipment sitting on it: chips up top, one white tray at the bottom.
    Color has fixed jobs. Court paint (--out, --floor, --key, set per gym by board.js) = where you are. White = yours. Dark = theirs.
@@ -31,11 +32,11 @@
   --f: "Archivo", "Roboto", "Helvetica Neue", Arial, sans-serif;
   --ease: cubic-bezier(.2,.8,.2,1); --spring: cubic-bezier(.3,1.6,.5,1); --quick: 120ms; --base: 220ms; --slow: 420ms;
 }
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; } /* no double-tap zoom anywhere: quick taps (bids, steppers) stay taps. Pinch zoom still works */
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; -webkit-touch-callout: none; } input, textarea, select { -webkit-user-select: text; user-select: text; } /* a long press never pops the phone's copy menu; typing still works */ /* no double-tap zoom anywhere: quick taps (bids, steppers) stay taps. Pinch zoom still works */
 html, body { margin: 0; height: 100%; overflow: hidden; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { background: var(--out); transition: background-color var(--slow) var(--ease); color: var(--ink); font: 400 14.5px/1.45 var(--f); -webkit-font-smoothing: antialiased; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
 button { font-family: var(--f); cursor: pointer; touch-action: manipulation; }
-:focus { outline: none; } :focus-visible { outline: 3px solid var(--go); outline-offset: 2px; }
+:focus { outline: none; } :focus-visible { outline: 3px solid var(--go); outline-offset: 2px; } .btn.go:focus-visible, .chip.on:focus-visible, .seg button.on:focus-visible { outline-color: var(--ink); box-shadow: 0 0 0 7px var(--white); } /* orange on orange would not show */
 #app { max-width: 480px; height: 100vh; height: 100dvh; margin: 0 auto; display: flex; flex-direction: column; position: relative; overflow: hidden; background: var(--out); transition: background-color var(--slow) var(--ease); box-shadow: 0 0 0 100vmax rgba(8,9,12,.42); }
 
 /* chips on the apron */
@@ -113,12 +114,12 @@ p { margin: 6px 0; } .muted { color: var(--ink2); } .small { font-size: 12.5px; 
 @media (max-width: 340px) { .bxr > span:not(.bn) { width: 29px; } .bxr:not(.bxh) > span:not(.bn) { font-size: 14px; } .bxh > span { font-size: 9.5px; letter-spacing: .02em; } .bxr .bn { font-size: 12.5px; } }
 .pl .ov { font: 900 21px/1 var(--f); font-stretch: 78%; min-width: 40px; height: 36px; border-radius: 10px; background: var(--card); display: flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; } .pl .ov.top { background: var(--ink); color: var(--white); } .sheet .pl .ov, .box.lot .pl .ov { background: var(--line); } .sheet .pl .ov.top { background: var(--ink); }
 .spark { display: flex; align-items: flex-end; gap: 3px; height: 26px; margin-top: 8px; } .spark i { flex: 1; background: #c4beae; border-radius: 3px 3px 0 0; display: block; min-height: 3px; } .spark i.hi { background: var(--ink); } .spark i.lo { background: none; box-shadow: inset 0 0 0 1.5px var(--lip); }
-.sparkl { display: flex; gap: 3px; margin-top: 3px; } .sparkl span { flex: 1; font: 700 8px/1 var(--f); color: var(--ink3); text-align: center; }
+.sparkl { display: flex; gap: 3px; margin-top: 3px; } .sparkl span { flex: 1; font: 700 9.5px/1 var(--f); font-stretch: 80%; color: var(--ink2); text-align: center; }
 .bars { display: grid; grid-template-columns: 92px 1fr 30px; gap: 9px 10px; align-items: center; margin-top: 14px; }
 .bars .t { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; } .bars .t i { display: block; height: 100%; border-radius: 5px; background: var(--ink3); } .bars .t i.hi { background: var(--ink); } .bars .t i.lo { background: var(--red); } .bars .v { font: 900 16px/1 var(--f); font-stretch: 78%; text-align: right; font-variant-numeric: tabular-nums; }
 
 select.pick { font: 800 15px var(--f); width: 100%; padding: 12px 40px 12px 14px; border: 0; border-radius: 14px; background: var(--white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23222' stroke-width='2.2' fill='none'/%3E%3C/svg%3E") no-repeat right 16px center; color: var(--ink); -webkit-appearance: none; appearance: none; box-shadow: 0 3px 0 rgba(0,0,0,.2); } select.pick:focus-visible { outline: 3px solid var(--go); outline-offset: 2px; }
-.pickrow { margin-top: 12px; } .pickrow .lab { margin-bottom: 6px; } .five { margin: 8px 2px 0; opacity: .8; }
+.pickrow { margin-top: 12px; } .pickrow .lab { margin-bottom: 6px; } .rfive { margin: 8px 2px 0; opacity: .8; } /* not .five: that is the live tray's five-column grid */
 input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: uppercase; width: 100%; padding: 12px 14px; border: 0; border-radius: 14px; background: var(--white); color: var(--ink); outline: none; -webkit-user-select: text; user-select: text; box-shadow: inset 0 3px 0 rgba(0,0,0,.12); } input.txt:focus { box-shadow: inset 0 0 0 3px var(--go); } .sheet input.txt, .dock input.txt { background: var(--card); }
 .code { font: 900 64px/1 var(--f); font-stretch: 110%; letter-spacing: .12em; text-align: center; padding-left: .12em; } .cash { font: 900 50px/.9 var(--f); font-stretch: 80%; font-variant-numeric: tabular-nums; } .big { font: 900 72px/.9 var(--f); font-stretch: 80%; font-variant-numeric: tabular-nums; }
 .hero { padding: 6px 0 2px; }
@@ -171,6 +172,7 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
 .ln.k-why { font-style: italic; } .ln.k-why::before { background: none; border: 1.5px solid var(--ink3); width: 5px; height: 5px; top: 6px; }
 .ln.k-miss::before { background: none; border: 2px solid var(--ink3); width: 4px; height: 4px; top: 6px; } .ln.k-to::before { background: var(--red); border-radius: 2px; }
 .result { border-radius: 16px; background: var(--ink); color: var(--white); padding: 12px 14px 13px; } .result .q { display: flex; align-items: baseline; gap: 9px; } .result .q b { font: 900 40px/.9 var(--f); font-stretch: 78%; color: var(--go); } .result .q span { font: 900 14px var(--f); font-stretch: 110%; text-transform: uppercase; color: var(--white) !important; } .result .q span.muted { color: rgba(255,253,248,.6) !important; font-weight: 700 !important; font-size: 12px; }
+.result .trkl { display: flex; justify-content: space-between; margin-top: 5px; font: 700 10.5px/1 var(--f); letter-spacing: .04em; text-transform: uppercase; color: rgba(255,253,248,.62); } /* the meter says what it measures, in words a colorblind player can read */
 .result .track { height: 10px; margin-top: 10px; border-radius: 5px; position: relative; background: linear-gradient(90deg, rgba(255,253,248,.16) 0 30%, rgba(255,253,248,.34) 30% 50%, rgba(255,253,248,.62) 50% 100%); } .result .q b.ow { font-size: 30px; text-transform: uppercase; } .result .track.open { background: linear-gradient(90deg, rgba(255,90,78,.55) 0 30%, rgba(255,253,248,.22) 30% 55%, rgba(255,253,248,.42) 55% 85%, rgba(61,220,132,.75) 85% 100%); } .result .track i { position: absolute; top: -5px; width: 7px; height: 20px; border-radius: 4px; background: var(--go); box-shadow: 0 0 0 3px var(--ink); }
 .result p { margin: 9px 0 0; font: 500 12.5px/1.4 var(--f); color: rgba(255,253,248,.78); }
 
@@ -196,7 +198,7 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
 .tile { border: 0; border-radius: 12px; background: var(--card); padding: 8px 2px 7px; text-align: center; min-width: 0; box-shadow: 0 4px 0 var(--lip); color: var(--ink); } .tile:active { transform: translateY(4px); box-shadow: none; } .tile .mag { margin-bottom: 4px; }
 .tile b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font: 900 11.5px/1.1 var(--f); font-stretch: 76%; text-transform: uppercase; overflow: hidden; padding: 0 2px; } /* a hyphenated name breaks at its hyphen; app.js shrinks a long one until it fits */ .tile small { display: block; font: 600 9px/1.25 var(--f); font-stretch: 86%; overflow: hidden; color: var(--ink2); padding: 2px 3px 0; min-height: 23px; } .tile small.good { color: var(--green); } .tile small.bad { color: var(--red); } .tile.key { background: var(--ink); color: var(--white); box-shadow: 0 4px 0 #000; } .tile.key small { color: rgba(255,253,248,.7); }
 .box.lot { padding: 13px; } .box.lot .pl { border: 0; padding: 0; }
-.bid { display: flex; align-items: stretch; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 0 var(--lip); } .bid button { width: 44px; border: 0; background: var(--card); font: 900 20px/1 var(--f); color: var(--ink); padding: 0; } .bid button:active { background: var(--lip); }
+.bid { display: flex; align-items: stretch; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 0 var(--lip); } .bid button { width: 44px; min-height: 44px; border: 0; background: var(--card); font: 900 20px/1 var(--f); color: var(--ink); padding: 0; } .bid button:active { background: var(--lip); }
 .bid b { font: 900 21px/1 var(--f); font-stretch: 78%; min-width: 48px; display: flex; align-items: center; justify-content: center; background: var(--go); color: var(--ink); font-variant-numeric: tabular-nums; } .bid b.zero { background: var(--line); color: var(--ink3); }
 
 /* home: the wordmark is painted on the floor */
@@ -250,7 +252,7 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
 @media (max-width: 380px) {
   .sbw .sb .t { display: none; }
   .sbw .sb b { position: relative; min-width: 34px; padding: 14px 4px 3px; font-size: 22px; }
-  .sbw .sb b::before { content: attr(data-l); position: absolute; left: 0; right: 0; top: 4px; font: 800 7.5px/1 var(--f); font-stretch: 100%; letter-spacing: .07em; text-transform: uppercase; opacity: .6; }
+  .sbw .sb b::before { content: attr(data-l); position: absolute; left: 0; right: 0; top: 4px; font: 800 8.5px/1 var(--f); font-stretch: 100%; letter-spacing: .07em; text-transform: uppercase; opacity: .6; }
   #hud { gap: 8px; } #hud .ttl { font-size: 15.5px; font-stretch: 104%; }
   .pill.dark { font-size: 17px; font-stretch: 100%; }
   .btn.go { font-stretch: 108%; } .foot .btn.side { font-size: 15px; font-stretch: 100%; padding-left: 14px; padding-right: 14px; }
@@ -268,12 +270,15 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
   #hud { min-height: 52px; padding-top: calc(7px + env(safe-area-inset-top)); padding-bottom: 6px; }
 }
 /* a phone held sideways: the court on the left, the tray on the right, so the court is never squeezed to a strip */
+/* the smallest phones: their last defense is in the tray's words already, so the pill comes off the court */
+@media (max-height: 600px) and (orientation: portrait) { .stage .bl .pill.soft { display: none; } }
 @media (orientation: landscape) and (max-height: 560px) {
   #app:has(> #screen.scene) { max-width: 980px; }
   #screen.scene { flex-direction: row; }
   #screen.scene > .stage { flex: 1 1 auto; min-width: 0; }
   #screen.scene > .stage.fit { flex: 0 0 auto; width: calc((100vh - 58px - env(safe-area-inset-top)) / 0.7264); width: calc((100dvh - 58px - env(safe-area-inset-top)) / 0.7264); max-width: 58%; align-self: flex-start; }
-  #screen.scene > .dock { flex: 1 0 300px; max-width: 400px; margin: 0; border-radius: 24px 0 0 0; overflow-y: auto; justify-content: flex-start; box-shadow: -5px 0 0 rgba(0,0,0,.2); }
+  #screen.scene > .dock > .seg, #screen.scene > .dock > .hint, #screen.scene > .dock > .dkrow { flex-shrink: 0; } /* the play cards give way; the calls and their words never squash into each other */
+  #screen.scene > .dock { flex: 0 0 min(380px, 46%); max-width: 400px; margin: 0; border-radius: 24px 0 0 0; overflow-y: auto; justify-content: flex-start; box-shadow: -5px 0 0 rgba(0,0,0,.2); }
   #screen.scene.enter > .dock { animation: fade var(--slow) var(--ease) backwards; }
   body:has(#screen.scene) .foot > div { max-width: 980px; }
   body:has(#screen.scene .dock.scroll) .foot > div { margin-right: 0; width: min(400px, 46%); border-radius: 24px 0 0 0; }
@@ -283,6 +288,8 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
   #overlay .sheet { max-height: 94%; }
   .dock .hint { display: block; min-height: 0; -webkit-line-clamp: unset; overflow: visible; }
   .stage.tooled { padding-bottom: 52px; } .stage .bl.tools { bottom: 8px; }
+  /* held sideways the bottom bar is slim, so a menu screen keeps most of its height */
+  .foot > div { padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); } .foot .btn.go, .foot .btn.side { min-height: 50px; } #screen { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 }
 /* first paint, before the game files arrive: the wordmark on the arena */
 .boot { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; } .boot b { font: 900 clamp(44px, 14vw, 72px)/.9 var(--f); font-stretch: 125%; text-transform: uppercase; color: var(--white); }
@@ -334,13 +341,23 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
    (bypassing the cache) which build is current, reloads if this page is older, and loads the game files
    under that build's name so a stale copy can never be used. */
 (function () {
-  var BUILD = 'Dec 1 15:16'; window.SIDELINE_BUILD = BUILD;
+  var BUILD = 'Dec 1 16:23'; window.SIDELINE_BUILD = BUILD;
   // Every file downloads at once and still runs in order (async = false), and nothing blocks the first paint.
   // The friend-game library starts first, so it has run before app.js needs it.
   function add(src) { var s = document.createElement('script'); s.src = src; s.async = false; document.body.appendChild(s); }
-  add('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js'); add('https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js');
+  // The friend-game library is only needed for friend games, so it never holds up the game: it loads after the game is
+  // up, and a friend-game screen waits for it (or gives up after 12 s with no signal).
+  var fbP = null;
+  window.sidelineFb = function () {
+    if (window.firebase && typeof window.firebase.database === 'function') return Promise.resolve(true);
+    if (fbP) return fbP;
+    function one(src) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+    fbP = Promise.race([one('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js').then(function () { return one('https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js'); }).then(function () { return true; }),
+      new Promise(function (ok) { setTimeout(function () { ok(false); }, 12000); })]).catch(function () { return false; }).then(function (ok) { if (!ok) fbP = null; return ok; });
+    return fbP;
+  };
   function load(v) { ['data.js', 'engine.js', 'coach.js', 'board.js', 'learn.js', 'app.js'].forEach(function (f) { add(f + '?v=' + encodeURIComponent(v)); }); }
-  window.sidelineLatest = function () { return fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { return String(j.v); }); };
+  window.sidelineLatest = function () { return Promise.race([fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { return String(j.v); }), new Promise(function (ok, no) { setTimeout(function () { no(new Error('slow')); }, 2500); })]); }; // a slow network never holds up the first screen
   window.sidelineReload = function (v) { var g = (location.search.match(/[?&]g=([A-Za-z0-9]{4,8})/) || [])[1]; location.replace(location.pathname + '?v=' + encodeURIComponent(v) + (g ? '&g=' + g : '')); };
   var asked = (location.search.match(/[?&]v=([^&]+)/) || [])[1];
   window.sidelineLatest().then(function (v) {
