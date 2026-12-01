@@ -260,11 +260,18 @@ The pool grew from 70 to 151 players, then 174: every other player with 6+ games
 - **Tendency anchors:** the shot-habit lean (`tend`) is centred on the pool's average player, so the anchors moved with the pool (three 0.417, rim 0.227, mid 0.153).
 - **What moved:** the added role players take and make fewer mid-range shots than the top scorers did (their real shot charts), so the mid-range share fell from about 15% to 10% of shots and mid-range FG% from 47% to 45% (12,000 possessions). Everything else held, and the feel baseline was re-saved for this change only.
 
+### 21. Leaving a drawn play for a shooter takes a real look (Dec 1)
+
+- **Why.** Shu: with Curry on the floor, teammates threw him the ball the moment he barely moved, which broke up drawn plays. A great shooter should need less space than a poor one, but he still needs a look.
+- **Rule.** Mid-play looks (`scan`) and the drawn-pass switch (`drawnRead`) only leave the play for a three when the man is open enough where the ball will meet him, judged before the closeout (`openNeed`). The bar is `OGATE - (three - 75) * OSLOPE`, at least `OFLOOR`: Curry needs about 0.78 open, an average shooter 0.85, a poor one up to 0.99. Freelance (`o.gen`) is not gated in `scan`. Cuts to the rim are not gated: getting a cutter the ball is what plays are for.
+- **Mid-range habit.** Plays that run to the end finish at the rim more often, which pulled mid-range share under the 10% floor. `HABM` (0.07) is a small lean toward mid-range looks, like `HAB3` for threes.
+- **Measured.** Curry drawn-play audibles fell from 0.024 to 0.011 per possession, all at 0.78 open or better, none to a covered Curry. All 14 league gates in band at 4,000 and 12,000 possessions; open-man, reads, late-game and level checks unchanged. The feel baseline was re-saved for this change (the only number past tolerance was free throw %, which no shot rule touches).
+
 ## Still wrong (measured, not fixed)
 
 | Problem | Measured | Real | Note |
 |---|---|---|---|
-| Mid-range is still light | about 10% of shots (151-player pool) | about 30% | Threes and rim shots are close to the NBA. The gate's floor is 10%, so this is at the edge: floaters and pull-ups are the next lever. |
+| Mid-range is still light | about 11% of shots (174-player pool, with `HABM`) | about 30% | Threes and rim shots are close to the NBA. The gate's floor is 10%, so this is at the edge: floaters and pull-ups are the next lever. |
 | Possessions are short | about 6 seconds of game time | about 14 | This is partly deliberate: a shorter replay is a faster 10 minute game. |
 | The computer loves cuts | cut plays about a third of its calls | cuts are about 6% of NBA plays | Cuts are the most efficient play type, in Sideline as in Synergy, so a points-maximizing coach calls them often. A human facing it should switch to a zone. |
 | Two stars still above their rating | Giannis and Wembanyama sit about 10 to 12 points per 100 above the overall-rating line (`tests/players.js`, 120,000 possessions). Bigs take most rim shots, and the computer feeds the best finisher nearly every time. | | Usage is the next lever: no defense keys on a hot star yet beyond the scouting focus. |
