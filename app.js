@@ -627,23 +627,24 @@
     function nearest(list, p, rad) { var b = null, bd = rad; (list || []).forEach(function (q) { var d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd) { bd = d; b = q; } }); return b; }
     cv.style.touchAction = 'none';
     cv.onpointerdown = function (e) {
-      var hit = getHit(); if (!hit) return; var p = at(e), V = hit.V, tool = ui.dtool || 'move'; down = p; moved = false;
+      if (!e.isPrimary || down) return; var hit = getHit(); if (!hit) return; var p = at(e), V = hit.V, tool = ui.dtool || 'move'; down = p; down.id = e.pointerId; moved = false;
       if (tool === 'move' && zv && !box1) { var dq = nearest(hit.def, p, V.s * 3.4); if (dq) { var spots = (ui.zdraw || []).map(function (q) { return q.slice(); }); down.zone = { j: dq.dj, spots: spots }; setDrag({ j: dq.dj }); try { cv.setPointerCapture(e.pointerId); } catch (er) { /* fine */ } draw(); } }
     };
     cv.onpointermove = function (e) {
-      if (!down || !down.zone) return; var hit = getHit(), V = hit.V, p = at(e); if (Math.hypot(p.x - down.x, p.y - down.y) > 4) moved = true; if (!moved) return;
+      if (!down || !down.zone || e.pointerId !== down.id) return; var hit = getHit(), V = hit.V, p = at(e); if (Math.hypot(p.x - down.x, p.y - down.y) > 4) moved = true; if (!moved) return;
       var z = down.zone; z.spots[z.j] = [Math.max(-23, Math.min(23, Math.round(V.hx(p.x) * 2) / 2)), Math.max(3, Math.min(32, Math.round(V.hy(p.y) * 2) / 2))];
       call.zsp = call.zsp || {}; call.zsp[call.zone] = z.spots; draw();
     };
     cv.onpointerup = function (e) {
-      var hit = getHit(); if (!down || !hit) { down = null; return; } var p = at(e), V = hit.V, tool = ui.dtool || 'move', wasZone = down.zone; down = null; setDrag(null);
+      if (down && e.pointerId !== down.id) return; var hit = getHit(); if (!down || !hit) { down = null; return; } var p = at(e), V = hit.V, tool = ui.dtool || 'move', wasZone = down.zone, slid = Math.hypot(p.x - down.x, p.y - down.y) > 12; down = null; setDrag(null);
       if (wasZone) { buzz(); render(); return; }
+      if (slid) return; // a slide is not a tap
       if (tool !== 'move') { // a pointer
         var hx = V.hx(p.x), hy = V.hy(p.y), pts = call.pts || [], k, best = -1, bd = 3.5;
         for (k = 0; k < pts.length; k++) { var dd = Math.hypot(pts[k].x - hx, pts[k].y - hy); if (dd < bd) { bd = dd; best = k; } }
         if (best >= 0) pts.splice(best, 1);
         else if (hy > 44 || hy < 0.5 || Math.abs(hx) > 25) return;
-        else if (pts.length >= 3) { ui.dmsg = 'Three pointers is the limit: tap one to take it off first. Every pointer pulls a man toward it.'; }
+        else if (pts.length >= 3) { ui.dmsg = 'You can place 3 pointers at most: tap one to take it off first. Every pointer pulls a man toward it.'; }
         else pts.push({ k: tool, x: Math.round(hx * 2) / 2, y: Math.round(hy * 2) / 2 });
         call.pts = pts; buzz(); render(); return;
       }

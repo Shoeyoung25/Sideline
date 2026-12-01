@@ -238,7 +238,7 @@
       var c = 0, pm0 = 0;
       if (P <= 0) c = -0.03;
       else { // a hand up costs a few points, a body in his chest costs a lot (NBA tracking: wide open threes go in about eight points more often than very tight ones)
-        c = Math.pow(P, 1.2) * (type === 'short' ? 0.6 + 0.25 * (1 - Math.min(1, bg(p, 'flo'))) : 1) * E.CONTEST - 0.03 * open; // a real floater goes up over the hand; a short pull-up without one is a jumper like any other
+        c = Math.pow(P, 1.2) * (type === 'short' ? 0.6 : 1) * E.CONTEST - 0.03 * open;
         var skr = type === 'three' ? r.three : type === 'mid' ? r.mid : (r.mid + r.ins) / 2; // shooting over a hand is a shooting skill: a quick, high release, and for a creator off the bounce, the handle to rise into it
         c *= 1 - (p.dribbled ? clamp((skr * 0.6 + r.hnd * 0.4 - 78) / 50, 0, 0.35) : clamp((skr - 80) / 80, 0, 0.15));
         x = c * 0.14 * bg(p, 'ded'); c -= x; add(p, 'ded', x);
@@ -272,7 +272,7 @@
       if (Math.abs(n1.r.size - r.size) >= 0.8) pm += add(p, 'mis', 0.014 * bg(p, 'mis'));
       if (this.aceOf === p.i) { x = 0.024 * bg(n1, 'ace'); pm -= x; add(n1, 'ace', x); }
     }
-    pm += 0.025 * Math.min(2, Math.max(0, ((this.hot || {})[p.i] || 0) - 1)) * (0.3 + 0.7 * (1 - P)); // a shooter who has made two straight is feeling it (a hand in his face still cools him)
+    pm += 0.025 * Math.min(2, Math.max(0, ((this.hot || {})[p.i] || 0) - 1)); // a shooter who has made two straight is feeling it
     var sp0 = this.d ? this.d.spots : null;
     if (sp0 && sp0.length) { var nearS = false; for (var wi = 0; wi < sp0.length; wi++) if (dist(p.x, p.y, sp0[wi].x, sp0[wi].y) < 9) nearS = true; if (!nearS) pm += E.SPOTCOST * sp0.length; } // every pointer pulls a man toward it: away from all of them, the cover is a little thinner
     if (this.o && this.o.read) pm -= 0.03 * this.o.read;

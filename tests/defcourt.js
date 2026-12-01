@@ -22,7 +22,7 @@ const { chromium } = require('playwright');
     let c = await call(); check(c.pts.length === 1 && c.pts[0].k === 'screen' && Math.abs(c.pts[0].x + 8) < 1.5 && Math.abs(c.pts[0].y - 22) < 1.5, tag + 'a tap places a screen pointer where you tapped');
     await pg.locator('.tool').nth(2).click(); await pg.waitForTimeout(250); p = await px(12, 18); await tap(p[0], p[1]); await pg.locator('.tool').nth(3).click(); await pg.waitForTimeout(250); p = await px(-15, 10); await tap(p[0], p[1]);
     p = await px(4, 12); await tap(p[0], p[1]); c = await call(); check(c.pts.length === 3, tag + 'three pointers at most');
-    check(/limit/.test(await pg.locator('.dock .hint').innerText()), tag + 'the fourth tap says why');
+    check(/at most/.test(await pg.locator('.dock .hint').innerText()), tag + 'the fourth tap says why');
     p = await px(-8, 22); await tap(p[0], p[1]); c = await call(); check(c.pts.length === 2 && !c.pts.some(z => z.k === 'screen'), tag + 'tapping a pointer takes it off');
     // matchups: tap two of yours
     await pg.locator('.tool').first().click(); await pg.waitForTimeout(250); const m0 = (await call()).match;
