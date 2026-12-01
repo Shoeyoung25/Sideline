@@ -1,10 +1,10 @@
-# draws a play by hand on the board with pointer drags, walks it through, saves it, runs it in a level
+# draws a play by hand on the board with pointer drags, walks it through, saves it, runs it in a practice game
 from playwright.sync_api import sync_playwright
 js_box="(function(){var c=document.querySelector('#screen canvas').getBoundingClientRect();return [c.left,c.top,c.width,c.height]})()"
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']); ctx=b.new_context(viewport={'width':390,'height':800},device_scale_factor=2,reduced_motion='reduce'); pg=ctx.new_page(); errs=[]
     pg.on('pageerror',lambda e:errs.append(str(e))); pg.route('**/*gstatic.com/firebasejs/**',lambda r:r.fulfill(status=200,content_type='application/javascript',body=''))
-    pg.goto('http://localhost:8765/index.html'); pg.wait_for_function('window.__sl'); pg.evaluate("localStorage.clear();__sl.level('1-3')"); pg.wait_for_timeout(300)
+    pg.goto('http://localhost:8765/index.html'); pg.wait_for_function('window.__sl'); pg.evaluate("localStorage.clear();__sl.practice('off')"); pg.wait_for_timeout(300)
     pg.locator('.pc.new').first.click(); pg.wait_for_timeout(400)
     def box():
         global L,T,W,H,s
@@ -25,6 +25,6 @@ with sync_playwright() as pw:
     pg.get_by_text('Save',exact=True).click(); pg.wait_for_timeout(400); pg.screenshot(path='/tmp/shots/dr5_saved.png', full_page=True)
     res=[]
     for i in range(6):
-        pg.evaluate("__sl.level('1-3')"); pg.wait_for_timeout(80); pg.evaluate("__sl.pick(JSON.parse(localStorage.getItem('sl2.plays'))[0].id);__sl.run()"); pg.wait_for_timeout(80)
+        pg.evaluate("__sl.practice('off')"); pg.wait_for_timeout(80); pg.evaluate("__sl.pick(JSON.parse(localStorage.getItem('sl2.plays'))[0].id);__sl.run()"); pg.wait_for_timeout(80)
         r=pg.evaluate("(function(){var r=__sl.ui.rep.res;return [r.pts,r.shot&&r.shot.type,r.shot&&r.shot.pm,r.why]})()"); res.append(r); pg.evaluate("__sl.skip()")
     print('ran 6 times', res); print('errors',errs); b.close()

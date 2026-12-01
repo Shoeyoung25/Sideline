@@ -10,7 +10,8 @@ The rules in `playability-ux` still hold (court is the world, one white tray, ev
 ## Tokens (`:root` in index.html)
 - Paint per gym, set by `Board.theme()`: `--out` (apron), `--floor`, `--key`, `--arc`. On defense the paint flips. Never hard-code a gym color in CSS.
 - Fixed: `--ink` #14151c (theirs, dark), `--white` #fffdf8 (yours, trays), `--card`/`--lip`/`--line` (tray surfaces), `--go` #ff7a1a + `--go-d` #c2500c lip (the action color), `--ball` #ff7a1a, `--navy` #0b1531 (Sideline itself).
-- The front door and the tour use the `home` gym in board.js (navy floor, navy key, orange rim); the game modes use the Field House (navy apron, hardwood floor). Chapter gyms keep their own paint.
+- The front door and the lesson list use the `home` gym in board.js (navy floor, navy key, orange rim); the game modes, practice games included, use the Field House (navy apron, hardwood floor).
+- The coach's note in a lesson (`.coach`, `.coachring`) is night navy with the orange stripe and orange buttons, so it reads as Sideline talking, not as part of the screen under it. It sits beside what it points at and never on it.
 - Front page: wordmark, a painted orange sideline stripe, tagline, the inking court fading into the navy apron (`.court::after`), then the orange Play button and white mode tiles with orange icons.
 - Radii 10 / 16 / 24. Grid 4px. Lips: `box-shadow: 0 Npx 0 <lip>` and the press is `translateY(Npx)` with the shadow to 0.
 

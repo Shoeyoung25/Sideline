@@ -1,4 +1,4 @@
-/* Sideline: screens and game flow. Three modes: challenges, a game against the computer, a turn-based game with a friend.
+/* Sideline: screens and game flow. Lessons on the real screens, a game against the computer, a turn-based game with a friend.
    One call per possession. Offense: the play and who runs it. Defense: matchups, a scheme, and one man to take away. */
 (function () {
   'use strict';
@@ -70,7 +70,7 @@
     if (!enter && keepY) sc.scrollTop = keepY; // redrawn in place (a toggle, a status that came in): stay where you were
     if (enter) { sc.scrollTop = 0; sc.classList.add('enter'); setTimeout(function () { sc.classList.remove('enter'); }, 240); }
     if (enter && booted) { var tt = document.querySelector('#hud .ttl') || document.querySelector('#screen h1'); if (tt) { tt.tabIndex = -1; try { tt.focus({ preventScroll: true }); } catch (e) { /* old browser */ } } } // a new screen: a screen reader starts at its title
-    booted = true;
+    booted = true; if (tut) tut.poke();
   }
   var booted = false;
   // a name that does not fit its box gets a smaller size, never cut off: Sideline's long names (Gilgeous-Alexander, Antetokounmpo) on the smallest phones
@@ -89,8 +89,7 @@
     (function fr(now) { var t = (now - t0) / 1000, dt = 1 / 60; if (t > 2.4 || !cv.isConnected) { cv.remove(); return; } c.clearRect(0, 0, w, hh);
       P.forEach(function (p) { p.vy += 1500 * dt; p.vx *= 0.985; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt; c.save(); c.globalAlpha = Math.max(0, Math.min(1, 2.4 - t)); c.translate(p.x, p.y); c.rotate(p.r); c.fillStyle = p.c; c.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * 0.66); c.restore(); }); requestAnimationFrame(fr); })(t0);
   }
-  var GYM_OF = ['rec', 'annex', 'top', 'gym'];
-  function gymNow() { if (G && G.mode === 'chal') return GYM_OF[(BB.level(G.chal.id).ch || 1) - 1] || 'rec'; if (G) return 'gym'; if (V === 'setup' || V === 'friend' || V === 'lobby') return 'gym'; return 'home'; }
+  function gymNow() { if (G) return 'gym'; if (V === 'setup' || V === 'friend' || V === 'lobby') return 'gym'; return 'home'; }
   function foot() { var f = h('.foot', h('div')); for (var i = 0; i < arguments.length; i++) add(f.firstChild, arguments[i]); document.body.appendChild(f); return f; }
   function btn(txt, fn, cls, at) { var b = h('button.btn' + (cls || ''), { text: txt, onclick: fn }); if (at) for (var k in at) b.setAttribute(k, at[k]); return b; }
   // a bottom sheet is a modal dialog: focus moves into it, the screen behind goes inert, Escape closes it, and focus goes back to what opened it
@@ -100,11 +99,11 @@
     o.innerHTML = ''; var s = h('.sheet', { role: 'dialog', 'aria-modal': 'true', tabindex: '-1' }); for (var i = 0; i < arguments.length; i++) add(s, arguments[i]);
     var hd = s.querySelector('h2'); if (hd) { hd.id = 'sheet-h'; s.setAttribute('aria-labelledby', 'sheet-h'); }
     o.appendChild(s); o.classList.add('show'); behind(true); fitText(s); o.onclick = function (e) { if (e.target === o) closeSheet(); };
-    try { s.focus({ preventScroll: true }); } catch (e) { s.focus(); }
+    try { s.focus({ preventScroll: true }); } catch (e) { s.focus(); } if (tut) tut.poke();
   }
   function behind(off) { var app = $('#app'), f = document.querySelector('.foot'); if (app) app.inert = off; if (f) f.inert = off; }
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('#overlay').classList.contains('show')) { e.preventDefault(); closeSheet(); } });
-  function closeSheet(quiet) { var o = $('#overlay'), was = o.classList.contains('show'); o.classList.remove('show'); o.innerHTML = ''; behind(false);
+  function closeSheet(quiet) { var o = $('#overlay'), was = o.classList.contains('show'); o.classList.remove('show'); o.innerHTML = ''; behind(false); if (tut) tut.poke();
     if (was && opener && opener.isConnected && opener.focus) { try { opener.focus({ preventScroll: true }); } catch (e) { /* gone */ } } if (was) opener = null; if (!quiet && was && !net.hold && (V === 'off' || V === 'def')) { render(); return; } if (!quiet && net.hold) { var d = net.hold; net.hold = null; onDoc(d); } }
   function who(team) { return team === ME ? 'You' : G && G.mode === 'friend' ? 'Them' : 'CPU'; }
   var SV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
@@ -123,12 +122,12 @@
   function svg(str) { var d = document.createElement('span'); d.innerHTML = str; return d.firstChild; }
   function backBtn(fn) { return h('button.back', { onclick: fn, 'aria-label': 'Back' }, svg(ICON.back)); }
   function hudGame(hud, title, backFn, sub) {
-    var inGame = G && G.mode !== 'chal' && G.teams && G.phase !== 'auction';
+    var inGame = G && G.teams && G.phase !== 'auction';
     add(hud, backBtn(backFn || function () { leave(); }), h('.ttl', title || '', sub ? h('small', { text: sub }) : inGame ? h('small', { text: situation() }) : null));
     if (inGame) { var dots = []; if (G.total <= 24) for (var di = 0; di < G.total; di++) dots.push(h('i' + (di < G.pos ? '.d' : di === G.pos ? '.n' : '')));
       add(hud, h('.sbw', { role: 'img', 'aria-label': 'Score: you ' + G.score[ME] + ', ' + who(1 - ME) + ' ' + G.score[1 - ME] + '. ' + situation() }, h('.sb', h('span.t', 'You'), h('b.me', { text: G.score[ME], 'data-l': 'You' }), h('b.op', { text: G.score[1 - ME], 'data-l': who(1 - ME) }), h('span.t.op', who(1 - ME))), dots.length ? h('.dots', dots) : null)); }
   }
-  function leave() { var chal = G && G.mode === 'chal'; if (G && G.mode === 'cpu' && G.phase !== 'final') saveCpu(); if (net.ref) netClose(); G = null; go(chal ? 'levels' : 'home'); }
+  function leave() { var lrn = G && G.mode === 'learn'; if (G && G.mode === 'cpu' && G.phase !== 'final') saveCpu(); if (net.ref) netClose(); G = null; go(lrn ? 'learn' : 'home'); }
   function dk(ic, label, fn, small, dot) { return h('button.dk', { onclick: function () { buzz(); fn(); } }, svg(ICON[ic]), label, small ? h('small', { text: small }) : null, dot ? h('span.dot', { text: dot }) : null); }
   function fitBoard(stage) { // the biggest court that fits the stage
     var w = stage.clientWidth || 360, hg = (stage.clientHeight || 320) - (parseFloat(getComputedStyle(stage).paddingTop) || 0), depth = Math.max(27, Math.min(92, hg / (w / 53) - 2.5));
@@ -163,24 +162,21 @@
   }
 
   // ---------- home ----------
-  function prog() { var o = ls('sideline.prog', {}); return o && typeof o === 'object' ? o : {}; }
-  function unlocked(L) { var i = BB.LEVELS.indexOf(L); return i <= 0 || !!prog()[BB.LEVELS[i - 1].id]; }
-  function starRow(n) { return h('.stars', [1, 2, 3].map(function (i) { return i <= n ? h('b', { text: '★' }) : '☆'; })); }
   var VIEWS = {};
   VIEWS.home = function (sc) {
-    var pr = prog(), cleared = Object.keys(pr).length, going = cpuGames(), saved = going[0] || null, turns = ls('sl2.turns', []), nextL = null, cv = h('canvas'), stars = 0, k;
-    BB.LEVELS.forEach(function (L) { if (!nextL && !pr[L.id]) nextL = L; }); for (k in pr) stars += pr[k];
+    var going = cpuGames(), saved = going[0] || null, turns = ls('sl2.turns', []), cv = h('canvas'), ld = tut.done(), nDone = BB.LESSONS.filter(function (L) { return ld[L.id]; }).length, total = BB.LESSONS.length;
+    var fresh = !nDone && !history().length && !going.length && !turns.length;
     sc.classList.add('scene');
     var yourMove = turns.filter(function (t) { return (ui.peek || {})[t.code] && ui.peek[t.code].go; }).length; if (turns.length) peek();
-    var resume = !!saved, nGoing = going.length + turns.length, total = BB.LEVELS.length * 3, title = h('.title', h('.brand', h('h1.wm', { text: 'Sideline' }), h('.stripe'), h('p.tagline', { text: 'Draw the play. Beat the defense.' })), h('.court', cv));
+    var resume = !!saved, nGoing = going.length + turns.length, title = h('.title', h('.brand', h('h1.wm', { text: 'Sideline' }), h('.stripe'), h('p.tagline', { text: 'Draw the play. Beat the defense.' })), h('.court', cv));
     function tile(ic, name, small, fn, extra) { return h('button.dk', { onclick: function () { buzz(); fn(); } }, svg(ICON[ic]), name, h('small', { text: small }), extra || null); }
     add(sc, title,
       h('.dock.home',
         resume ? h('.resume', h('span.lab', { text: going.length > 1 ? 'Latest of ' + going.length : 'Your game' }), saved.teams ? h('.mini', { role: 'img', 'aria-label': 'You ' + saved.score[0] + ', CPU ' + saved.score[1] }, h('i', { text: 'You' }), h('b.me', { text: saved.score[0] }), h('b', { text: saved.score[1] }), h('i', { text: 'CPU' })) : null, h('span.lab', { text: saved.teams ? 'Trip ' + Math.min(saved.n, Math.floor(saved.pos / 2) + 1) + ' of ' + saved.n : 'Auction' })) : null,
-        resume ? btn('Continue', function () { resumeCpu(saved.gid); }, '.go') : btn(nextL ? 'Play ' + nextL.id : 'Play', function () { if (nextL) startLevel(nextL.id); else go('levels'); }, '.go'),
-        resume ? null : h('.sub', { text: nextL ? nextL.name + ' · ' + B.GYMS[GYM_OF[(nextL.ch || 1) - 1]].name : 'Every gym cleared' }),
-        h('.menu', tile('flag', 'Tour', '★ ' + stars + ' of ' + total, function () { go('levels'); }, h('span.pbar', h('i', { style: 'width:' + Math.round(stars / total * 100) + '%' }))),
-          tile('hoop', 'Quick game', 'vs computer', function () { ui.setup = ui.setup || { lvl: 1, n: 7, teams: 'auction' }; go('setup'); }),
+        resume ? btn('Continue', function () { resumeCpu(saved.gid); }, '.go') : fresh ? btn('Start here', function () { tut.start(BB.LESSONS[0].id); }, '.go') : btn('Play', quick, '.go'),
+        resume ? null : h('.sub', { text: fresh ? 'Lesson 1: ' + BB.LESSONS[0].name : 'A game against the computer' }),
+        h('.menu', tile('board', 'Learn', nDone >= total ? 'All ' + total + ' done' : nDone + ' of ' + total + ' lessons', function () { go('learn'); }, h('span.pbar', h('i', { style: 'width:' + Math.round(nDone / total * 100) + '%' }))),
+          tile('hoop', 'Quick game', 'vs computer', quick),
           tile('people', 'Friend', yourMove ? 'Your move' : turns.length ? turns.length + ' game' + (turns.length === 1 ? '' : 's') : 'Turn-based', function () { go('friend'); }, yourMove ? h('span.dot', { text: yourMove }) : null)),
         h('.icons', btn(nGoing ? 'Games · ' + nGoing : 'Games', function () { go('games'); }, '.plain.sm'), btn('How it works', howSheet, '.plain.sm'), btn('Players', poolSheet, '.plain.sm'), btn(ls('sideline.sound', true) ? 'Sound on' : 'Sound off', function () { lsSet('sideline.sound', !ls('sideline.sound', true)); render(); }, '.plain.sm'))));
     var wm = title.querySelector('.wm'), fitWm = function () { if (!wm.isConnected) return; wm.style.fontSize = ''; var fs = parseFloat(getComputedStyle(wm).fontSize), probe = h('span', { text: 'Sideline', style: 'font:inherit;font-stretch:inherit;text-transform:uppercase;white-space:nowrap;position:absolute;visibility:hidden' }); wm.appendChild(probe); var tw = probe.offsetWidth; probe.remove(); var room = wm.clientWidth - 28; if (tw > room) wm.style.fontSize = Math.floor(fs * room / tw) + 'px'; }; fitWm(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitWm);
@@ -194,7 +190,7 @@
       h('p', { text: 'Then both calls play out on the board. You watch, you learn what they do, you adjust.' }),
       h('.sec', h('h3', { text: 'Reading the board' }), ln('cut', 'Solid line: a player cuts.'), ln('pass', 'Dashed line: a pass.'), ln('drv', 'Zigzag: he dribbles.'), ln('scr', 'Flat end: he sets a screen.')),
       h('.sec', h('h3', { text: 'Defenses' }), C.SCHEMES.map(function (s) { return h('p', h('b', { text: s.name + '. ' }), s.note); })),
-      h('div', { style: 'margin-top:14px' }, btn('Got it', function () { closeSheet(); })));
+      h('.row', { style: 'margin-top:14px' }, btn('Lessons', function () { closeSheet(true); go('learn'); }), btn('Got it', function () { closeSheet(); })));
   }
   function strokeOn(c, pts, kind) { // small sample of each notation mark
     c.strokeStyle = '#151b2b'; c.fillStyle = '#151b2b'; c.lineWidth = 1.8; c.lineCap = 'round'; c.beginPath();
@@ -209,56 +205,31 @@
       h('div', by.map(function (p) { return playerLine(p); })), h('div', { style: 'margin-top:14px' }, btn('Close', function () { closeSheet(); })));
   }
 
-  // ---------- challenges ----------
-  VIEWS.levels = function (sc, hud) {
-    var pr = prog(), nextId = null, stars = 0, k; BB.LEVELS.forEach(function (L) { if (!nextId && !pr[L.id]) nextId = L.id; }); for (k in pr) stars += pr[k];
-    add(hud, backBtn(function () { go('home'); }), h('.ttl', { text: 'The tour' }, h('small', { text: 'Four gyms. Six games in each.' })), h('.sb', h('b.me', { text: '★ ' + stars, style: 'font-size:17px;padding:8px 9px 6px' }), h('span.t', { text: 'of ' + BB.LEVELS.length * 3 })));
-    BB.CHAPTERS.forEach(function (ch) {
-      var gid = GYM_OF[ch.n - 1] || 'rec', lv = BB.LEVELS.filter(function (L) { return L.ch === ch.n; }), got = lv.reduce(function (a, L) { return a + (pr[L.id] || 0); }, 0), open = lv.some(unlocked), cv = h('canvas');
-      add(sc, h('.gym' + (open ? '' : '.lock'), h('.top', cv, h('.nm', h('h2', { text: B.GYMS[gid].name }), h('span.st', { text: open ? '★ ' + got + ' / ' + lv.length * 3 : 'Locked' }))),
-        h('.note2', { text: ch.name + '. ' + ch.note }),
-        h('.lvgrid', lv.map(function (L) { return h('button.lvt' + (unlocked(L) ? '' : '.lock') + (L.id === nextId ? '.next' : ''), { onclick: function () { buzz(); levelSheet(L); } }, h('b', { text: L.id }), h('span', { text: L.name }), starRow(pr[L.id] || 0)); }))));
-      setTimeout(function () { B.floor(cv, Math.min(480, window.innerWidth) - 28, 14, gid); }, 0);
+  // ---------- lessons: a list, and a practice game for the coach's notes to point at ----------
+  function quick() { ui.setup = ui.setup || { lvl: 1, n: 7, teams: 'auction' }; go('setup'); }
+  function nextLesson() { var d = tut.done(); return BB.LESSONS.filter(function (L) { return !d[L.id]; })[0] || null; }
+  VIEWS.learn = function (sc, hud) {
+    var d = tut.done(), nx = nextLesson(), n = BB.LESSONS.filter(function (L) { return d[L.id]; }).length, groups = [];
+    BB.LESSONS.forEach(function (L) { if (groups.indexOf(L.group) < 0) groups.push(L.group); });
+    add(hud, backBtn(function () { go('home'); }), h('.ttl', { text: 'Learn' }, h('small', { text: n >= BB.LESSONS.length ? 'Every lesson done. Run any of them again.' : n + ' of ' + BB.LESSONS.length + ' done · a minute or two each' })));
+    add(sc, h('p', { text: 'Each lesson walks you through the real screens in a practice game. Nothing you do in one counts.', style: 'margin-top:4px' }));
+    groups.forEach(function (gname) {
+      add(sc, h('.sec', h('h3', { text: gname }), h('.glist', BB.LESSONS.filter(function (L) { return L.group === gname; }).map(function (L) {
+        var k = BB.LESSONS.indexOf(L) + 1, ok = !!d[L.id], up = nx === L;
+        return gameRow({ lead: h('span.mag' + (ok ? '.ok' : ''), { text: ok ? '✓' : k, 'aria-hidden': 'true' }), title: L.name, sub: L.note, tag: up ? 'Next up' : null, hot: up,
+          open: function () { tut.start(L.id); }, label: 'Lesson ' + k + ': ' + L.name + '. ' + L.note + (ok ? ' Done.' : '') });
+      }))));
     });
-    setTimeout(function () { var nx = sc.querySelector('.lvt.next'); if (nx && nx.scrollIntoView) nx.scrollIntoView({ block: 'center' }); }, 30);
+    foot(btn(nx ? 'Start lesson ' + (BB.LESSONS.indexOf(nx) + 1) : 'Play a game', function () { if (nx) tut.start(nx.id); else quick(); }, '.go'));
   };
-  function levelSheet(L) {
-    sheet(h('.eyebrow', { text: 'Level ' + L.id + (L.boss ? ' · boss' : '') }), h('h2', { text: L.name }), h('p', { text: goalLine(L) + '.', style: 'font-weight:600;margin-top:10px' }), h('p.muted.small', { text: L.tries + ' tries' + (L.stages.length > 1 ? ', ' + L.stages.length + ' steps. The defense changes after each one.' : '.') }),
-      h('.box', { style: 'padding:10px 12px' }, h('.lab', { text: 'Your five' }), h('div', L.you.map(function (n) { return h('span.tag.blue', { text: C.byName(n).tag }); })), h('.lab', { text: 'Their five', style: 'margin-top:8px' }), h('div', L.them.map(function (n) { return h('span.tag.bad', { text: C.byName(n).tag }); }))),
-      h('div', { style: 'margin-top:16px' }, btn('Play', function () { closeSheet(true); startLevel(L.id); }, '.go')));
+  // a practice game: dealt teams, three trips each, never saved or counted. kind: off, def, auc, or a screen to open
+  function practice(kind) {
+    if (net.ref) netClose(); ME = 0; ui.perms = {}; ui.pid = null; ui.call = null; ui.bids = {}; ui.shot = null; ui.swapA = null; ui.err = '';
+    if (kind === 'games' || kind === 'friend') { G = null; go(kind); return; }
+    var seed = 20261201; G = newGame('learn', 3, 1, seed);
+    if (kind === 'auc') { G.auc = C.aucNew(seed); go('auction'); return; }
+    G.teams = C.deal(seed); G.phase = 'play'; G.off = kind === 'def' ? 1 : 0; ui.pid = C.PLAYS[0].id; route(); // a playbook play, so a lesson's edit makes a copy and never changes yours
   }
-  function goalLine(L) { var tags = L.you.map(function (n) { return C.byName(n).tag; }); return L.stages.map(function (s) { return BB.goalText(s.goal, tags).replace(/\.$/, ''); }).join(', then '); }
-  function minTries(L) { return L.stages.reduce(function (a, st) { return a + (st.goal.k === 'pts' ? Math.ceil(st.goal.n / 3) : 1); }, 0); }
-  function startLevel(id) {
-    var L = BB.level(id); if (!L) return; ME = 0;
-    G = { mode: 'chal', teams: [L.you.map(function (n) { return C.byName(n).id; }), L.them.map(function (n) { return C.byName(n).id; })], off: 0, score: [0, 0], hist: [], hot: {}, pos: 0,
-      chal: { id: id, stage: 0, used: 0, cum: 0, miss: 0, last: null, res: null } };
-    ui.perms = {}; ui.pid = null; go('off');
-  }
-  function chalL() { return BB.level(G.chal.id); }
-  function chalAfter(res) {
-    var L = chalL(), Cc = G.chal, st = L.stages[Cc.stage];
-    Cc.used++; Cc.cum += res.pts;
-    var ok = BB.goalMet(st.goal, { pts: res.pts, type: res.shot ? res.shot.type : '', who: res.who, cum: Cc.cum });
-    Cc.last = { ok: ok, pts: res.pts };
-    if (ok) { Cc.stage++; Cc.cum = 0; Cc.miss = 0; } else Cc.miss++;
-    var won = Cc.stage >= L.stages.length, need = L.stages.length - Cc.stage;
-    if (won || L.tries - Cc.used < need || (!won && st.goal.k === 'pts' && !ok && Cc.cum + 3 * (L.tries - Cc.used) < st.goal.n)) {
-      var stars = won ? (Cc.used <= minTries(L) ? 3 : Cc.used < L.tries ? 2 : 1) : 0, pr = prog();
-      if (won && (pr[L.id] || 0) < stars) { pr[L.id] = stars; lsSet('sideline.prog', pr); }
-      Cc.res = { won: won, stars: stars }; sfx(won ? 'win' : 'bad'); ui.partied = 0; go('chalEnd'); return;
-    }
-    go('off');
-  }
-  VIEWS.chalEnd = function (sc, hud) {
-    var L = chalL(), R = G.chal.res, i = BB.LEVELS.indexOf(L), nx = BB.LEVELS[i + 1];
-    hudGame(hud, L.id + ' ' + L.name);
-    add(sc, h('.fin', h('h1.stamp' + (R.won ? '.win' : ''), { text: R.won ? 'Cleared' : 'Not this time' }),
-      R.won ? h('.bigstars', [1, 2, 3].map(function (n) { return h('span' + (n <= R.stars ? '.on' : ''), { text: '★', style: 'animation-delay:' + (200 + n * 160) + 'ms' }); })) : null,
-      h('p', { text: R.won ? (R.stars === 3 ? 'First try at every step. Nothing wasted.' : R.stars === 2 ? 'Done with a try to spare. Three stars means no misses.' : 'Done on the last try.') : 'Out of tries. Read the clues again: every defense here has a weak spot.' })));
-    if (R.won && !ui.partied) { ui.partied = 1; confetti(); }
-    foot(btn('Again', function () { ui.partied = 0; startLevel(L.id); }, R.won ? '.side' : '.go'), R.won && nx ? btn('Next level', function () { ui.partied = 0; startLevel(nx.id); }, '.go') : btn('All levels', function () { G = null; go('levels'); }, R.won ? '.go' : '.side'));
-  };
 
   // ---------- game against the computer ----------
   VIEWS.setup = function (sc, hud) {
@@ -272,9 +243,9 @@
         h('p.muted.small', { text: st.teams === 'auction' ? '$20 each, three rounds of secret bids: four guards, four forwards, two big men. You leave each round with half of them.' : 'Two matched teams, position by position: two guards, two forwards and a big man each.' })));
     foot(btn(st.teams === 'auction' ? 'Open the auction' : 'Deal the teams', function () { startCpu(); }, '.go'));
   };
-  function newGame(mode, n, lvl, seed) { var now = Date.now(); return { mode: mode, gid: (mode === 'cpu' ? 'c' : 'f') + now.toString(36) + (seed % 1296).toString(36), at: now, n: n, lvl: lvl, seed: seed, phase: 'auction', auc: null, teams: null, off: seed % 2, pos: 0, total: n * 2, score: [0, 0], hist: [], hot: {}, calls: [[], []] }; }
+  function newGame(mode, n, lvl, seed) { var now = Date.now(); return { mode: mode, gid: (mode === 'cpu' ? 'c' : mode === 'learn' ? 'l' : 'f') + now.toString(36) + (seed % 1296).toString(36), at: now, n: n, lvl: lvl, seed: seed, phase: 'auction', auc: null, teams: null, off: seed % 2, pos: 0, total: n * 2, score: [0, 0], hist: [], hot: {}, calls: [[], []] }; }
   function startCpu() {
-    var st = ui.setup, seed = Math.floor(Math.random() * 1e9) + 1; ME = 0; G = newGame('cpu', st.n, st.lvl, seed); G.deal = st.teams === 'deal'; ui.perms = {}; ui.pid = null; ui.call = null; ui.bids = {};
+    var st = ui.setup, seed = Math.floor(Math.random() * 1e9) + 1; ME = 0; G = newGame('cpu', st.n, st.lvl, seed); G.deal = st.teams === 'deal'; ui.perms = {}; ui.pid = null; ui.call = null; ui.bids = {}; ui.shot = null;
     if (st.teams === 'deal') { G.teams = C.deal(seed); G.phase = 'play'; saveCpu(); go('teams'); }
     else { G.auc = C.aucNew(seed); saveCpu(); go('auction'); }
   }
@@ -298,7 +269,7 @@
   }
   function endIt(g) { g.phase = 'final'; g.ended = g.ended || { by: 0 }; return g; }
   function dropCpu(gid) { lsSet('sl2.games', cpuGames().filter(function (g) { return g.gid !== gid; })); }
-  function resumeCpu(gid) { var L = cpuGames(), s = L.filter(function (g) { return !gid || g.gid === gid; })[0]; if (!s) return; G = s; G.mode = 'cpu'; ME = 0; ui.perms = {}; ui.pid = null; ui.call = null; ui.bids = {}; route(); }
+  function resumeCpu(gid) { var L = cpuGames(), s = L.filter(function (g) { return !gid || g.gid === gid; })[0]; if (!s) return; G = s; G.mode = 'cpu'; ME = 0; ui.perms = {}; ui.pid = null; ui.call = null; ui.bids = {}; ui.shot = null; route(); }
   function history() { var L = ls('sl2.log', []); return Array.isArray(L) ? L : []; }
   // a finished game, kept small: the score, each trip, the scorers and both fives
   function logGame(g, me, code) {
@@ -364,7 +335,8 @@
 
   // ---------- offense: the play, who is where, and what to fall back on ----------
   function myPlays() { return ls('sl2.plays', []); }
-  function savePlays(L) { lsSet('sl2.plays', L.slice(-12)); }
+  function savePlays(L) { var tmp = L.filter(function (p) { return p.tmp; }); lsSet('sl2.plays', L.filter(function (p) { return !p.tmp; }).slice(-12).concat(tmp)); } // a lesson's practice plays never push out one of yours
+  function dropTmpPlays() { var L = myPlays(); if (L.some(function (p) { return p.tmp; })) lsSet('sl2.plays', L.filter(function (p) { return !p.tmp; })); }
   function allPlays() { return myPlays().concat(C.PLAYS); }
   function findPlay(pid) { return allPlays().filter(function (p) { return p.id === pid; })[0] || C.PLAYS[0]; }
   function permFor(p) { if (!ui.perms[p.id]) ui.perms[p.id] = C.ROLES[p.id] ? C.fitPerm(p.id, G.teams[ME]) : [0, 1, 2, 3, 4]; return ui.perms[p.id]; }
@@ -375,47 +347,37 @@
     for (k = 1; k < 5; k++) { var p = C.P(ids[k]).c, q = C.P(ids[best]).c; if ((f.style === 'post' ? p.ins + p.pwr : p.hdl + p.ins) > (f.style === 'post' ? q.ins + q.pwr : q.hdl + q.ins)) best = k; } return best;
   }
   function situation() {
-    if (G.mode === 'chal') { var L = chalL(); return 'Try ' + (G.chal.used + 1) + ' of ' + L.tries + (L.stages.length > 1 ? ' · step ' + (G.chal.stage + 1) + ' of ' + L.stages.length : ''); }
     var mine = Math.floor(G.pos / 2) + 1, ot = G.total > G.n * 2;
-    return ot ? 'Overtime' : 'Possession ' + Math.min(mine, G.n) + ' of ' + G.n + (G.total - G.pos <= 2 ? ' · last one' : '');
+    return (G.mode === 'learn' ? 'Practice · ' : '') + (ot ? 'Overtime' : 'Possession ' + Math.min(mine, G.n) + ' of ' + G.n + (G.total - G.pos <= 2 ? ' · last one' : ''));
   }
   function lastLine() {
-    var hst = G.hist[G.hist.length - 1]; if (!hst || G.mode === 'chal') return null;
+    var hst = G.hist[G.hist.length - 1]; if (!hst) return null;
     return h('p.small.muted', { style: 'margin-top:6px', text: 'Last: ' + who(hst.off) + (hst.pts ? ' scored ' + hst.pts : ' came up empty') + (hst.off !== ME ? ' with ' + (hst.name || 'a play') + '.' : ' against ' + (hst.dtxt || 'their defense') + '.') });
   }
-  function chalDefs(play, perm) { // where the scout says their defenders stand
-    var L = chalL(), st = L.stages[G.chal.stage], them = G.teams[1].map(C.P), you = G.teams[0].map(C.P), pd = BB.levelDef(st, them, you), out = [];
-    function near(lineupSlot, gap) { var k = perm.indexOf(lineupSlot), p = play.setup[k < 0 ? lineupSlot : k], dx = -p[0], dy = 5.25 - p[1], l = Math.hypot(dx, dy) || 1; return [p[0] + dx / l * gap, p[1] + dy / l * gap]; }
-    for (var j = 0; j < 5; j++) {
-      if (pd.style === 'zone' && pd.zone && !(pd.zone.man && pd.zone.man[j] != null)) out.push(pd.zone.spots[j]);
-      else { var m = pd.style === 'zone' ? pd.zone.man[j] : pd.match[j], pr = pd.pp[m] || pd.press; out.push(near(m, pr === 'sag' ? 6 : pr === 'tight' || pr === 'deny' ? 2.6 : 4)); }
-    }
-    return out;
-  }
-  function playCard(p, onPick, chal, w) {
+  function playCard(p, onPick, w) {
     var n = 0; G.hist.filter(function (x) { return x.off === ME; }).slice(-3).forEach(function (x) { if (x.pid === p.id) n++; });
-    var c2 = h('canvas'), el = h('.pc' + (p.id === ui.pid ? '.on' : ''), { onclick: function () { buzz(); onPick(p); } }, c2, h('b', { text: p.name }), n && !chal ? h('.seen', { text: n > 1 ? 'Known' : 'Seen' }) : null);
+    var c2 = h('canvas'), el = h('.pc' + (p.id === ui.pid ? '.on' : ''), { onclick: function () { buzz(); onPick(p); } }, c2, h('b', { text: p.name }), n ? h('.seen', { text: n > 1 ? 'Known' : 'Seen' }) : null);
     setTimeout(function () { B.diagram(c2, B.compile(p, true), w || 88, { small: true, depth: 33 }); }, 0); return el;
   }
   VIEWS.off = function (sc, hud) {
-    var mine = myPlays(), plays = allPlays(), chal = G.mode === 'chal'; if (!ui.pid || !plays.some(function (p) { return p.id === ui.pid; })) ui.pid = plays[0].id;
+    var mine = myPlays(), plays = allPlays(); if (!ui.pid || !plays.some(function (p) { return p.id === ui.pid; })) ui.pid = plays[0].id;
     var base = findPlay(ui.pid), perm = permFor(base), ids = G.teams[ME], names = perm.map(function (s) { return tag(ids[s]); }), roles = C.ROLES[base.id] || [];
-    hudGame(hud, chal ? chalL().id + ' ' + chalL().name : 'Your ball', null, chal ? BB.goalText(chalL().stages[G.chal.stage].goal, ids.map(tag)).replace(/\.$/, '') + ' · ' + situation() : null);
+    hudGame(hud, 'Your ball');
     if (G.mode === 'friend' && net.pend[ME]) { add(sc, waitBox('Your play is in.', 'When the other coach sets a defense, it plays out. Come back any time to watch.')); return; }
     sc.classList.add('scene');
-    var theirLast = G.calls && G.calls[1 - ME] && G.calls[1 - ME].length ? G.calls[1 - ME][G.calls[1 - ME].length - 1] : null, st = chal ? chalL().stages[G.chal.stage] : null, shown = st ? Math.min(st.clues.length, 1 + G.chal.miss) : 0;
+    var theirLast = G.calls && G.calls[1 - ME] && G.calls[1 - ME].length ? G.calls[1 - ME][G.calls[1 - ME].length - 1] : null;
     var cv = h('canvas', { role: 'img', 'aria-label': 'The court: ' + base.name + '. ' + names.map(function (n, k) { return n + ' at spot ' + (k + 1); }).join(', ') + '. Tap two players to swap them.' }), stage = h('.stage', cv, h('.tl', h('span.pill.dark', { text: base.name })),
-      h('.bl', { style: 'pointer-events:auto' }, chal ? h('button.pill.note', { onclick: scoutSheet }, 'Scout: ' + shown + (shown < st.clues.length ? ' of ' + st.clues.length : '') + ' clue' + (shown === 1 ? '' : 's')) : null, chal && G.chal.last ? h('span.pill', { style: 'color:' + (G.chal.last.ok ? 'var(--green)' : 'var(--red)'), text: G.chal.last.ok ? 'That worked. The defense changes.' : 'Missed. A new clue is up.' }) : !chal && theirLast ? h('span.pill.soft', { text: 'Their last defense: ' + C.callText(theirLast, ids) }) : null));
+      h('.bl', { style: 'pointer-events:auto' }, theirLast ? h('span.pill.soft', { text: 'Their last defense: ' + C.callText(theirLast, ids) }) : null));
     var shown2 = B.compile(base, true), hi = {}; if (ui.swapA != null) hi[ui.swapA] = '#ffd23f';
-    var hand = h('.hand', h('.pc.new', { onclick: function () { openDraw(null); } }, svg(ICON.pencil), h('b', { text: 'Draw' })), mine.slice().reverse().concat(C.PLAYS).map(function (p) { return playCard(p, function (q) { ui.pid = q.id; ui.swapA = null; ui.keepScroll = hand.scrollLeft; render(); }, chal); }));
-    var fb = fbGet(), lead = roles[0] ? tag(ids[perm[roles[0][0]]]) : tag(ids[perm[base.ball || 0]]), ls = chal ? null : C.lateSpot(G), late3 = ls && ls.final && ls.lead >= 3;
+    var hand = h('.hand', h('.pc.new', { onclick: function () { openDraw(null); } }, svg(ICON.pencil), h('b', { text: 'Draw' })), mine.slice().reverse().concat(C.PLAYS).map(function (p) { return playCard(p, function (q) { ui.pid = q.id; ui.swapA = null; ui.keepScroll = hand.scrollLeft; render(); }); }));
+    var fb = fbGet(), lead = roles[0] ? tag(ids[perm[roles[0][0]]]) : tag(ids[perm[base.ball || 0]]), ls = C.lateSpot(G), late3 = ls && ls.final && ls.lead >= 3;
     if (ui.shot == null) ui.shot = late3 ? 'must3' : 'best';
     add(sc, stage, h('.dock', hand, h('.seg.shot' + (late3 ? '.late' : ''), { role: 'group', 'aria-label': 'Shot call' }, SHOTS.map(function (o) { return h('button' + (ui.shot === o[0] ? '.on' : ''), { text: o[1], 'aria-pressed': ui.shot === o[0] ? 'true' : 'false', onclick: function () { ui.shot = o[0]; buzz(); ui.keepScroll = hand.scrollLeft; render(); } }); })),
       ui.shot === 'best' ? null : h('p.hint', { text: late3 && ui.shot === 'must3' ? 'Down ' + ls.lead + ' with the last ball: nobody takes a two. Everyone knows it is coming, so expect a hand in the shooter\'s face.' : SHOT_NOTE[ui.shot] }), h('.dkrow', dk('book', 'Plays', playsSheet, plays.length + ' plays'), dk('people', 'Lineup', lineupSheet, lead), dk('swap', 'If it breaks', backupSheet, C.byId(C.STYLES, fb.style).name), dk('flag', 'Leash', function () { leashSheet('sl2.ofree', false); }, LEASH_NAME[ls2free('sl2.ofree')]), dk('pencil', 'Edit', function () { openDraw(base); }, base.mine ? 'Yours' : 'Make a copy')),
       btn('Run it', function () { sfx('whistle'); submitOff(); }, '.go')));
     if (ui.keepScroll) { var ks = ui.keepScroll; ui.keepScroll = 0; setTimeout(function () { hand.scrollLeft = ks; }, 0); } else setTimeout(function () { var on = hand.querySelector('.pc.on'); if (on) hand.scrollLeft = Math.max(0, on.offsetLeft - 120); }, 0);
     setTimeout(function () {
-      var f = fitBoard(stage), o = { nums: perm.map(function (s) { return s + 1; }), names: names, defs: chal ? chalDefs(base, perm) : null, hi: hi, depth: f.depth, noName: f.noName }, Vw = B.diagram(cv, shown2, f.w, o);
+      var f = fitBoard(stage), o = { nums: perm.map(function (s) { return s + 1; }), names: names, hi: hi, depth: f.depth, noName: f.noName }, Vw = B.diagram(cv, shown2, f.w, o); fitText(sc); // the court has its width now, and a sideways phone narrows the tray beside it
       if (ui.inkPid !== base.id + perm.join('')) { ui.inkPid = base.id + perm.join(''); B.inkOn(cv, shown2, f.w, o, 360); }
       cv.onclick = function (e) { // tap two players to swap who stands where
         var r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, best = -1, bd = Vw.s * 3.2;
@@ -426,19 +388,14 @@
       };
     }, 0);
   };
-  function scoutSheet() {
-    var st = chalL().stages[G.chal.stage], shown = Math.min(st.clues.length, 1 + G.chal.miss);
-    sheet(h('.eyebrow', { text: situation() }), h('h2', { text: BB.goalText(st.goal, G.teams[0].map(tag)) }), st.clues.slice(0, shown).map(function (c, i) { return h('.note' + (i % 2 ? '.blue' : ''), h('b', { text: 'Scout' }), c); }),
-      shown < st.clues.length ? h('p.muted.small', { text: (st.clues.length - shown) + ' more clue' + (st.clues.length - shown === 1 ? '' : 's') + ' if this try misses.', style: 'margin-top:10px' }) : null, h('p.muted.small', { text: 'The red marks on the board are where the scout says their defenders stand.' }), h('div', { style: 'margin-top:14px' }, btn('Got it', function () { closeSheet(); })));
-  }
   function GW() { return Math.floor((Math.min(480, window.innerWidth) - 32 - 16) / 3) - 8; }
   function playsSheet() {
-    var mine = myPlays(), base = findPlay(ui.pid), chal = G.mode === 'chal';
+    var mine = myPlays(), base = findPlay(ui.pid);
     function pick(p) { ui.pid = p.id; ui.swapA = null; closeSheet(true); render(); }
     sheet(h('h2', { text: 'Plays' }),
       base.mine ? h('.chips', { style: 'margin-top:10px' }, h('span.lab', { text: base.name + ':' }), h('button.chip', { text: 'Rename', onclick: function () { renameSheet(base); } }), h('button.chip', { text: 'Copy', onclick: function () { var c = clone(base); c.id = 'u' + Date.now().toString(36); c.name = base.name + ' 2'; savePlays(myPlays().concat([c])); ui.pid = c.id; playsSheet(); } }), h('button.chip', { text: 'Delete', onclick: function () { deleteSheet(base); } })) : null,
-      h('.sec', { style: 'margin-top:14px' }, h('h3', { text: 'My plays' }), h('.grid2', h('.pc.new', { onclick: function () { closeSheet(true); openDraw(null); } }, svg(ICON.pencil), h('b', { text: 'Draw a play' })), mine.slice().reverse().map(function (p) { return playCard(p, pick, chal, GW()); }))),
-      C.GROUPS.map(function (g) { return h('.sec', h('h3', { text: g[1] }), h('.grid2', C.PLAYS.filter(function (p) { return C.GROUP[p.id] === g[0]; }).map(function (p) { return playCard(p, pick, chal, GW()); }))); }));
+      h('.sec', { style: 'margin-top:14px' }, h('h3', { text: 'My plays' }), h('.grid2', h('.pc.new', { onclick: function () { closeSheet(true); openDraw(null); } }, svg(ICON.pencil), h('b', { text: 'Draw a play' })), mine.slice().reverse().map(function (p) { return playCard(p, pick, GW()); }))),
+      C.GROUPS.map(function (g) { return h('.sec', h('h3', { text: g[1] }), h('.grid2', C.PLAYS.filter(function (p) { return C.GROUP[p.id] === g[0]; }).map(function (p) { return playCard(p, pick, GW()); }))); }));
   }
   function lineupSheet() {
     var base = findPlay(ui.pid), perm = permFor(base), ids = G.teams[ME], roles = C.ROLES[base.id] || [], theirLast = G.calls && G.calls[1 - ME] && G.calls[1 - ME].length ? G.calls[1 - ME][G.calls[1 - ME].length - 1] : null;
@@ -491,15 +448,11 @@
   }
   function pickOf(base) { // the play as the engine and the record need it
     var perm = permFor(base), ids = G.teams[ME], play = C.remap(B.compile(base), perm), roles = (C.ROLES[base.id] || []).map(function (ro) { return tag(ids[perm[ro[0]]]); }).join(', '), fb = fbGet(), fo = fbFocus(fb);
-    var ls = G.mode === 'chal' ? null : C.lateSpot(G);
+    var ls = C.lateSpot(G);
     return { play: play, pid: base.id, kind: C.kindOf(base), name: base.name + (roles ? ' (' + roles + ')' : ''), fb: { style: fb.style, focus: fo, need3: !!(ls && ls.final && ls.lead >= 3 && ui.shot === 'must3'), shot: ui.shot || 'best', free: ls2free('sl2.ofree') } };
   }
   function submitOff() {
     var pick = pickOf(findPlay(ui.pid)), seed = Math.floor(Math.random() * 1e9) + 1;
-    if (G.mode === 'chal') {
-      var L = chalL(), st = L.stages[G.chal.stage], pd = BB.levelDef(st, G.teams[1].map(C.P), G.teams[0].map(C.P));
-      var rep = playOut(G, pick, null, seed, { pd: pd, sharp: 1.1, noRead: true, keep: true }); watch(rep, function () { chalAfter(rep.res); }); return;
-    }
     if (G.mode === 'friend') { netAct(function (d) { return docPlan(d, ME, { pick: pick }, seed); }); return; }
     var call = C.aiDef(G, 1, G.lvl, C.rng(seed)), rep2 = playOut(G, pick, call, seed); saveCpu(); watch(rep2, afterWatch);
   }
@@ -560,11 +513,11 @@
     }
     sc.classList.add('scene');
     add(sc, wrap, h('.dock.scroll', stepsEl, wholeEl, say, toolsEl, msgEl, ctxEl, readsEl, finEl, h('div', h('.lab', { text: 'Name' }), h('div', { style: 'margin-top:6px' }, nameIn)), h('div', { style: 'height:calc(96px + env(safe-area-inset-bottom));flex:0 0 auto' })));
-    setTimeout(function () { ed = B.editor(cv, p, { step: ui.drawStep, nums: [1, 2, 3, 4, 5], names: names, defs: G.mode === 'chal' ? chalDefs(p, [0, 1, 2, 3, 4]) : null, onChange: function (api) { msgEl.textContent = ''; refresh(api); }, onTool: function () { refresh(ed); }, onMsg: function (t) { msgEl.textContent = t; } }); refresh(ed); ui.ed = ed; }, 0);
+    setTimeout(function () { ed = B.editor(cv, p, { step: ui.drawStep, nums: [1, 2, 3, 4, 5], names: names, onChange: function (api) { msgEl.textContent = ''; refresh(api); }, onTool: function () { refresh(ed); }, onMsg: function (t) { msgEl.textContent = t; } }); refresh(ed); ui.ed = ed; }, 0);
     foot(btn('Walk through', function () { if (ed) ed.walk(); }, '.side'),
       btn('Save', function () {
         var c = B.clean(p); if (!c.beats.length) { msgEl.textContent = 'Nothing to save yet. Add the first step and draw a move.'; return; }
-        c.mine = true; c.note = ''; c.name = (c.name || '').trim() || 'My play'; var L = myPlays().filter(function (q) { return q.id !== c.id; }); L.push(c); savePlays(L); ui.pid = c.id; ui.tab = 'mine'; delete ui.perms[c.id]; go('off');
+        c.mine = true; c.note = ''; c.name = (c.name || '').trim() || 'My play'; if (G.mode === 'learn') c.tmp = 1; else delete c.tmp; ui.saves = (ui.saves || 0) + 1; var L = myPlays().filter(function (q) { return q.id !== c.id; }); L.push(c); savePlays(L); ui.pid = c.id; ui.tab = 'mine'; delete ui.perms[c.id]; go('off');
       }, '.go'));
   };
 
@@ -652,12 +605,12 @@
   VIEWS.watch = function (sc, hud) {
     var rep = ui.rep, r = rep.res, ids = G.teams[0].concat(G.teams[1]), names = ids.map(tag), fast = ls('sl2.fast', false), mineOff = rep.off === ME;
     hudGame(hud, mineOff ? 'Your ball' : 'Their ball'); sc.classList.add('scene');
-    var hs = $('#hud .sb'); if (hs && G.mode !== 'chal') { hs.querySelector('.me').textContent = rep.pre[ME]; hs.querySelector('.op').textContent = rep.pre[1 - ME]; } var sbw0 = $('#hud .sbw'); if (sbw0) sbw0.setAttribute('aria-label', 'Score before this trip: you ' + rep.pre[ME] + ', ' + who(1 - ME) + ' ' + rep.pre[1 - ME]);
+    var hs = $('#hud .sb'); if (hs) { hs.querySelector('.me').textContent = rep.pre[ME]; hs.querySelector('.op').textContent = rep.pre[1 - ME]; } var sbw0 = $('#hud .sbw'); if (sbw0) sbw0.setAttribute('aria-label', 'Score before this trip: you ' + rep.pre[ME] + ', ' + who(1 - ME) + ' ' + rep.pre[1 - ME]);
     var cv = h('canvas', { role: 'img', 'aria-label': 'The possession playing out. The story is read below.' }), clock = h('span.pill', { text: '', 'aria-hidden': 'true' }), stage = h('.stage', cv, h('.tl', h('span.pill.dark', { text: String(rep.pname).replace(/\s*\(.*\)$/, '') })), h('.tr', clock));
     // the tray during play: the matchup (their call against yours), a timeline of the possession, and the story so far
     var nF = Math.max(1, r.frames.length - 1), fill = h('i.fill'), ticks = r.log.filter(function (l) { return l[2] !== 'i' && l[2] !== 'why'; }).map(function (l) { return h('b.k-' + l[2], { style: 'left:' + (Math.min(1, l[0] / nF) * 100).toFixed(1) + '%' }); }),
       tline = h('.tline', { 'aria-hidden': 'true' }, fill, ticks), feed = h('.feed', { 'aria-live': 'polite' }), lastP = -1,
-      vs = rep.dtxt && G.mode !== 'chal' ? h('.vsline', h('i', { text: 'vs' }), h('b', { text: rep.dtxt }), h('small', { text: mineOff ? 'their defense' : 'your defense' })) : h('.vsline', h('i', { text: mineOff ? 'Your ball' : 'Their ball' }), h('b', { text: String(rep.pname).replace(/\s*\(.*\)$/, '') })),
+      vs = rep.dtxt ? h('.vsline', h('i', { text: 'vs' }), h('b', { text: rep.dtxt }), h('small', { text: mineOff ? 'their defense' : 'your defense' })) : h('.vsline', h('i', { text: mineOff ? 'Your ball' : 'Their ball' }), h('b', { text: String(rep.pname).replace(/\s*\(.*\)$/, '') })),
       o5 = [0, 1, 2, 3, 4].map(function (k) { return h('.p5', h('span.mag.sm' + (mineOff ? '' : '.red'), { text: k + 1 }), h('b', { text: names[rep.off * 5 + k] })); }), five = h('.five', { 'aria-hidden': 'true' }, o5), // the five with the ball, the man holding it lit
       dock = h('.dock.live', vs, tline, five, feed);
     function logLine(t, k) { var old = feed.querySelector('.new'); if (old) old.classList.remove('new'); add(feed, h('div.ln.new.k-' + (k || 'i'), { text: t })); while (feed.firstChild && feed.scrollHeight > feed.clientHeight + 1) { feed.removeChild(feed.firstChild); feed.classList.add('cut'); } }
@@ -667,13 +620,13 @@
     function finish() {
       var good = (r.pts > 0) === mineOff, txt = r.pts > 0 ? (r.shot && r.shot.and1 ? 'And one +' : '+') + r.pts : r.type === 'to' ? (r.label === 'Steal' ? 'Stolen' : r.label === 'Shot clock' ? 'No shot' : 'Turnover') : 'No good';
       var scr = h('.scrawl.pop' + (good ? '.good' : '.bad') + (r.pts > 0 ? '' : '.word'), { text: txt }); add(stage, scr); var room = stage.clientWidth * 0.9, sw = scr.offsetWidth; if (sw > room) scr.style.fontSize = Math.floor(parseFloat(getComputedStyle(scr).fontSize) * room / sw) + 'px'; if (r.pts <= 0 && r.type === 'to') sfx('bad');
-      if (hs && G.mode !== 'chal') { hs.querySelector('.me').textContent = rep.pre[ME] + (mineOff ? r.pts : 0); hs.querySelector('.op').textContent = rep.pre[1 - ME] + (mineOff ? 0 : r.pts); if (r.pts > 0) { var bm = hs.querySelector(mineOff ? '.me' : '.op'); bm.classList.add('bump'); setTimeout(function () { bm.classList.remove('bump'); }, 700); } }
+      if (hs) { hs.querySelector('.me').textContent = rep.pre[ME] + (mineOff ? r.pts : 0); hs.querySelector('.op').textContent = rep.pre[1 - ME] + (mineOff ? 0 : r.pts); if (r.pts > 0) { var bm = hs.querySelector(mineOff ? '.me' : '.op'); bm.classList.add('bump'); setTimeout(function () { bm.classList.remove('bump'); }, 700); } }
       var sh = r.shot, sl = shotLine(rep), three = sh && sh.type === 'three';
-      var sA = rep.pre[ME] + (mineOff ? r.pts : 0), sB = rep.pre[1 - ME] + (mineOff ? 0 : r.pts); say(txt + '. ' + (sl || '') + (G.mode === 'chal' ? '' : ' Score: you ' + sA + ', ' + who(1 - ME) + ' ' + sB + '.')); var sbw = $('#hud .sbw'); if (sbw) sbw.setAttribute('aria-label', 'Score: you ' + sA + ', ' + who(1 - ME) + ' ' + sB);
+      var sA = rep.pre[ME] + (mineOff ? r.pts : 0), sB = rep.pre[1 - ME] + (mineOff ? 0 : r.pts); say(txt + '. ' + (sl || '') + ' Score: you ' + sA + ', ' + who(1 - ME) + ' ' + sB + '.'); var sbw = $('#hud .sbw'); if (sbw) sbw.setAttribute('aria-label', 'Score: you ' + sA + ', ' + who(1 - ME) + ' ' + sB);
       prog(1); dock.classList.remove('live'); dock.innerHTML = ''; add(dock, vs); feed.innerHTML = ''; feed.classList.remove('cut'); feed.classList.add('still');
       add(dock, h('.result', { style: 'margin:0' }, sh && !sh.foul ? [h('.q', h('b.ow', { text: openWord(openOf(sh)) }), h('span.muted', { style: 'font-weight:500', text: three ? 'three' : sh.type === 'rim' ? (r.label === 'dunk' ? 'dunk' : 'at the rim') : sh.type === 'short' ? 'in the paint' : 'mid-range' })),
         h('.track.open', { role: 'img', 'aria-label': 'Openness ' + openOf(sh) + ' out of 100' }, h('i', { style: 'left:calc(' + Math.max(2, Math.min(98, openOf(sh))) + '% - 3px)' }))] : h('.q', h('b', { text: txt })), sl ? h('p', { text: sl }) : null),
-        tline, feed, h('.dkrow', h('div', { style: 'flex:0 0 96px;display:flex' }, dk('again', 'Replay', function () { render(); })), h('div', { style: 'flex:1' }, btn(G.mode === 'chal' ? 'Continue' : G.phase === 'final' && G.mode !== 'friend' ? 'Final score' : 'Next', function () { var a = ui.after; ui.after = null; if (a) a(); }, '.go'))));
+        tline, feed, h('.dkrow', h('div', { style: 'flex:0 0 96px;display:flex' }, dk('again', 'Replay', function () { render(); })), h('div', { style: 'flex:1' }, btn(G.phase === 'final' && G.mode !== 'friend' ? 'Final score' : 'Next', function () { var a = ui.after; ui.after = null; if (a) a(); }, '.go'))));
       if (dock.classList.contains('grow')) { r.log.forEach(function (l) { logLine(l[1], l[2]); }); } else feed.remove(); // the whole story under the verdict, when there is room for it
     }
     add(dock, controls()); add(sc, stage, dock);
@@ -698,7 +651,7 @@
     if (G.teams && G.hist.length) [ME, 1 - ME].forEach(function (t) { add(sc, h('.sec', h('h3', { text: t === ME ? 'Your box score' : who(1 - ME) + ' box score' }), boxTable(boxRows(G, t)))); });
     add(sc, coachReport());
     if (G.mode === 'cpu') saveCpu(); else if (G.mode === 'friend') { logGame(G, ME); dropTurn(net.code); } // into the history
-    foot(btn('Home', function () { ui.finalSfx = 0; leave(); }, '.side'), G.mode === 'cpu' ? btn('New game', function () { ui.finalSfx = 0; G = null; go('setup'); }, '.go') : G.mode === 'friend' ? btn('New game', function () { ui.finalSfx = 0; leave(); go('friend'); }, '.go') : null);
+    foot(btn('Home', function () { ui.finalSfx = 0; if (G.mode === 'learn') { G = null; go('home'); } else leave(); }, '.side'), G.mode === 'cpu' ? btn('New game', function () { ui.finalSfx = 0; G = null; go('setup'); }, '.go') : G.mode === 'friend' ? btn('New game', function () { ui.finalSfx = 0; leave(); go('friend'); }, '.go') : btn('Lessons', function () { ui.finalSfx = 0; leave(); }, '.go'));
   };
 
   // the box score: points, rebounds, assists, steals and blocks for each player, added up from every trip's own box
@@ -793,7 +746,7 @@
     code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6); if (code.length < 4) { ui.err = 'Type the 4 letter game code.'; render(); return; }
     netClose(); var ref = refOf(code); if (!ref) { ui.err = 'Could not reach the game server. Check your connection.'; render(); return; }
     var known = turns().filter(function (t) { return t.code === code; })[0];
-    net.ref = ref; net.code = code; ME = known ? known.me : 1; ui.err = ''; ui.perms = {}; ui.pid = null; ui.call = null; ui.bids = {}; G = null; V = 'lobby'; render(true);
+    net.ref = ref; net.code = code; ME = known ? known.me : 1; ui.err = ''; ui.perms = {}; ui.pid = null; ui.call = null; ui.bids = {}; ui.shot = null; G = null; V = 'lobby'; render(true);
     ref.on('value', function (sn) { var v = sn.val(), d = null; if (v == null) { if (!created) { ui.err = 'No game with code ' + code + '. Check the code.'; netClose(); go('friend'); } return; } try { d = JSON.parse(v); } catch (e) { return; } onDoc(d); },
       function () { ui.err = 'The game server refused the connection.'; netClose(); go('friend'); });
   }
@@ -853,7 +806,7 @@
   function cpuStatus(g) { return g.phase === 'auction' ? 'Auction, round ' + Math.min(g.auc.round, C.ROUNDS) : g.pos >= g.n * 2 ? 'Overtime' : 'Possession ' + Math.min(g.n, Math.floor(g.pos / 2) + 1) + ' of ' + g.n; }
   // one row: the game itself is one big button (continue), the round button beside it opens what else you can do with it
   function gameRow(o) {
-    return h('.gr' + (o.hot ? '.hot' : ''), h('button.gmain', { onclick: function () { buzz(); o.open(); }, 'aria-label': o.label },
+    return h('.gr' + (o.hot ? '.hot' : ''), h('button.gmain', { onclick: function () { buzz(); o.open(); }, 'aria-label': o.label }, o.lead || null,
         h('.gm', h('.gt', { text: o.title }), h('.gs', o.tag ? h('span.gtag' + (o.tagCls || ''), { text: o.tag }) : null, h('span', { text: o.sub }))),
         o.score ? h('.gsc', h('b.me', { text: o.score[0] }), h('b', { text: o.score[1] })) : null),
       o.more ? h('button.more', { onclick: function () { buzz(); o.more(); }, 'aria-label': 'More for ' + o.title }, svg(ICON.dots)) : null);
@@ -927,8 +880,11 @@
   }
 
   // ---------- start ----------
-  window.__sl = { openDraw: function (p) { openDraw(p); }, state: function () { return { V: V, G: G, ME: ME, pend: net.pend, code: net.code, busy: net.busy }; }, ui: ui, go: go, skip: function () { if (player) player.skip(); }, level: startLevel,
+  window.__sl = { openDraw: function (p) { openDraw(p); }, state: function () { return { V: V, G: G, ME: ME, pend: net.pend, code: net.code, busy: net.busy }; }, ui: ui, go: go, skip: function () { if (player) player.skip(); }, lesson: function (id) { tut.start(id); }, learn: function () { return tut; }, practice: practice,
     lock: function () { lockBids(); }, pick: function (pid) { ui.pid = pid; render(); }, run: function () { submitOff(); }, setDef: function (c) { ui.call = c; submitDef(); }, next: function () { var a = ui.after; ui.after = null; if (a) a(); }, open: netOpen, create: netCreate };
+  var tut = BB.Learn({ V: function () { return V; }, G: function () { return G; }, ui: ui, go: go, render: function () { render(); }, $: $, setup: practice, begin: function (id) { tut.start(id); },
+    sheetOpen: function () { return $('#overlay').classList.contains('show'); }, cleanup: function () { dropTmpPlays(); if (ui.pid && !myPlays().concat(C.PLAYS).some(function (p) { return p.id === ui.pid; })) ui.pid = null; } });
+  dropTmpPlays(); lsSet('sideline.prog', null); // a lesson cut short by closing the app, and the old tour's stars
   var gq = (location.search.match(/[?&]g=([A-Za-z]{4,6})/) || [])[1];
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (V !== 'watch' && V !== 'draw') render(); });
   if (gq) netOpen(gq, false); else render(true);

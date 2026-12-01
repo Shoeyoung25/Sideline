@@ -284,9 +284,9 @@ Run these from the repo root:
 | `node tests/handoff.js` | Handoffs happen, the receiver dribbles on, the giver screens, cuts or rolls |
 | `python3 -m http.server 8765`, then `node tests/editor.js` | The play editor: draw a handoff, dribble out of it, screen after it |
 | `node tests/determinism.js` | Same seed, same possession, frame for frame |
-| `node tests/lvltest.js 60` | How clearable each challenge level is with the best and the median play |
 | `node tests/matrix.js 150`, then `python3 tests/settable.py` | Re-measures the play-versus-look table the computer coach uses. Rerun it after any engine change. |
-| `python3 -m http.server 8765`, then `node tests/browser.js` | Plays every level, two full games and the late-game spots in headless Chromium. Fails on any page error and saves screenshots. |
+| `python3 -m http.server 8765`, then `node tests/learn.js` | Runs every lesson with real taps at three phone sizes: each step finds its control, each try-it step moves on, the note stays on screen |
+| `python3 -m http.server 8765`, then `node tests/browser.js` | Plays a practice game, two full games and the late-game spots in headless Chromium. Fails on any page error and saves screenshots. |
 
 ## Sources
 
