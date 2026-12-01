@@ -88,14 +88,22 @@
         var ch = 0, k, n = 0, spots = [], man = {}; if (defIds) for (k = 1; k < 5; k++) if (C.P(defIds[k]).c.per > C.P(defIds[ch]).c.per) ch = k;
         for (k = 0; k < 5; k++) spots[k] = k === ch ? [0, 24] : Z.spots[n++]; man[ch] = call.chase == null ? 0 : call.chase; pd.zone = { spots: spots, man: man };
       } else pd.zone = { spots: Z.spots };
+      var zc = call.zsp && call.zsp[Z.id]; // the coach dragged his zone into his own shape
+      if (Array.isArray(zc) && zc.length === pd.zone.spots.length) pd.zone.spots = pd.zone.spots.map(function (p, j) { var q = zc[j]; return q && isFinite(q[0]) && isFinite(q[1]) ? [clamp(+q[0], -23, 23), clamp(+q[1], 3, 32)] : p; });
     }
     else if (call.sch === 'press') { pd.style = 'man'; pd.cover = 'trap'; pd.press = 'tight'; pd.help = 'help'; }
     else { pd.style = 'man'; pd.cover = call.cover || 'drop'; pd.press = 'normal'; pd.help = 'help'; }
     if (f && f.s != null && call.sch !== 'zone') { if (f.k === 'dbl') pd.dbl = f.s; else if (f.k === 'deny') pd.pp[f.s] = 'deny'; else if (f.k === 'sag') pd.pp[f.s] = 'sag'; }
     if (call.late === 'no3') { pd.style = 'switch'; pd.cover = 'switch'; pd.zone = null; pd.dbl = null; for (var s0 = 0; s0 < 5; s0++) pd.pp[s0] = 'tight'; pd.noThree = true; } // switch everything and stay attached to shooters: a layup does not beat you
     pd.lk = C.lookOf(call); if (call.free) pd.free = call.free;
+    pd.spots = C.cleanSpots(call.pts);
     return pd;
   };
+  // the coach's pointers: up to three spots on the floor, each one of three kinds. Guidance his smart defenders act on, not orders
+  C.SPOTS = [{ id: 'screen', name: 'Screen', long: 'Watch for a screen', note: 'Tell them a screen is coming here. The man it is set on looks for it and gets over the top.' },
+    { id: 'deny', name: 'Spot', long: 'Fight for this spot', note: 'Tell them to take this spot away. Catches, cuts and shots here are harder, but the man up on it is easier to drive by.' },
+    { id: 'steal', name: 'Steal', long: 'Jump the pass here', note: 'Tell them to sit on any pass thrown here. More steals, but if he jumps it and misses, his man is open.' }];
+  C.cleanSpots = function (L) { return (Array.isArray(L) ? L : []).filter(function (z) { return z && (z.k === 'screen' || z.k === 'deny' || z.k === 'steal') && isFinite(z.x) && isFinite(z.y); }).slice(0, 3).map(function (z) { return { k: z.k, x: clamp(Math.round(+z.x * 2) / 2, -24, 24), y: clamp(Math.round(+z.y * 2) / 2, 1, 44) }; }); };
   C.callText = function (call, offIds) {
     var f = call.focus, t = byId(C.SCHEMES, call.sch).name;
     if (call.sch === 'zone') { var Z = byId(C.ZONES, call.zone || 'z23'); t = Z.name + (Z.id === 'box1' ? '' : ' zone') + (Z.id === 'box1' && offIds ? ' on ' + C.P(offIds[call.chase || 0]).tag : ''); }
@@ -142,8 +150,8 @@
     var sh = fb && fb.shot; if (sh === 'try2') po.sel = 'two'; else if (sh === 'try3') po.sel = 'three'; else if (sh === 'must2') { po.sel = 'two'; po.must = 2; po.need3 = false; } else if (sh === 'must3') { po.sel = 'three'; po.must = 3; } // the coach's shot call
     if (fb && fb.free) po.free = fb.free; // stick to it, normal, or freedom
     if (play && G && G.hist && !noRead) {
-      var mine = G.hist.filter(function (h) { return h.off === G.off; }), last = mine.slice(-3), n = 0, ever = false;
-      last.forEach(function (h) { if (h.pid === play.id) n++; }); mine.forEach(function (h) { if (h.pid === play.id) ever = true; });
+      var mine = G.hist.filter(function (h) { return h.off === G.off; }), last = mine.slice(-3), n = 0, ever = false, sg = C.sig(play);
+      last.forEach(function (h) { if (C.likeness(h, play, sg) >= 0.6) n++; }); mine.forEach(function (h) { if (C.likeness(h, play, sg) >= 0.5) ever = true; }); // the same play, or the same action with one cut changed
       po.read = Math.min(2, n); po.fresh = !ever;
     }
     return po;
@@ -152,7 +160,7 @@
     var dn = sim.done, ls = sim.ftShot || sim.lastShot || null, pts = sim.score[off] - pre, tr = sim.trace && sim.trace[0];
     var xp = !ls ? 0 : ls.foul ? (ls.and1 ? ls.pts + ls.xpf : ls.xpf) : ls.pm * (ls.type === 'three' ? 3 : 2); // what the final look was worth on average: the part of the result that was the call, not the luck
     var bx = []; (sim.box || []).forEach(function (r, i) { [0, 1, 2, 5, 7].forEach(function (c, j) { if (r[c]) bx.push([i, j, r[c]]); }); }); // the box score of this trip: [player index, stat (pts reb ast stl blk), count]
-    return { bx: bx, pts: pts, type: dn.type, label: dn.label || '', who: ls ? ls.i : -1, xp: Math.round(xp * 100) / 100, shot: ls ? { type: ls.type, pm: Math.round(ls.pm * 100), d1: Math.round(ls.d1 * 10) / 10, op: ls.open != null ? Math.round(ls.open * 100) : null, nr: ls.nr || '', dr: ls.dr != null ? Math.round(ls.dr * 10) / 10 : null, bt: !!ls.beaten, by: ls.by, foul: !!ls.foul, and1: !!ls.and1, tank: !!ls.tank, fta: ls.fta || 0, ftm: ls.ftm || 0 } : null,
+    return { bx: bx, pts: pts, type: dn.type, label: dn.label || '', who: ls ? ls.i : -1, xp: Math.round(xp * 100) / 100, shot: ls ? { at: ls.at || null, type: ls.type, pm: Math.round(ls.pm * 100), d1: Math.round(ls.d1 * 10) / 10, op: ls.open != null ? Math.round(ls.open * 100) : null, nr: ls.nr || '', dr: ls.dr != null ? Math.round(ls.dr * 10) / 10 : null, bt: !!ls.beaten, by: ls.by, foul: !!ls.foul, and1: !!ls.and1, tank: !!ls.tank, fta: ls.fta || 0, ftm: ls.ftm || 0 } : null,
       why: tr && tr.why ? tr.why : '', score: sim.score.slice(), hot: sim.hot || {} };
   }
   // quick version for the computer coach's thinking: no recording
@@ -172,6 +180,48 @@
       if (pid && h.pid === pid) n++; else if (h.kind === kind) k++;
       if (pd.lk != null && h.look === pd.lk && ((pid && h.pid === pid) || h.kind === kind)) { s += (h.xp || 0) - 1.1; w++; } });
     pd.seen = { n: n, k: k }; po.seenD = sd; if (w) po.mem = Math.max(-1, Math.min(1, s / w / 0.6));
+    if (P0 && G.hist.some(function (h) { return h.sig; })) { // what the defense remembers: every earlier trip that ran this action, the recent ones most
+      var sg = C.sig(P0), f = 0, age = 0; for (var i = G.hist.length - 1; i >= 0; i--) { var h = G.hist[i]; if (h.off !== G.off) continue; f += Math.max(0, (C.likeness(h, P0, sg) - 0.4) / 0.6) * Math.pow(0.8, age); age++; } // only a real likeness counts: a different play from the same spots is not a read
+      pd.seen.f = Math.round(f * 100) / 100; if (f >= 0.5) pd.seen.keys = sg.keys; // the readers remember where this action's screen comes and where the ball goes
+    }
+  };
+  // A play's fingerprint: what it does and where (screens, cuts, drives, passes, the shot), on an 8 ft grid, with no names attached,
+  // so the same action run with other players, or with one cut changed, still looks like itself. keys: where a coach would point.
+  C.sig = function (play) {
+    if (!play || !play.setup) return { a: [], f: [], keys: [] };
+    if (play._sig) return play._sig;
+    var pos = play.setup.map(function (p) { return [p[0], p[1]]; }), ball = play.ball || 0, a = [], f = [], keys = [], firstScr = null, last = null;
+    function cell(x, y) { return Math.round(x / 8) + ',' + Math.round(y / 8); }
+    pos.forEach(function (p) { f.push(cell(p[0], p[1])); });
+    (play.beats || []).forEach(function (bt) {
+      bt.forEach(function (x) {
+        if (x.k === 'scr' && x.x != null) { a.push('s' + cell(x.x, x.y)); if (!firstScr) firstScr = [x.x, x.y]; }
+        else if (x.k === 'mv' && x.x != null) a.push('m' + cell(x.x, x.y));
+        else if ((x.k === 'drv' || x.k === 'lay') && x.x != null) a.push('d' + cell(x.x, x.y));
+        else if (x.k === 'ho' && pos[x.s]) { a.push('h' + cell(pos[x.s][0], pos[x.s][1])); if (!firstScr) firstScr = pos[x.s].slice(); } // a handoff is a screen too
+      });
+      bt.forEach(function (x) { if ((x.k === 'mv' || x.k === 'scr' || x.k === 'drv' || x.k === 'lay') && x.x != null && pos[x.s]) pos[x.s] = [x.x, x.y]; });
+      bt.forEach(function (x) { if (x.k === 'lay' && x.x != null) last = [x.x, x.y]; if (x.k === 'opt' && Array.isArray(x.list)) { var rl = null; x.list.forEach(function (o) { if (o.k === 'pass' && pos[o.to] && Math.hypot(pos[o.to][0], pos[o.to][1] - 5.25) < 10) rl = pos[o.to].slice(); }); var fp = x.list.filter(function (o) { return o.k === 'pass' && pos[o.to]; })[0], own = x.list.some(function (o) { return o.k === 'sh' || o.k === 'lay'; }); last = rl || (pos[x.s] && (own || !fp) ? pos[x.s].slice() : fp ? pos[fp.to].slice() : last); } }); // where the drawn read ends: the roll man diving to the rim, else the man with the ball
+      bt.forEach(function (x) { if (x.k === 'pass' && pos[x.to]) { a.push('p' + cell(pos[x.to][0], pos[x.to][1])); ball = x.to; last = pos[x.to].slice(); } if (x.k === 'ho' && pos[x.to]) { ball = x.to; } if (x.k === 'sh' && pos[x.s]) { a.push('x' + cell(pos[x.s][0], pos[x.s][1])); last = pos[x.s].slice(); } });
+    });
+    if (firstScr) keys.push(['screen', firstScr[0], firstScr[1]]);
+    if (last) keys.push(['deny', last[0], last[1]]);
+    var out = { a: a, f: f, keys: keys }; try { Object.defineProperty(play, '_sig', { value: out, enumerable: false, configurable: true }); } catch (e) { /* frozen */ } return out;
+  };
+  // overlap of two fingerprints: the same thing in the same spot counts in full, the same thing one grid square over counts 0.6
+  function jac(A, B) {
+    if (!A.length && !B.length) return 1; if (!A.length || !B.length) return 0;
+    function pr(t) { var i = t.search(/-?\d/), c = t.slice(i).split(','); return [t.slice(0, i), +c[0], +c[1]]; }
+    var a = A.map(pr), b = B.map(pr), used = [], inter = 0, i, j;
+    for (i = 0; i < a.length; i++) { var bj = -1, bv = 0; for (j = 0; j < b.length; j++) { if (used[j] || b[j][0] !== a[i][0]) continue; var dd = Math.max(Math.abs(b[j][1] - a[i][1]), Math.abs(b[j][2] - a[i][2])), v = dd === 0 ? 1 : dd === 1 ? 0.6 : 0; if (v > bv) { bv = v; bj = j; if (v === 1) break; } } if (bj >= 0) { used[bj] = 1; inter += bv; } }
+    return inter / (a.length + b.length - inter);
+  }
+  C.likeSig = function (sa, sb) { if (!sa || !sb) return 0; var A = sa.split('|'), Bq = sb.split('|'), sp = function (x) { return x ? x.split(' ') : []; }; return Math.round((0.75 * jac(sp(A[1]), sp(Bq[1])) + 0.25 * jac(sp(A[0]), sp(Bq[0]))) * 100) / 100; };
+  C.sigText = function (sg) { return sg.f.join(' ') + '|' + sg.a.join(' '); }; // stored with each trip
+  // how much an earlier trip h looks like this play (0 to 1): its fingerprint when it has one, else the same play id or kind
+  C.likeness = function (h, play, sg) {
+    if (h.sig) { var parts = h.sig.split('|'), f = parts[0] ? parts[0].split(' ') : [], a = parts[1] ? parts[1].split(' ') : []; sg = sg || C.sig(play); return Math.round((0.75 * jac(a, sg.a) + 0.25 * jac(f, sg.f)) * 100) / 100; }
+    return play && h.pid === play.id ? 1 : play && h.kind && h.kind === C.kindOf(play) ? 0.35 : 0;
   };
   C.run = function (G, po, pd, seed, opt) {
     C.memory(G, po, pd);
@@ -227,6 +277,21 @@
     for (k in w) t += w[k]; for (k in w) w[k] /= t;
     return w;
   };
+  // the computer coach's pointers: when one of their last three trips ran an action he has now seen at least twice, he points his
+  // defense at its screen and at the spot it was drawn to get the ball to (sometimes telling them to jump that pass instead)
+  C.aiSpots = function (theirs, lvl, rand) {
+    if (!lvl || !theirs.length) return [];
+    var best = null, bf = 0; theirs.slice(-3).forEach(function (h) { if (!h.sig || !h.keys || !h.keys.length) return; var f = 0, age = 0;
+      for (var i = theirs.length - 1; i >= 0; i--) { f += Math.max(0, (C.likeSig(theirs[i].sig, h.sig) - 0.4) / 0.6) * Math.pow(0.8, age); age++; }
+      if (f > bf) { bf = f; best = h; } });
+    var out = [];
+    if (best && bf >= 1.5 && rand() < (lvl === 2 ? 0.85 : 0.5)) out = best.keys.slice(0, lvl === 2 ? 2 : 1).map(function (k) { return { k: k[0] === 'deny' && Math.hypot(k[1], k[2] - 5.25) > 12 && rand() < 0.35 ? 'steal' : k[0], x: k[1], y: k[2] }; }); // never gamble on a pass at the rim
+    // a shooter who keeps scoring from the same spot: tell them to fight him for it
+    var made = theirs.slice(-4).filter(function (h) { return h.at && h.pts >= 2 && Math.hypot(h.at[0], h.at[1] - 5.25) > 9; }), hotAt = null;
+    made.forEach(function (a, i) { made.forEach(function (b, j) { if (j > i && a.whoSlot === b.whoSlot && Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) < 7) hotAt = [(a.at[0] + b.at[0]) / 2, (a.at[1] + b.at[1]) / 2]; }); });
+    if (hotAt && out.length < 3 && !out.some(function (z) { return Math.hypot(z.x - hotAt[0], z.y - hotAt[1]) < 6; }) && rand() < (lvl === 2 ? 0.9 : 0.5)) out.push({ k: 'deny', x: hotAt[0], y: hotAt[1] });
+    return C.cleanSpots(out);
+  };
   C.aiDef = function (G, team, lvl, rand) {
     var defIds = G.teams[team], offIds = G.teams[1 - team], O = offIds.map(C.P), D = defIds.map(C.P), k;
     var call = { sch: 'man', cover: 'drop', match: [0, 1, 2, 3, 4], focus: null };
@@ -255,6 +320,8 @@
     if (O[star].r.ovr >= 90 || pts[star] >= 5) foci.push({ k: pts[star] >= 6 && O[star].c.vis < 86 && O[star].r.ovr >= 93 ? 'dbl' : 'deny', s: star });
     if (O[worst].c.sht <= 66 && worst !== star) foci.push({ k: 'sag', s: worst });
     if (call.sch !== 'zone' && foci.length && rand() < (lvl === 2 ? 0.75 : 0.45)) call.focus = pts[star] >= 5 || rand() < 0.5 ? foci[0] : foci[foci.length - 1];
+    // scouting the actions: a play (or the same action with a cut changed) they keep running gets pointed out to the defense
+    var pts0 = C.aiSpots(theirs, lvl, rand); if (pts0.length) call.pts = pts0;
     // the last possession, ahead: take the three away. Up three, a hard coach fouls when they have a shooter who can tie it
     var ls = C.lateSpot(G);
     if (ls.final && ls.lead >= 2 && ls.lead <= 3) { call.late = 'no3'; call.focus = null; }
