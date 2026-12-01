@@ -18,7 +18,7 @@ with sync_playwright() as pw:
         pg.route('**/*gstatic.com/firebasejs/**', lambda r: r.fulfill(status=200, content_type='application/javascript', body=FAKE if 'app-compat' in r.request.url else ''))
         pg.goto('http://localhost:8765/index.html'); pg.wait_for_function('window.__sl'); pages.append(pg)
     A, B = pages
-    A.get_by_text('vs Friend').click(); A.get_by_text('Start a game and get a code').click(); A.wait_for_timeout(700)
+    A.locator('.menu .dk').nth(2).click(); A.get_by_text('Start a game and get a code').click(); A.wait_for_timeout(700)
     code = A.evaluate('__sl.state().code'); print('code', code, 'A on', A.evaluate('__sl.state().V'))
     A.screenshot(path='/tmp/shots/fr1_lobby.png')
     B.evaluate('__sl.open("%s")' % code); B.wait_for_timeout(900); A.wait_for_timeout(500)

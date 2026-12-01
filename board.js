@@ -4,11 +4,27 @@
 (function (root) {
   'use strict';
   var B = {}, E = root.BBEngine;
-  var INK = '#151b2b', GREY = '#8792a6', PRINT = '#151b2b', BLUE = '#151b2c', RED = '#151b2b', GREEN = '#f4581c', ORANGE = '#f4581c', BOARD = '#fbfcfd';
-  B.COL = { ink: INK, blue: BLUE, red: RED, green: GREEN };
-  var HAND = '"Big Shoulders Display", "Roboto Condensed", "Liberation Sans Narrow", "Arial Narrow", Impact, sans-serif';
-  var PRINTF = '"IBM Plex Mono", ui-monospace, Menlo, monospace';
-  function label(ctx, txt, x, y, px, col) { txt = String(txt).toUpperCase(); px = px * 0.86; ctx.save(); ctx.font = '600 ' + Math.round(px) + 'px ' + PRINTF; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; var w = ctx.measureText(txt).width + px * 0.8, hh = px * 1.45; ctx.fillStyle = BOARD; ctx.fillRect(x - w / 2, y - hh / 2, w, hh); ctx.fillStyle = col || INK; ctx.fillText(txt, x, y + px * 0.06); ctx.restore(); }
+  var CHALK = '#fffdf8', DARK = '#14151c', GO = '#ffd23f';
+  var INK = CHALK, GREY = 'rgba(255,253,248,0.42)', PRINT = CHALK, BLUE = CHALK, RED = DARK, GREEN = GO, ORANGE = '#ff7a1a', BOARD = '#1e8f8a';
+  B.COL = { ink: INK, blue: BLUE, red: RED, green: GREEN, go: GO };
+  // every gym has its own paint. On defense the paint flips, so the floor itself says which end you are on.
+  var GYMS = {
+    rec: { name: 'Rec Center', out: '#0d5a5e', floor: '#1e8f8a', arc: '#187d79', key: '#f2684a' },
+    annex: { name: 'The Annex', out: '#232879', floor: '#3d49d6', arc: '#3440c2', key: '#ff8ab0' },
+    top: { name: 'Blacktop', out: '#202229', floor: '#474b59', arc: '#3c404d', key: '#2fae7c' },
+    gym: { name: 'Field House', out: '#152247', floor: '#c98a3f', arc: '#bc7d33', key: '#24418c' }
+  };
+  function shade(hex, f) { var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; r = Math.round(r * f); g = Math.round(g * f); b = Math.round(b * f); return '#' + ((1 << 24) + (Math.min(255, r) << 16) + (Math.min(255, g) << 8) + Math.min(255, b)).toString(16).slice(1); }
+  var T = GYMS.rec;
+  B.GYMS = GYMS;
+  B.theme = function (id, flip) {
+    var g = GYMS[id] || GYMS.rec; T = flip ? { name: g.name, floor: shade(g.key, 0.92), arc: shade(g.key, 0.8), key: g.floor, out: shade(g.key, 0.46) } : g; BOARD = T.floor;
+    if (root.document) { var st = root.document.documentElement.style; st.setProperty('--out', T.out); st.setProperty('--floor', T.floor); st.setProperty('--key', T.key); st.setProperty('--arc', T.arc); var m = root.document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', T.out); }
+    return T;
+  };
+  var HAND = '"Archivo", "Roboto", "Helvetica Neue", Arial, sans-serif';
+  var PRINTF = HAND;
+  function label(ctx, txt, x, y, px, col) { txt = String(txt).toUpperCase(); px = px * 0.9; ctx.save(); ctx.font = '800 ' + Math.round(px) + 'px ' + HAND; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(2.5, px * 0.3); ctx.strokeStyle = 'rgba(20,21,28,0.55)'; ctx.strokeText(txt, x, y); ctx.fillStyle = col === RED ? 'rgba(255,253,248,0.72)' : CHALK; ctx.fillText(txt, x, y); ctx.restore(); }
   B.DEPTH = 37; // feet of court shown, from the baseline out
 
   function fit(cv, wCss, hCss) {
@@ -22,25 +38,35 @@
 
   // ---------- the printed court ----------
   function court(ctx, V) {
-    var X = V.X, Y = V.Y, s = V.s, d = V.depth || B.DEPTH;
-    ctx.save(); ctx.strokeStyle = 'rgba(74,144,205,0.38)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.rect(X(-8), Y(0), 16 * s, 19 * s); ctx.save(); ctx.clip(); for (var hk = -40; hk < 40; hk++) { ctx.moveTo(X(-8) + hk * s * 1.1, Y(0)); ctx.lineTo(X(-8) + hk * s * 1.1 + 19 * s, Y(19)); } ctx.stroke(); ctx.restore();
-    ctx.strokeStyle = 'rgba(21,27,43,0.5)'; ctx.fillStyle = 'rgba(21,27,43,0.55)'; ctx.font = '500 ' + Math.max(7, Math.round(s * 1.05)) + 'px ' + PRINTF; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.beginPath();
-    for (var tk = -25; tk <= 25; tk += 5) { ctx.moveTo(X(tk), Y(0)); ctx.lineTo(X(tk), Y(0) - s * (tk % 25 === 0 ? 0.9 : 0.55)); } ctx.stroke();
-    if (s > 5) { ctx.fillText("50'", X(0), Y(0) - s * 0.5); }
-    ctx.beginPath(); ctx.moveTo(X(0) - s * 0.8, Y(28)); ctx.lineTo(X(0) + s * 0.8, Y(28)); ctx.moveTo(X(0), Y(28) - s * 0.8); ctx.lineTo(X(0), Y(28) + s * 0.8); ctx.stroke();
-    ctx.strokeStyle = PRINT; ctx.lineWidth = Math.max(1, s * 0.13); ctx.lineJoin = 'miter';
-    ctx.beginPath(); ctx.moveTo(X(-25), Y(d)); ctx.lineTo(X(-25), Y(0)); ctx.lineTo(X(25), Y(0)); ctx.lineTo(X(25), Y(d)); ctx.stroke();
+    var X = V.X, Y = V.Y, s = V.s, lw = Math.max(1.5, s * 0.3), a = Math.acos(22 / 23.75), i;
+    ctx.save(); ctx.fillStyle = T.out; ctx.fillRect(-V.w, -V.h, V.w * 3, V.h * 3);
+    ctx.fillStyle = T.floor; ctx.fillRect(X(-25), Y(0), 50 * s, 94 * s);
+    ctx.fillStyle = T.arc; ctx.beginPath(); ctx.moveTo(X(-22), Y(0)); ctx.lineTo(X(-22), Y(5.25 + 23.75 * Math.sin(a))); ctx.arc(X(0), Y(5.25), 23.75 * s, Math.PI - a, a, true); ctx.lineTo(X(22), Y(0)); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = T.key; ctx.fillRect(X(-8), Y(0), 16 * s, 19 * s);
+    if (s > 4) { // center court belongs to the gym: its letter in the circle, its name painted tone on tone across the far half
+      var nm = String(T.name || '').toUpperCase(), mono = nm.replace(/^THE /, '').charAt(0);
+      ctx.fillStyle = T.key; ctx.beginPath(); ctx.arc(X(0), Y(47), 6 * s, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = T.floor; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '900 ' + Math.round(s * 7.4) + 'px ' + HAND; ctx.fillText(mono, X(0), Y(47) + s * 0.5);
+      ctx.fillStyle = T.arc; ctx.font = '900 ' + Math.round(s * 5.6) + 'px ' + HAND; var tw = ctx.measureText(nm).width, mx = 44 * s; ctx.save(); ctx.translate(X(0), Y(61)); if (tw > mx) ctx.scale(mx / tw, 1); ctx.fillText(nm, 0, 0); ctx.restore();
+    }
+    ctx.strokeStyle = PRINT; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
+    ctx.strokeRect(X(-25), Y(0), 50 * s, 94 * s); ctx.beginPath(); ctx.moveTo(X(-25), Y(47)); ctx.lineTo(X(25), Y(47)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(X(-22), Y(0)); ctx.lineTo(X(-22), Y(5.25 + 23.75 * Math.sin(a))); ctx.arc(X(0), Y(5.25), 23.75 * s, Math.PI - a, a, true); ctx.lineTo(X(22), Y(0)); ctx.stroke();
     ctx.strokeRect(X(-8), Y(0), 16 * s, 19 * s);
     ctx.beginPath(); ctx.arc(X(0), Y(19), 6 * s, 0, Math.PI); ctx.stroke();
-    ctx.save(); ctx.setLineDash([s * 0.9, s * 0.9]); ctx.beginPath(); ctx.arc(X(0), Y(19), 6 * s, Math.PI, Math.PI * 2); ctx.stroke(); ctx.restore();
-    var a = Math.acos(22 / 23.75); // where the corner line meets the arc
-    ctx.beginPath(); ctx.moveTo(X(-22), Y(0)); ctx.lineTo(X(-22), Y(5.25 + 23.75 * Math.sin(a))); ctx.arc(X(0), Y(5.25), 23.75 * s, Math.PI - a, a, true); ctx.lineTo(X(22), Y(0)); ctx.stroke();
-    ctx.beginPath(); ctx.arc(X(0), Y(5.25), 4 * s, 0, Math.PI); ctx.stroke();
-    ctx.lineWidth = Math.max(1.5, s * 0.28); ctx.beginPath(); ctx.moveTo(X(-3), Y(4)); ctx.lineTo(X(3), Y(4)); ctx.stroke();
-    ctx.strokeStyle = ORANGE; ctx.lineWidth = Math.max(1.5, s * 0.22); ctx.beginPath(); ctx.arc(X(0), Y(5.25), 0.75 * s * 1.25, 0, Math.PI * 2); ctx.stroke();
+    ctx.save(); ctx.setLineDash([s * 0.95, s * 0.95]); ctx.beginPath(); ctx.arc(X(0), Y(19), 6 * s, Math.PI, Math.PI * 2); ctx.stroke(); ctx.restore();
+    ctx.beginPath(); ctx.arc(X(0), Y(47), 6 * s, 0, Math.PI * 2); ctx.stroke();
+    if (s > 4) { // lane hash marks and the restricted arc: only where there is room to read them
+      ctx.beginPath(); [7, 8, 11, 14].forEach(function (d) { ctx.moveTo(X(-8), Y(d)); ctx.lineTo(X(-8) - s * 0.9, Y(d)); ctx.moveTo(X(8), Y(d)); ctx.lineTo(X(8) + s * 0.9, Y(d)); }); ctx.stroke();
+      ctx.beginPath(); ctx.arc(X(0), Y(5.25), 4 * s, 0, Math.PI); ctx.stroke();
+    }
+    ctx.lineWidth = Math.max(2, s * 0.42); ctx.beginPath(); ctx.moveTo(X(-3), Y(4)); ctx.lineTo(X(3), Y(4)); ctx.stroke();
+    ctx.strokeStyle = ORANGE; ctx.lineWidth = Math.max(1.5, s * 0.3); ctx.beginPath(); ctx.arc(X(0), Y(5.25), 0.95 * s, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
   }
   B.court = court;
+  // just the floor: banners, backdrops
+  B.floor = function (cv, wCss, depth, gym, flip) { var keep = T, hCss = B.size(wCss, depth), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss, depth); V.depth = depth; if (gym) { var g = GYMS[gym] || GYMS.rec; T = g; } court(ctx, V); T = keep; return V; };
 
   // ---------- marker strokes ----------
   function hash(n) { var x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); }
@@ -71,7 +97,7 @@
   function stroke(ctx, pts, kind, col, lw, seed, frac) {
     var poly = resample(dense(pts), 2.2), n = poly.length, i; if (n < 2) return;
     if (frac != null && frac < 1) { poly = poly.slice(0, Math.max(2, Math.round(n * Math.max(0, frac)))); n = poly.length; if (frac <= 0.02) return; }
-    ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.shadowColor = 'rgba(0,0,0,0.3)'; ctx.shadowOffsetY = Math.max(1, lw * 0.45); ctx.shadowBlur = 0;
     if (kind === 'pass') ctx.setLineDash([lw * 3.2, lw * 2.6]);
     ctx.beginPath();
     var acc = 0, wig = kind === 'drv', total = (n - 1) * 2.2;
@@ -91,17 +117,18 @@
   }
   function magnet(ctx, x, y, r, col, label, o) {
     o = o || {}; ctx.save();
-    if (o.ghost) { ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, r * 0.12); ctx.setLineDash([r * 0.3, r * 0.3]); ctx.beginPath(); ctx.arc(x, y, r * 0.9, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); return; }
-    ctx.fillStyle = BOARD; ctx.beginPath(); ctx.arc(x, y, r * 1.18, 0, Math.PI * 2); ctx.fill(); // knock the drawing out behind him
-    if (o.ring) { ctx.strokeStyle = o.ring; ctx.lineWidth = Math.max(1.5, r * 0.2); ctx.beginPath(); ctx.arc(x, y, r * 1.36, 0, Math.PI * 2); ctx.stroke(); }
-    if (o.x) { ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.4, r * 0.2); ctx.lineCap = 'butt'; ctx.beginPath(); ctx.arc(x, y, r * 0.92, 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = Math.max(1.6, r * 0.26); ctx.beginPath(); ctx.moveTo(x - r * 0.4, y - r * 0.4); ctx.lineTo(x + r * 0.4, y + r * 0.4); ctx.moveTo(x + r * 0.4, y - r * 0.4); ctx.lineTo(x - r * 0.4, y + r * 0.4); ctx.stroke(); ctx.restore(); return; }
-    var solid = col !== RED || col === BLUE; if (col === RED && col !== BLUE) solid = false;
-    if (solid) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); } else { ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.4, r * 0.2); ctx.beginPath(); ctx.arc(x, y, r * 0.92, 0, Math.PI * 2); ctx.stroke(); }
-    if (label != null) { ctx.fillStyle = solid ? BOARD : col; ctx.font = '800 ' + Math.round(r * 1.35) + 'px ' + HAND; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(label), x, y + r * 0.1); }
+    if (o.ghost) { ctx.strokeStyle = CHALK; ctx.globalAlpha = 0.75; ctx.lineWidth = Math.max(1.2, r * 0.14); ctx.setLineDash([r * 0.34, r * 0.3]); ctx.beginPath(); ctx.arc(x, y, r * 0.9, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); return; }
+    var them = col === RED, sq = o.sq || 0, rx = r * (1 + sq), ry = r * (1 - sq);
+    if (o.ring) { ctx.strokeStyle = o.ring; ctx.lineWidth = Math.max(2, r * 0.26); ctx.beginPath(); ctx.arc(x, y, r * 1.55, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.fillStyle = 'rgba(0,0,0,0.26)'; ctx.beginPath(); ctx.ellipse(x + r * 0.12, y + r * 0.3, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = them ? DARK : CHALK; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+    if (!them) { ctx.strokeStyle = DARK; ctx.lineWidth = Math.max(1, r * 0.16); ctx.stroke(); }
+    if (o.x || (them && label == null)) { ctx.strokeStyle = CHALK; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1.4, r * 0.24); ctx.beginPath(); ctx.moveTo(x - r * 0.36, y - r * 0.36); ctx.lineTo(x + r * 0.36, y + r * 0.36); ctx.moveTo(x + r * 0.36, y - r * 0.36); ctx.lineTo(x - r * 0.36, y + r * 0.36); ctx.stroke(); }
+    else if (label != null) { ctx.fillStyle = them ? CHALK : DARK; ctx.font = '900 ' + Math.round(r * 1.3) + 'px ' + HAND; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(label), x, y + r * 0.08); }
     ctx.restore();
   }
-  function ball(ctx, x, y, r) { ctx.save(); ctx.fillStyle = ORANGE; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#8a3d05'; ctx.lineWidth = Math.max(1, r * 0.18); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x + r, y); ctx.stroke(); ctx.restore(); }
-  function write(ctx, txt, x, y, px, col, align, w) { txt = String(txt).toUpperCase(); ctx.save(); ctx.font = '800 ' + Math.round(px) + 'px ' + HAND; ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = px * 0.32; ctx.strokeStyle = BOARD; ctx.lineJoin = 'round'; ctx.strokeText(txt, x, y); ctx.fillStyle = col || INK; ctx.fillText(txt, x, y); ctx.restore(); }
+  function ball(ctx, x, y, r) { ctx.save(); ctx.fillStyle = ORANGE; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = DARK; ctx.lineWidth = Math.max(1, r * 0.24); ctx.stroke(); ctx.lineWidth = Math.max(0.8, r * 0.14); ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x + r, y); ctx.moveTo(x, y - r); ctx.lineTo(x, y + r); ctx.stroke(); ctx.restore(); }
+  function write(ctx, txt, x, y, px, col, align, w) { txt = String(txt).toUpperCase(); ctx.save(); ctx.font = '900 ' + Math.round(px) + 'px ' + HAND; ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = Math.max(3, px * 0.3); ctx.strokeStyle = DARK; ctx.lineJoin = 'round'; ctx.strokeText(txt, x, y); ctx.fillStyle = !col || col === RED ? CHALK : col; ctx.fillText(txt, x, y); ctx.restore(); }
   B.magnet = magnet; B.write = write;
 
   // ---------- play diagrams ----------
@@ -139,8 +166,8 @@
   B.diagram = function (cv, play, wCss, opt) {
     opt = opt || {}; var depth = opt.depth || 36, hCss = B.size(wCss, depth), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss, depth); V.depth = depth;
     ctx.clearRect(0, 0, wCss, hCss); court(ctx, V);
-    var st = states(play), n = play.beats.length, upto = opt.step == null ? n : opt.step, R = V.s * (opt.small ? 1.75 : 1.5), lw = Math.max(1.6, V.s * (opt.small ? 0.42 : 0.34)), k;
-    (opt.defs || []).forEach(function (d) { magnet(ctx, V.X(d[0]), V.Y(d[1]), R * 0.82, RED, null, { x: 1, flat: opt.small }); });
+    var st = states(play), n = play.beats.length, upto = opt.step == null ? n : opt.step, R = V.s * (opt.small ? 1.9 : 1.62), lw = Math.max(1.8, V.s * (opt.small ? 0.5 : 0.42)), k;
+    (opt.defs || []).forEach(function (d) { magnet(ctx, V.X(d[0]), V.Y(d[1]), R * 0.86, RED, null, { x: 1 }); });
     for (k = 0; k < Math.min(n, upto); k++) { var fr = opt.ink == null ? null : Math.max(0, Math.min(1, opt.ink - k)); if (fr === 0) break; drawBeat(ctx, V, play, st, k, opt.step != null && k < upto - 1 ? GREY : INK, lw, R, fr); }
     var at = opt.step != null ? st[Math.max(0, Math.min(n, upto - 1))] : st[0], endS = opt.step != null && upto >= 1 ? st[Math.min(n, upto)] : null;
     if (endS) for (k = 0; k < 5; k++) if (endS.pos[k][0] !== at.pos[k][0] || endS.pos[k][1] !== at.pos[k][1]) magnet(ctx, V.X(endS.pos[k][0]), V.Y(endS.pos[k][1]), R, BLUE, null, { ghost: 1 });
@@ -165,7 +192,7 @@
   // where each defender stands in a zone: spots[j] for defender j, chase = { j: label } for a man who follows one player
   B.zoneView = function (cv, spots, names, wCss, chase, dp) {
     var depth = dp || 31, hCss = B.size(wCss, depth), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss, depth); V.depth = depth; ctx.clearRect(0, 0, wCss, hCss); court(ctx, V);
-    spots.forEach(function (p, j) { if (chase && chase[j] != null) return; ctx.strokeStyle = 'rgba(244,88,28,0.8)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(V.X(p[0]), V.Y(p[1]), V.s * 7, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); });
+    spots.forEach(function (p, j) { if (chase && chase[j] != null) return; ctx.fillStyle = 'rgba(255,253,248,0.14)'; ctx.beginPath(); ctx.arc(V.X(p[0]), V.Y(p[1]), V.s * 7, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = 'rgba(255,253,248,0.8)'; ctx.setLineDash([V.s * 0.8, V.s * 0.8]); ctx.lineWidth = Math.max(1.2, V.s * 0.2); ctx.stroke(); ctx.setLineDash([]); });
     spots.forEach(function (p, j) { var x = V.X(p[0]), y = V.Y(p[1]); magnet(ctx, x, y, V.s * 1.5, BLUE, j + 1); label(ctx, names[j] + (chase && chase[j] != null ? ' chases ' + chase[j] : ''), x, y + V.s * 2.6, Math.max(9.5, V.s * 1.3), INK); });
   };
 
@@ -173,8 +200,8 @@
   B.matchView = function (cv, theirs, mine, match, wCss, hot, dp) {
     var depth = dp || 34, hCss = B.size(wCss, depth), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss, depth), SP = [[0, 29], [-18, 21.5], [18, 21.5], [-21.5, 7], [9, 9]]; V.depth = depth; ctx.clearRect(0, 0, wCss, hCss); court(ctx, V);
     SP.forEach(function (p, os) { var dj = match.indexOf(os), x = V.X(p[0]), y = V.Y(p[1]), l = Math.hypot(p[0], p[1] - 5.25) || 1, dx = V.X(p[0] - p[0] / l * 4.6), dy = V.Y(p[1] - (p[1] - 5.25) / l * 4.6);
-      ctx.strokeStyle = 'rgba(16,24,38,.18)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(dx, dy); ctx.stroke();
-      magnet(ctx, dx, dy, V.s * 1.35, BLUE, dj + 1, { ring: hot === dj ? ORANGE : null }); label(ctx, mine[dj], dx, dy - V.s * 2.35, Math.max(9, V.s * 1.2), BLUE);
+      ctx.strokeStyle = 'rgba(255,253,248,.55)'; ctx.lineWidth = Math.max(2, V.s * 0.3); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(dx, dy); ctx.stroke();
+      magnet(ctx, dx, dy, V.s * 1.45, BLUE, dj + 1, { ring: hot === dj ? GO : null }); label(ctx, mine[dj], dx, dy - V.s * 2.35, Math.max(9, V.s * 1.2), BLUE);
       magnet(ctx, x, y, V.s * 1.5, RED, os + 1); label(ctx, theirs[os], x, y + V.s * 2.6, Math.max(9.5, V.s * 1.3), RED); });
   };
 
@@ -182,52 +209,71 @@
   var TAG = { 1: 'screened', 2: 'switch', 3: 'beats him', 4: 'cut off', 5: 'double!', 6: 'open', 7: 'denied', 8: 'trap!', 14: 'hot', 15: 'over him', 16: 'open lane!' };
   // rec: { frames: ['a,b,c', ...], log: [[frame, text, kind]], off }, meta: { names: [10], mine: 0|1, trait: function (i, code) }
   B.player = function (cv, rec, meta, cb) {
-    var F = rec.frames.map(function (s) { return s.split(',').map(Number); }), n = F.length, FPS = 15, t = -0.6, last = 0, raf = 0, speed = meta.speed || 1, done = false, logAt = 0, trail = [], bt = [], stopped = false, off = rec.off, slowUntil = 0, shotSeen = -1, shotFrom = null;
+    var F = rec.frames.map(function (s) { return s.split(',').map(Number); }), n = F.length, FPS = 15, t = -0.6, last = 0, raf = 0, speed = meta.speed || 1, done = false, logAt = 0, trail = [], bt = [], stopped = false, off = rec.off, slowUntil = 0, shotSeen = -1, shotFrom = null, cam = { z: 1, x: 0, y: 0, on: 0 }, trauma = 0, fx = [], lastHolder = -2, sqAt = {}, ended = false, calm = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches), tReal = 0;
+    function emit(k, v) { if (cb.fx) cb.fx(k, v); }
     function pos(f, i) { var h = E.w2h(off, f[5 + i * 3] / 10, f[6 + i * 3] / 10); return [h.hx, h.hy]; }
     function draw() {
       var wCss = meta.w || cv.parentNode.clientWidth || 340, dep = meta.depth || B.DEPTH, hCss = B.size(wCss, dep), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss, dep); V.depth = dep;
-      ctx.clearRect(0, 0, wCss, hCss); court(ctx, V);
+      // the camera: it pushes in on a shot and shakes on contact. It only moves the picture, never the play.
+      var shooting = shotFrom && F[Math.max(0, Math.min(n - 1, Math.floor(t * FPS)))][54] >= 0 && !calm, tz = shooting ? 1.26 : 1, tx = shooting ? (V.X(shotFrom[0]) + V.X(0)) / 2 : wCss / 2, ty = shooting ? (V.Y(shotFrom[1]) + V.Y(5.25)) / 2 : hCss / 2;
+      if (!cam.on) { cam.on = 1; cam.x = wCss / 2; cam.y = hCss / 2; }
+      cam.z += (tz - cam.z) * 0.1; cam.x += (tx - cam.x) * 0.1; cam.y += (ty - cam.y) * 0.1;
+      var shk = calm ? 0 : trauma * trauma * 7, sxo = shk * Math.sin(tReal * 51), syo = shk * Math.sin(tReal * 69);
+      ctx.save(); ctx.translate(wCss / 2 + sxo, hCss / 2 + syo); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y);
+      court(ctx, V);
       var fp = Math.max(0, Math.min(n - 1, t * FPS)), i0 = Math.floor(fp), i1 = Math.min(n - 1, i0 + 1), u = fp - i0, a = F[i0], b = F[i1], R = V.s * 1.45, i, P = [];
       for (i = 0; i < 10; i++) { var pa = pos(a, i), pb = pos(b, i), jump = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) > 12; P.push(jump ? pa : [pa[0] + (pb[0] - pa[0]) * u, pa[1] + (pb[1] - pa[1]) * u]); }
       var ba = E.w2h(off, a[1] / 10, a[2] / 10), bb = E.w2h(off, b[1] / 10, b[2] / 10), bx = ba.hx + (bb.hx - ba.hx) * u, by = ba.hy + (bb.hy - ba.hy) * u, bz = (a[3] + (b[3] - a[3]) * u) / 10, holder = a[4];
       // marker ghosts: where the offense has just been
       if (!trail.length || i0 !== trail[trail.length - 1].f) { trail.push({ f: i0, p: P.slice(off * 5, off * 5 + 5).map(function (q) { return q.slice(); }), b: [bx, by] }); if (trail.length > 26) trail.shift(); }
       ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1.2, V.s * 0.26);
-      for (i = 0; i < 5; i++) { ctx.strokeStyle = 'rgba(74,144,205,0.6)'; ctx.beginPath(); trail.forEach(function (tr, k) { var q = tr.p[i]; if (k) ctx.lineTo(V.X(q[0]), V.Y(q[1])); else ctx.moveTo(V.X(q[0]), V.Y(q[1])); }); ctx.stroke(); }
+      for (i = 0; i < 5; i++) { ctx.strokeStyle = 'rgba(255,253,248,0.34)'; ctx.beginPath(); trail.forEach(function (tr, k) { var q = tr.p[i]; if (k) ctx.lineTo(V.X(q[0]), V.Y(q[1])); else ctx.moveTo(V.X(q[0]), V.Y(q[1])); }); ctx.stroke(); }
       ctx.restore();
       // defenders under, offense over
       var mineOff = meta.mine === off;
-      for (i = 0; i < 10; i++) { var tm = i < 5 ? 0 : 1; if (tm === off) continue; magnet(ctx, V.X(P[i][0]), V.Y(P[i][1]), R * 0.94, mineOff ? RED : BLUE, null, { x: 1 }); }
-      for (i = 0; i < 10; i++) { var tm2 = i < 5 ? 0 : 1; if (tm2 !== off) continue; magnet(ctx, V.X(P[i][0]), V.Y(P[i][1]), R, mineOff ? BLUE : RED, (i % 5) + 1, { ring: (a[7 + i * 3] & 1) ? INK : null }); }
-      for (i = 0; i < 10; i++) label(ctx, meta.names[i], V.X(P[i][0]), V.Y(P[i][1]) + R * 1.66, Math.max(9.5, V.s * 1.25), (i < 5 ? 0 : 1) === meta.mine ? BLUE : RED);
+      for (i = 0; i < 10; i++) { var tm = i < 5 ? 0 : 1; if (tm === off) continue; if (mineOff) magnet(ctx, V.X(P[i][0]), V.Y(P[i][1]), R * 0.94, RED, null, { x: 1 }); else magnet(ctx, V.X(P[i][0]), V.Y(P[i][1]), R, BLUE, (i % 5) + 1); }
+      for (i = 0; i < 10; i++) { var tm2 = i < 5 ? 0 : 1; if (tm2 !== off) continue; var sqa = sqAt[i] ? tReal - sqAt[i] : 9; magnet(ctx, V.X(P[i][0]), V.Y(P[i][1]), R, mineOff ? BLUE : RED, (i % 5) + 1, { ring: holder === i ? GO : null, sq: sqa < 0.2 ? 0.2 * Math.sin(sqa / 0.2 * Math.PI) : 0 }); }
+      if (holder >= 0 && holder !== lastHolder) { if (lastHolder !== -2) { sqAt[holder] = tReal; emit('catch'); } lastHolder = holder; }
+      var order = [], taken = [], lpx = Math.max(9.5, V.s * 1.25); for (i = 0; i < 10; i++) order.push(i);
+      order.sort(function (p, q) { var sp = (p === holder || p === a[54] ? 0 : (p < 5 ? 0 : 1) === off ? 1 : 2), sq2 = (q === holder || q === a[54] ? 0 : (q < 5 ? 0 : 1) === off ? 1 : 2); return sp - sq2; });
+      ctx.save(); ctx.font = '800 ' + Math.round(lpx * 0.9) + 'px ' + HAND;
+      order.forEach(function (i) { var nm = String(meta.names[i]).toUpperCase(), lx = V.X(P[i][0]), ly = V.Y(P[i][1]) + R * 1.72, hw = ctx.measureText(nm).width / 2 + 3, hh = lpx * 0.62, k, bad = false;
+        for (k = 0; k < 10 && !bad; k++) if (k !== i && Math.abs(V.X(P[k][0]) - lx) < hw + R * 0.8 && Math.abs(V.Y(P[k][1]) - ly) < hh + R * 0.8) bad = true;
+        for (k = 0; k < taken.length && !bad; k++) if (Math.abs(taken[k][0] - lx) < taken[k][2] + hw && Math.abs(taken[k][1] - ly) < taken[k][3] + hh) bad = true;
+        if (bad) return; taken.push([lx, ly, hw, hh]); label(ctx, meta.names[i], lx, ly, lpx, (i < 5 ? 0 : 1) === meta.mine ? BLUE : RED); });
+      ctx.restore();
       // ball
       var lift = Math.min(bz, 12) * V.s * 0.22, br = V.s * (0.62 + Math.min(bz, 12) * 0.03), bpx = V.X(bx) + (holder >= 0 ? R * 0.8 : 0), bpy = V.Y(by) - (holder >= 0 ? R * 0.8 : 0);
-      if (holder < 0) { ctx.fillStyle = 'rgba(22,24,29,0.15)'; ctx.beginPath(); ctx.ellipse(bpx, bpy + V.s * 0.3, br, br * 0.5, 0, 0, Math.PI * 2); ctx.fill(); }
+      if (holder < 0) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(bpx, bpy + V.s * 0.3, br, br * 0.5, 0, 0, Math.PI * 2); ctx.fill(); }
       ball(ctx, bpx, bpy - lift, br);
       // handwritten notes over heads
       for (i = 0; i < 3; i++) { var c = a[44 + i * 3], who = a[45 + i * 3], age = a[46 + i * 3] / 10; if (!c) continue; var txt = TAG[c] || (c >= 30 && meta.trait ? meta.trait(who, c) : ''); if (!txt) continue;
         ctx.globalAlpha = Math.max(0, 1 - age / 1.4); write(ctx, txt, V.X(P[who][0]), V.Y(P[who][1]) - R * 1.9 - age * V.s * 1.2, Math.max(12, V.s * 1.9), c >= 30 ? GREEN : INK); ctx.globalAlpha = 1; }
       if (a[54] >= 0 && a[55] > 0) { // a shot is in the air: show who was on him and how close, so the result is no mystery
-        if (shotSeen !== a[54] * 1000 + Math.floor(i0 / 30)) { shotSeen = a[54] * 1000 + Math.floor(i0 / 30); slowUntil = performance.now() + 620; shotFrom = P[a[54]].slice(); }
+        if (shotSeen !== a[54] * 1000 + Math.floor(i0 / 30)) { shotSeen = a[54] * 1000 + Math.floor(i0 / 30); slowUntil = performance.now() + 620; shotFrom = P[a[54]].slice(); emit('shot'); if (a[58]) { trauma = Math.min(1, trauma + 0.7); emit('block'); } }
         var sx = V.X(shotFrom[0]), sy = V.Y(shotFrom[1]), cdi = a[56], cd = a[57] / 10;
-        ctx.save(); ctx.strokeStyle = 'rgba(244,88,28,0.9)'; ctx.setLineDash([V.s * 0.7, V.s * 0.7]); ctx.lineWidth = Math.max(1.2, V.s * 0.22); ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(V.X(0), V.Y(5.25)); ctx.stroke(); ctx.restore();
+        ctx.save(); ctx.strokeStyle = 'rgba(255,122,26,0.95)'; ctx.setLineDash([V.s * 0.7, V.s * 0.7]); ctx.lineWidth = Math.max(1.2, V.s * 0.22); ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(V.X(0), V.Y(5.25)); ctx.stroke(); ctx.restore();
         if (cdi >= 0) { var dq = P[cdi], dx = V.X(dq[0]), dy = V.Y(dq[1]), ux = sx - dx, uy = sy - dy, ul = Math.hypot(ux, uy) || 1; ux /= ul; uy /= ul; var hx0 = dx + ux * Math.min(ul - R * 0.9, R * 2.1), hy0 = dy + uy * Math.min(ul - R * 0.9, R * 2.1), tight = cd < 3.2;
-          ctx.save(); ctx.strokeStyle = RED; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(2, V.s * 0.42); ctx.globalAlpha = tight ? 1 : 0.55; ctx.beginPath(); ctx.moveTo(dx + ux * R, dy + uy * R); ctx.lineTo(hx0, hy0); ctx.moveTo(hx0 - uy * R * 0.75, hy0 + ux * R * 0.75); ctx.lineTo(hx0 + uy * R * 0.75, hy0 - ux * R * 0.75); ctx.stroke(); ctx.restore();
+          ctx.save(); ctx.strokeStyle = DARK; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(2.5, V.s * 0.5); ctx.globalAlpha = tight ? 1 : 0.6; ctx.beginPath(); ctx.moveTo(dx + ux * R, dy + uy * R); ctx.lineTo(hx0, hy0); ctx.moveTo(hx0 - uy * R * 0.75, hy0 + ux * R * 0.75); ctx.lineTo(hx0 + uy * R * 0.75, hy0 - ux * R * 0.75); ctx.stroke(); ctx.restore();
           write(ctx, a[58] ? 'BLOCKED!' : tight ? 'hand in his face' : 'late contest', dx, dy - R * 2.0, Math.max(12, V.s * (a[58] ? 2.6 : 1.8)), RED); }
         var sp = shotFrom, three = Math.hypot(sp[0], sp[1] - 5.25) > 21.5, pm = a[55], q = three ? (pm >= 42 ? 'great look' : pm >= 35 ? 'good look' : pm >= 29 ? 'tough shot' : 'bad shot') : (pm >= 62 ? 'great look' : pm >= 50 ? 'good look' : pm >= 40 ? 'tough shot' : 'bad shot');
         write(ctx, (a[56] < 0 ? 'wide open, ' : '') + q + ' ' + pm + '%', V.X(sp[0]), V.Y(sp[1]) + R * 3.1, Math.max(12, V.s * 1.9), pm >= (three ? 35 : 50) ? GREEN : RED); }
+      if (i0 >= n - 1 && !ended) { ended = true; if (rec.pts > 0) { fx.push({ k: 'score', t0: tReal, three: rec.pts >= 3 }); trauma = Math.min(1, trauma + (rec.pts >= 3 ? 0.55 : 0.4)); emit('make', rec.pts); } else emit('miss'); }
+      fx = fx.filter(function (f) { var age = (tReal - f.t0) / 0.7; if (age >= 1) return false; // a made basket: rings roll out from the rim
+        for (var q = 0; q < 3; q++) { var ag = age - q * 0.14; if (ag <= 0) continue; ctx.save(); ctx.globalAlpha = Math.max(0, 0.9 * (1 - ag)); ctx.strokeStyle = GO; ctx.lineWidth = Math.max(2, V.s * 0.5 * (1 - ag)); ctx.beginPath(); ctx.arc(V.X(0), V.Y(5.25), V.s * (1.4 + ag * (f.three ? 16 : 11)), 0, Math.PI * 2); ctx.stroke(); ctx.restore(); } return true; });
+      ctx.restore();
       if (cb.clock) cb.clock(a[0] / 10);
       while (logAt < rec.log.length && rec.log[logAt][0] <= i0) { if (cb.log) cb.log(rec.log[logAt][1], rec.log[logAt][2]); logAt++; }
     }
     function loop(now) {
-      if (stopped) return; var dt = Math.min(0.1, (now - last) / 1000); last = now; t += dt * speed * (now < slowUntil ? 0.3 : 1); draw();
-      if (t * FPS >= n + 3 && !done) { done = true; if (cb.done) cb.done(); return; }
+      if (stopped) return; var dt = Math.min(0.1, (now - last) / 1000); last = now; tReal += dt; trauma = Math.max(0, trauma - dt * 1.7); t += dt * speed * (now < slowUntil ? 0.3 : 1); draw();
+      if (t * FPS >= n + 9 && !done) { done = true; if (cb.done) cb.done(); return; }
       raf = requestAnimationFrame(loop);
     }
     var api = {
-      start: function () { stopped = false; done = false; t = -0.6; logAt = 0; trail = []; last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); },
+      start: function () { stopped = false; done = false; ended = false; fx = []; lastHolder = -2; cam.on = 0; cam.z = 1; t = -0.6; logAt = 0; trail = []; last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); },
       stop: function () { stopped = true; cancelAnimationFrame(raf); }, speed: function (v) { speed = v; },
-      skip: function () { t = (n + 3) / FPS; while (logAt < rec.log.length) { if (cb.log) cb.log(rec.log[logAt][1], rec.log[logAt][2]); logAt++; } draw(); if (!done) { done = true; stopped = true; cancelAnimationFrame(raf); if (cb.done) cb.done(); } },
+      skip: function () { t = (n + 9) / FPS; ended = true; shotFrom = null; cam.on = 0; cam.z = 1; fx = []; while (logAt < rec.log.length) { if (cb.log) cb.log(rec.log[logAt][1], rec.log[logAt][2]); logAt++; } draw(); if (!done) { done = true; stopped = true; cancelAnimationFrame(raf); if (cb.done) cb.done(); } },
       still: function () { draw(); }
     };
     return api;
@@ -259,7 +305,7 @@
     function routeOf(k) { var bt = play.beats[step - 1] || []; return bt.filter(function (a) { return (a.k === 'ho' ? a.to : a.s) === k && a.k !== 'sh'; })[0] || null; }
     function draw() {
       if (anim) return; wCss = cv.parentNode.clientWidth || 340;
-      var cp = B.compile(play, true), upto = step === play.beats.length && cp.beats.length > play.beats.length ? step + 1 : step, hi = {}; if (sel >= 0 && step > 0) hi[sel] = ORANGE;
+      var cp = B.compile(play, true), upto = step === play.beats.length && cp.beats.length > play.beats.length ? step + 1 : step, hi = {}; if (sel >= 0 && step > 0) hi[sel] = GO;
       V = B.diagram(cv, cp, wCss, { step: upto, nums: opt.nums, names: opt.names, defs: opt.defs, depth: 36, hi: hi });
       if (drag && drag.pts.length > 1 && step > 0) stroke(cv.getContext('2d'), drag.pts, drag.kind, BLUE, Math.max(1.6, V.s * 0.34), 5);
     }
