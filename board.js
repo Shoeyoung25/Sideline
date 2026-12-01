@@ -401,6 +401,15 @@
     function at(e) { var r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
     function near(px, pos, k, f) { return Math.hypot(V.X(pos[k][0]) - px[0], V.Y(pos[k][1]) - px[1]) < V.s * (f || 3); }
     function hit(px, S) { var best = -1, bd = V.s * 3.4; for (var k = 0; k < 5; k++) { var d = Math.hypot(V.X(S.pos[k][0]) - px[0], V.Y(S.pos[k][1]) - px[1]); if (d < bd) { bd = d; best = k; } } return best; }
+    function bends(pts) { // the shape of a free-hand stroke as a few waypoints (Douglas-Peucker), so a run with several curves keeps them all
+      var tol = V.s * 1.4, keep, i;
+      function dp(a, b) { var A = pts[a], Bq = pts[b], dx = Bq[0] - A[0], dy = Bq[1] - A[1], L = Math.hypot(dx, dy) || 1, best = -1, bd = tol, j;
+        for (j = a + 1; j < b; j++) { var d = Math.abs((pts[j][0] - A[0]) * dy - (pts[j][1] - A[1]) * dx) / L; if (d > bd) { bd = d; best = j; } }
+        if (best < 0) return; dp(a, best); keep.push(best); dp(best, b); }
+      for (var tries = 0; tries < 6; tries++) { keep = []; dp(0, pts.length - 1); if (keep.length <= 6) break; tol *= 1.5; }
+      var out = []; for (i = 0; i < keep.length; i++) { var q = clampXY(V.hx(pts[keep[i]][0]), V.hy(pts[keep[i]][1])), l = out[out.length - 1]; if (!l || l[0] !== q[0] || l[1] !== q[1]) out.push(q); }
+      return out.length ? out : null;
+    }
     function clampXY(x, y) { return [Math.max(-24, Math.min(24, Math.round(x * 2) / 2)), Math.max(1.5, Math.min(34, Math.round(y * 2) / 2))]; }
     cv.style.touchAction = 'none';
     var tool = 'cut';
@@ -441,8 +450,7 @@
       if (hoU && d.k === hoU.to && d.to >= 0 && tool !== 'ho') { msg('Add a step to pass after the handoff.'); change(); return; }
       if (hoU && d.k === hoU.to && tool === 'drv') { // dribble on out of the handoff: keep the handoff, replace any earlier drive
         for (j = bt.length - 1; j >= 0; j--) if (bt[j].s === d.k && (bt[j].k === 'drv' || bt[j].k === 'lay' || bt[j].k === 'mv' || bt[j].k === 'scr')) bt.splice(j, 1);
-        var ad = { k: 'drv', s: d.k, x: xy[0], y: xy[1] }, md = d.pts[Math.floor(d.pts.length / 2)], sd = d.pts[0];
-        if (Math.hypot(md[0] - (sd[0] + end[0]) / 2, md[1] - (sd[1] + end[1]) / 2) > V.s * 2.2) ad.w = [clampXY(V.hx(md[0]), V.hy(md[1]))];
+        var ad = { k: 'drv', s: d.k, x: xy[0], y: xy[1] }, bw = bends(d.pts); if (bw) ad.w = bw;
         bt.push(ad); sel = d.k; change(); return;
       }
       if (tool === 'pass' || (tool === 'drv' && d.to >= 0)) { if (d.to < 0) { msg('Let go on a teammate to pass to him.'); change(); return; } dropBall(); bt.push({ k: 'pass', s: d.k, to: d.to }); sel = -1; change(); return; }
@@ -451,8 +459,7 @@
         var giver = d.has ? d.k : d.to, taker = d.has ? d.to : d.k; dropBall(); dropRoutes(taker); bt.push({ k: 'ho', s: giver, to: taker }); sel = taker; change(); return;
       }
       dropRoutes(d.k);
-      var a = { k: tool === 'drv' ? 'drv' : tool === 'scr' ? 'scr' : 'mv', s: d.k, x: xy[0], y: xy[1] }, mid = d.pts[Math.floor(d.pts.length / 2)], s0 = d.pts[0];
-      if (Math.hypot(mid[0] - (s0[0] + end[0]) / 2, mid[1] - (s0[1] + end[1]) / 2) > V.s * 2.2) a.w = [clampXY(V.hx(mid[0]), V.hy(mid[1]))]; // keep the bend of the stroke
+      var a = { k: tool === 'drv' ? 'drv' : tool === 'scr' ? 'scr' : 'mv', s: d.k, x: xy[0], y: xy[1] }, aw = bends(d.pts); if (aw) a.w = aw; // keep every bend of the stroke
       bt.push(a); sel = d.k; change();
     };
     api.tool = function (t) { if (t) { tool = t; } return tool; };

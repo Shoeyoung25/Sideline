@@ -45,6 +45,27 @@ const { chromium } = require('playwright');
   const rd2 = await pg.evaluate(() => { ED.swap(1, 2); const o = JSON.parse(JSON.stringify(P.beats[0].filter(a => a.k === 'opt')[0])); ED.swap(1, 2); return o; });
   if (rd2.list[0].to !== 2) { bad++; console.log('OUT: a swap did not carry the reads'); }
   if (await pg.evaluate(() => { ED.setReads([]); return P.beats[0].some(a => a.k === 'opt'); })) { bad++; console.log('OUT: clearing the reads left them in'); }
+  // a free-form cut with two curves keeps both bends, and the engine runs the man along them
+  const sPts = [[-18, 22], [-12, 28], [-6, 22], [-2, 14], [-8, 9]];
+  const scut = await pg.evaluate(([pts]) => { ED.go(2); ED.tool('cut'); const V = ED.view(), r = document.getElementById('cv').getBoundingClientRect(), out = [];
+    for (let i = 0; i < pts.length - 1; i++) for (let j = 0; j < 10; j++) { const u = j / 10; out.push([r.left + V.X(pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u), r.top + V.Y(pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u)]); }
+    const L = pts[pts.length - 1]; out.push([r.left + V.X(L[0]), r.top + V.Y(L[1])]); return out; }, [sPts]);
+  await pg.mouse.move(scut[0][0], scut[0][1]); await pg.mouse.down(); for (const q of scut.slice(1)) await pg.mouse.move(q[0], q[1]); await pg.mouse.up();
+  const cut = await pg.evaluate(() => JSON.parse(JSON.stringify(P.beats[1].filter(a => a.s === 1 && a.k === 'mv')[0] || null)));
+  out.push('free-form cut: ' + JSON.stringify(cut));
+  const near = (w, q) => w.some(z => Math.hypot(z[0] - q[0], z[1] - q[1]) <= 2.5);
+  if (!cut || !cut.w || cut.w.length < 2 || !near(cut.w, sPts[1]) || !near(cut.w, sPts[3])) { bad++; console.log('OUT: a cut with two curves did not keep both bends (' + JSON.stringify(cut) + ')'); }
+  else {
+    global.window = global; require('../data.js'); const E = require('../engine.js'), C = require('../coach.js'), teams = C.deal(77);
+    const pl = { name: 'S cut', setup: [[0, 30], [-18, 22], [18, 22], [-20, 6], [8, 19]], ball: 0, beats: [[{ k: 'mv', s: 1, x: cut.x, y: cut.y, w: cut.w }]] };
+    const sim = new E.Sim([teams[0].map(C.P), teams[1].map(C.P)], 5); sim.begin(0);
+    sim.startPossession(0, C.offPlan(pl, null, true), C.defPlan({ match: C.bestMatch(teams[1], teams[0]), sch: 'man', cover: 'drop' }, teams[1]));
+    const mv = sim.P.filter(q => q.team === 0)[1], hit = cut.w.map(() => 99); let k = 0;
+    while (!sim.done && k++ < 300) { sim.step(1 / 30); const h = E.w2h(0, mv.x, mv.y); cut.w.forEach((q, i) => { hit[i] = Math.min(hit[i], Math.hypot(h.hx - q[0], h.hy - q[1])); }); }
+    out.push('engine: closest pass to each bend ' + hit.map(d => d.toFixed(1)).join(', ') + ' ft');
+    if (hit.some(d => d > 3)) { bad++; console.log('OUT: the engine did not run him along the drawn curves'); }
+  }
+  console.log(out.slice(3).join('\n'));
   await pg.screenshot({ path: (process.argv[2] || '/tmp/shots') + '/editor_handoff.png', clip: { x: 0, y: 0, width: 390, height: 420 } });
   if (errs.length) { bad++; console.log('PAGE ERRORS:\n' + errs.join('\n')); }
   console.log(bad ? bad + ' check(s) failed.' : 'All editor checks pass.'); process.exitCode = bad ? 1 : 0; await b.close();

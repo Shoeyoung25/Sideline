@@ -447,7 +447,7 @@
   // shot tendencies (data.js: where each player really shoots from): a small pull toward his own habits, in points per shot
   function tend(p, type) {
     var r = p.r; if (r.t3 == null) return type === 'three' ? E.HAB3 : 0;
-    return (type === 'three' ? E.HAB3 : 0) + E.TEND * (type === 'three' ? r.t3 - 0.417 : type === 'rim' ? r.tr - 0.227 : type === 'mid' ? r.tm - 0.153 : (r.tr + r.tm) / 2 - 0.190); // centred on the pool's average player (151 players, Dec 1 2026), so only a lean away from the average shows
+    return (type === 'three' ? E.HAB3 : type === 'mid' ? E.HABM : 0) + E.TEND * (type === 'three' ? r.t3 - 0.417 : type === 'rim' ? r.tr - 0.227 : type === 'mid' ? r.tm - 0.153 : (r.tr + r.tm) / 2 - 0.190); // centred on the pool's average player (151 players, Dec 1 2026), so only a lean away from the average shows
   }
   Sim.prototype.catchEV = function (H, T) {
     var l0 = pd(H, T), fl = l0 / 38 + Math.max(0, l0 - 24) / 70 + 0.42, close = Math.max(0, fl - 0.22) * 11.5;
@@ -456,8 +456,9 @@
     if (sp > 7 && left > 2 && !T.scrPending) { var u = unit(T.x, T.y, T.tx, T.ty); G = this.guardOf(T); if (G && !zone && (pd(G, T) > 5 || G.reactUntil > this.t || G.stun > 0.2)) G = null; var go = G ? Math.min(left, sp * fl) : left; mx = u.x * go; my = u.y * go; } // a man who has lost his defender is led all the way to his spot (in a zone the next defender is always waiting)
     if (mx || my) { var l1 = dist(H.x, H.y, T.x + mx, T.y + my); fl = l1 / 38 + Math.max(0, l1 - 24) / 70 + 0.42; close = Math.max(0, fl - 0.22) * 11.5; } // the ball travels to where he will be
     T.x += mx; T.y += my; if (G) { G.x += mx * 0.85; G.y += my * 0.85; }
-    var was = T.dribbled; T.dribbled = false; var s = this.shotInfo(T, close); T.dribbled = was;
+    var was = T.dribbled; T.dribbled = false; var s = this.shotInfo(T, close), s0 = this.shotInfo(T); T.dribbled = was;
     T.x -= mx; T.y -= my; if (G) { G.x -= mx * 0.85; G.y -= my * 0.85; }
+    this.cOpen = s0.open; this.cType = s0.type; // how open he is where the ball will meet him, as the passer sees it now (before the closeout): the read that leaves a drawn play
     if (s.type === 'rim' && this.d && this.d.help !== 'none') { var hpT = hoop(this.offTeam), G0 = this.guardOf(T), tag = 0; this.defs().forEach(function (q) { if (q !== G0 && q.stun <= 0.1 && pd(q, hpT) < 9) tag = E.TAG; }); return s.ev - tag + 0.5 * tend(T, 'rim'); } // a help defender sitting at the rim tags the roller or cutter: the read goes on to the next man
     return s.ev + 0.5 * tend(T, s.type);
   };
@@ -752,7 +753,7 @@
     var cv = need3 ? this.catch3(H, T) : this.catchEV(H, T), pv = need3 ? -9 : this.postEV(T), post = pv > cv; if (post) cv = pv;
     var sel = this.o && this.o.sel; if (!post && sel && sel !== 'bal') { var hT = w2h(this.offTeam, T.x, T.y), dT = pd(T, hoop(this.offTeam)), t3 = dT >= 23.75 || (Math.abs(hT.hx) >= 22 && hT.hy < 14.2); base += selB(sel, t3 ? 'three' : dT < 8 ? 'rim' : 'mid'); if (t3 && this.must2Now()) base -= 0.5; } // the shot the coach asked for, as in decide
     var rb = this.readBonus(H, T), tv = (1 - risk) * cv - risk + base + rb;
-    return { T: T, risk: risk, per: per, cv: cv, post: post, tv: tv, v: (1 - per) * cv - per + base + rb * iq + this.readNoise(jq, press) * (nz == null ? 1 : nz), seen: this.sees(H, T) };
+    return { T: T, risk: risk, per: per, cv: cv, post: post, open: post ? 1 : this.cOpen, typ: this.cType, tv: tv, v: (1 - per) * cv - per + base + rb * iq + this.readNoise(jq, press) * (nz == null ? 1 : nz), seen: this.sees(H, T) };
   };
   Sim.prototype.postLine = function (H, T) { var G = this.guardOf(T); return G && T.r.size - G.r.size >= 1 ? H.name + ' sees ' + G.name + ' on ' + T.name + ' and throws it into the post.' : null; };
   Sim.prototype.postNote = function (H, T) { var tx = this.postLine(H, T); this.o.postFeed = T.slot; if (tx) { this.tag(15, T); this.ev(tx, 'play'); } };
@@ -819,14 +820,17 @@
     var rest = (o.beats || []).slice(o.bi + 1), fin = !rest.length || (rest.length === 1 && rest[0].every(function (a) { return a.s === T.slot && (a.k === 'lay' || a.k === 'sh'); }));
     var dv = fin ? D.v : Math.max(D.v, E.CONT); // a pass that starts the next action is worth what the play is worth, not just his catch
     var covered = D.per > 0.28, bv = covered ? 0.9 : dv + 0.15 - 0.08 * iq + this.leash(iq), best = null; // he trusts the call unless something is clearly better; a smart player needs less
-    this.offs().forEach(function (U) { if (U === H || U === T) return; var L = self.passOpt(H, U, base, n3, 0.6); self.noteLook(H, L, bv); if (!L.seen || L.per > 0.2 || L.v < 0.8) return; if (L.v > bv) { bv = L.v; best = L; } });
+    this.offs().forEach(function (U) { if (U === H || U === T) return; var L = self.passOpt(H, U, base, n3, 0.6); self.noteLook(H, L, bv); if (!L.seen || L.per > 0.2 || L.v < 0.8 || L.open < openNeed(U, L.typ)) return; if (L.v > bv) { bv = L.v; best = L; } });
     if (!best) return null;
     return this.audible(H, best.T, covered ? H.name + ' sees ' + T.name + ' is covered and finds ' + best.T.name + ' ' + this.spotName(best.T) + ' instead.' : H.name + ' reads it: ' + best.T.name + ' is the better look ' + this.spotName(best.T) + '.', best.post);
   };
+  // leaving a drawn play for a man takes a good look, not just a good shooter: how open he must be falls with how well he makes that shot
+  // (a great shooter needs a step, a poor one needs to be all alone; on the openness scale, judged where the ball meets him: Curry from three 0.78, an average shooter 0.89, Adebayo from deep 0.99)
+  function openNeed(T, typ) { var r = T.r, k = typ === 'rim' ? r.ins : r.three; if (typ !== 'three') return -1; return E.OGATE ? clamp(E.OGATE - (k - 75) * E.OSLOPE, E.OFLOOR, 0.99) : -1; } // jumpers judged by his shooting (mid-range ratings run lower on the same shooter)
   Sim.prototype.scan = function (H) { // a look around in the middle of a play
     var o = this.o, self = this, iq = Math.min(1, iqQ(H)), dbl = this.doubled(H), base = -0.03 - 0.015 * o.passes, n3 = this.need3Now();
     var bar = E.BREAK - 0.18 * iq + (o.gen ? -0.05 : E.STICK * 2 * (1 - iq) + this.leash(iq)) - (dbl ? 0.12 : 0), best = null, bv = bar; // your drawn play gets the benefit of the doubt (the less he reads, the more he sticks to it): only a clearly better look pulls him off it
-    this.offs().forEach(function (T) { if (T === H) return; var L = self.passOpt(H, T, base, n3, 0.6); self.noteLook(H, L, bar); if (!L.seen || L.per > 0.2) return; if (L.v > bv) { bv = L.v; best = L; } });
+    this.offs().forEach(function (T) { if (T === H) return; var L = self.passOpt(H, T, base, n3, 0.6); self.noteLook(H, L, bar); if (!L.seen || L.per > 0.2) return; if (!o.gen && L.open < openNeed(T, L.typ)) return; if (L.v > bv) { bv = L.v; best = L; } });
     if (best && o.late && best.T.slot === o.late.to) best = null; // that pass is already the play
     if (best) return this.audible(H, best.T, (dbl ? H.name + ' gets out of the double to ' : H.name + ' spots ') + best.T.name + ' ' + this.spotName(best.T) + '.', best.post);
     if (!o.gen && !H.driving && !n3 && H.r.oiq < 72 && !o.late) { // a poor reader forgets the play and shoots
@@ -1567,7 +1571,7 @@
   };
 
   var E = { Sim: Sim, h2w: h2w, w2h: w2h, hoop: hoop, CW: CW, CL: CL, RIMY: RIMY, BADGE_IDS: BADGE_IDS, BADGE_BASE: 0.025, TO_K: 1.6, ZC: 0.008, ZRIM: 0.014, FREE: 0.05,
-    RIM0: 0.70, RIMC: 0.16, RIMK: 0.30, WALL: 0.3, TAG: 0.12, SHORT0: 0.47, MID0: 0.41, THREE0: 0.344, CORNER: 0.085, CONTEST: 0.155, PULLUP: 0.3, FOUL_RIM: 0.29, AND1: 0.4, TEND: 0.9, HAB3: 0.15, KICK: 0, PLAYB: 0.1, BREAK: 1.3, CONT: 1.1, STICK: 0.25,
+    RIM0: 0.70, RIMC: 0.16, RIMK: 0.30, WALL: 0.3, TAG: 0.12, SHORT0: 0.47, MID0: 0.41, THREE0: 0.344, CORNER: 0.085, CONTEST: 0.155, PULLUP: 0.3, FOUL_RIM: 0.29, AND1: 0.4, TEND: 0.9, HAB3: 0.15, HABM: 0.07, KICK: 0, PLAYB: 0.1, BREAK: 1.3, CONT: 1.1, STICK: 0.25, OGATE: 0.85, OSLOPE: 0.004, OFLOOR: 0.78,
     SPOTS: 3, SPOTCOST: 0.005, JUMP: 0.15, DENY: 0.08, DENYD1: 1.5, DENYRIM: 1.0, GAMBLE: 0.75, SCRSEE: 0.35, OVERPLAY: 0.09 }; // shot and foul constants, calibrated by tests/balance.js
   root.BBEngine = E;
   if (typeof module !== 'undefined') module.exports = E;

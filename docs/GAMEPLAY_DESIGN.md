@@ -239,7 +239,7 @@ Before this pass, bigs dominated and ball-handling stars played far under their 
 
 The engine's outcome numbers are protected: `tests/feel.js` replays 6,000 seeded possessions and compares them to `tests/feel-baseline.json`. Re-save the baseline only when Shu asks for a mechanics change.
 
-**Play editor.** "Swap two players" trades two players' spots without redrawing; every action, pass target and read follows the player. "Flip the play" mirrors it left to right. Both round-trip in `tests/editor.js`.
+**Play editor.** "Swap two players" trades two players' spots without redrawing; every action, pass target and read follows the player. "Flip the play" mirrors it left to right. Both round-trip in `tests/editor.js`. A cut, screen route or drive can be drawn free hand with as many curves as you like: the stroke is kept as up to six waypoints (Douglas-Peucker), the board draws a smooth line through them and the player runs that line (`setPath`). `tests/editor.js` draws an S-shaped cut and checks the player passes within 3 ft of every bend.
 
 **Coach reads per step.** The player who ends a step with the ball can be given an ordered list of looks (pass to a teammate, shoot, go to the rim). He checks them in order and takes the first one that is there. It only tells him where to look; it never makes a look better. Stored as an `opt` action on the step, owned by whoever holds the ball at its end, and kept in sync by the editor when the play changes.
 
@@ -297,11 +297,18 @@ Measured (`tests/pointers.js`, expected points so the make-or-miss luck is out):
 
 **What did not change.** With no pointers, every number is identical to before: `tests/feel.js` holds with no re-save, the challenge levels clear exactly as before, and the computer only places pointers once it has a fingerprint to read (real games, not the headless league sweep).
 
+### 22. Leaving a drawn play for a shooter takes a real look (Dec 1)
+
+- **Why.** Shu: with Curry on the floor, teammates threw him the ball the moment he barely moved, which broke up drawn plays. A great shooter should need less space than a poor one, but he still needs a look.
+- **Rule.** Mid-play looks (`scan`) and the drawn-pass switch (`drawnRead`) only leave the play for a three when the man is open enough where the ball will meet him, judged before the closeout (`openNeed`). The bar is `OGATE - (three - 75) * OSLOPE`, at least `OFLOOR`: Curry needs about 0.78 open, an average shooter 0.85, a poor one up to 0.99. Freelance (`o.gen`) is not gated in `scan`. Cuts to the rim are not gated: getting a cutter the ball is what plays are for.
+- **Mid-range habit.** Plays that run to the end finish at the rim more often, which pulled mid-range share under the 10% floor. `HABM` (0.07) is a small lean toward mid-range looks, like `HAB3` for threes.
+- **Measured.** Curry drawn-play audibles fell from 0.024 to 0.011 per possession, all at 0.78 open or better, none to a covered Curry. All 14 league gates in band at 4,000 and 12,000 possessions; open-man, reads, late-game and level checks unchanged. The feel baseline was re-saved for this change (the only number past tolerance was free throw %, which no shot rule touches).
+
 ## Still wrong (measured, not fixed)
 
 | Problem | Measured | Real | Note |
 |---|---|---|---|
-| Mid-range is still light | about 10% of shots (151-player pool) | about 30% | Threes and rim shots are close to the NBA. The gate's floor is 10%, so this is at the edge: floaters and pull-ups are the next lever. |
+| Mid-range is still light | about 11% of shots (174-player pool, with `HABM`) | about 30% | Threes and rim shots are close to the NBA. The gate's floor is 10%, so this is at the edge: floaters and pull-ups are the next lever. |
 | Possessions are short | about 6 seconds of game time | about 14 | This is partly deliberate: a shorter replay is a faster 10 minute game. |
 | The computer loves cuts | cut plays about a third of its calls | cuts are about 6% of NBA plays | Cuts are the most efficient play type, in Sideline as in Synergy, so a points-maximizing coach calls them often. A human facing it should switch to a zone. |
 | Two stars still above their rating | Giannis and Wembanyama sit about 10 to 12 points per 100 above the overall-rating line (`tests/players.js`, 120,000 possessions). Bigs take most rim shots, and the computer feeds the best finisher nearly every time. | | Usage is the next lever: no defense keys on a hot star yet beyond the scouting focus. |
@@ -320,7 +327,7 @@ Run these from the repo root:
 | `node tests/shotcall.js` | The coach's shot call: must means only that shot, try leans the mix |
 | `node tests/openman.js` | Players find great open looks, better readers more often, and passed-up open men are explained without flooding the feed |
 | `node tests/handoff.js` | Handoffs happen, the receiver dribbles on, the giver screens, cuts or rolls |
-| `python3 -m http.server 8765`, then `node tests/editor.js` | The play editor: draw a handoff, dribble out of it, screen after it |
+| `python3 -m http.server 8765`, then `node tests/editor.js` | The play editor: draw a handoff, dribble out of it, screen after it, a free-form cut with two curves |
 | `node tests/determinism.js` | Same seed, same possession, frame for frame |
 | `node tests/lvltest.js 60` | How clearable each challenge level is with the best and the median play |
 | `node tests/matrix.js 150`, then `python3 tests/settable.py` | Re-measures the play-versus-look table the computer coach uses. Rerun it after any engine change. |
