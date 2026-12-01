@@ -163,21 +163,21 @@
       q = defs[k]; dd = pd(q, p); if (closeBy) dd = Math.max(rim0 ? 0.9 : 1.3, dd - closeBy);
       var st0 = q.stun > 0.15 ? 0.6 : q.trailUntil > this.t ? 0.5 * (rim0 ? 1 - 0.5 * bg(q, 'hfd') : 1) : 0;
       if (d > 2.5 && (q.x - p.x) * (hp.x - p.x) + (q.y - p.y) * (hp.y - p.y) < 0) st0 += rim0 ? 1.0 : 0.6; // on the wrong side of the shooter: he can still reach, just not square up
-      var reach = clamp((q.r.hgt - r.hgt) * 0.05 + ((q.r.vert || 75) - 75) * 0.02, -0.6, 0.9); // feet of extra reach: a taller, bouncier man gets there from farther
-      if (rim0) { sk = clamp(1 + ((q.r.rim * 0.65 + q.r.blk * 0.35) - 65) / 40 * 0.35 + (q.r.str - r.str) * 0.002, 0.6, 1.25); pr = clamp((5 + reach - dd - st0) / 3.2, 0, 1) * sk; }
+      var reach = clamp((q.r.hgt - r.hgt) * 0.04 + ((q.r.vert || 75) - 75) * 0.02, -0.6, 0.9); // feet of extra reach: a taller, bouncier man gets there from farther
+      if (rim0) { sk = clamp(1 + ((q.r.rim * 0.65 + q.r.blk * 0.35) - 65) / 40 * 0.25 + (q.r.str - r.str) * 0.002, 0.6, 1.25); pr = clamp((5 + reach - dd - st0) / 3.2, 0, 1) * sk; }
       else { sk = clamp(1 + (q.r.pd - 65) / 40 * 0.3, 0.75, 1.2); pr = clamp((6 + reach - dd - st0) / 4.5, 0, 1) * sk; }
       pr = Math.min(1, pr);
       if (pr > P1 || (!n1 && k === 4)) { P2 = P1; n2 = n1; P1 = pr; n1 = q; if (st0 > 0 && dd < 3.5) beaten = true; else beaten = false; } else if (pr > P2 || !n2) { P2 = pr; n2 = q; }
     }
     if (!P1 && nr) n1 = nr; // nobody can bother it: the closest man is the one in the story
-    var hlp = rim0 ? (this.d && this.d.style === 'zone' ? 0.55 : this.d && this.d.help === 'help' ? 0.6 : 0.3) : 0, P = rim0 ? 1 - (1 - P1) * (1 - hlp * P2) : P1; // at the rim a second man (help) adds to it
+    var hlp = rim0 ? (this.d && this.d.style === 'zone' ? 0.55 : this.d && this.d.help === 'help' ? 0.6 : 0.3) + clamp((r.ins - 84) / 10, 0, 1) * 0.25 : 0, P = rim0 ? 1 - (1 - P1) * (1 - hlp * P2) : P1; // at the rim a second man (help) adds to it // the help leans toward a finisher every scouting report warns about: the wall
     var d1 = 1.5 + 4.5 * (1 - P);
     if (type !== 'rim' && this.d && this.d.swOn && this.d.swOn[p.slot] > this.t) d1 = Math.min(d1, 3);
     if (type === 'three' && this.o && this.o.need3 && this.sc > 0.8) { d1 = Math.min(d1, this.d.noThree ? 2.4 : 3.2); } // everyone in the building knows a three is coming: the defense runs at every shooter
     P = clamp((6 - d1) / 4.5, 0, 1); var open = clamp((1 - P - 0.75) / 0.25, 0, 1); // open: how far past "nobody can reach it" this look is, 0 to 1
     // MAKING IT, the second thing: the shooter's own chance from this spot (type, distance, his rating there, traits, rhythm), then
     // the pressure above taken off it. What a contest costs depends on the shot: a layup is hurt most, a floater least.
-    var pm, pts = isThree ? 3 : 2, pf = 0, o = this.o, cr = [], self = this, x, qd = 0, pmL = 0, pmD = 0;
+    var cost = 0, pm, pts = isThree ? 3 : 2, pf = 0, o = this.o, cr = [], self = this, x, qd = 0, pmL = 0, pmD = 0;
     function add(who, id, v) { if (v > 0.0001) cr.push([who.i, id, v]); return v; } // remembers which badge mattered, so the game can show it
     if (type === 'rim') {
       pm = E.RIM0 + (r.ins - 75) * 0.006;
@@ -189,7 +189,8 @@
         x = rc1 * 0.09 * bg(p, 'phy'); rc1 -= x; add(p, 'phy', x + 0.004 * bg(p, 'phy'));
         x = 0.02 * bg(n1, 'wal'); rc1 += x; add(n1, 'wal', x);
       }
-      pm -= rc1 + rc2 + (this.d && this.d.style === 'zone' ? E.ZRIM * (this.d.zlow || 1) : 0);
+      var craft = clamp((r.ins * 0.4 + r.hnd * 0.6 - 82) / 40, 0, 0.3); // finishing craft: the guard's reverse, euro step and floater-touch layup get it around a hand that a straight-up finish does not
+      cost = (rc1 + rc2) * (1 - craft); pm -= cost + (this.d && this.d.style === 'zone' ? E.ZRIM * (this.d.zlow || 1) : 0);
       if (p.dribbled && d1 < 4) pm += add(p, 'pos', 0.012 * bg(p, 'pos'));
       if (!p.dribbled) pm += add(p, 'ris', 0.016 * bg(p, 'ris'));
       if (o && (o.caught || this.t - (this.orebT || -9) < 3)) pm += add(p, 'aer', 0.02 * bg(p, 'aer'));
@@ -201,7 +202,7 @@
       // the dunk: how often he gets all the way up depends on his dunking and on who is waiting (size and rim protection); a dunk goes in
       // far more often and a hand barely touches it. The look is valued as the blend; shoot() decides which one it was.
       var dn = r.dnk || 60, cq = n1 && d1 < 4 ? clamp((n1.r.size - r.size) * 0.12 + ((n1.r.rim * 0.65 + n1.r.blk * 0.35) - dn) / 60 + (n1.r.str - r.str) / 150, -0.3, 0.8) : -0.3; // size, rim protection and strength decide if he can get up through him
-      qd = d < 4.5 && !p.post ? clamp((dn - 74) / 22, 0, 1) * clamp(0.4 - cq, 0, 0.55) : 0; pmL = pm; pmD = clamp(0.95 - (rc1 + rc2) * 0.45 + 0.02 * open, 0.55, 0.97);
+      qd = d < 4.5 && !p.post ? clamp((dn - 74) / 22, 0, 1) * clamp(0.4 - cq, 0, 0.55) : 0; pmL = pm; pmD = clamp(0.93 - (rc1 + rc2) * 0.6 + 0.03 * open, 0.5, 0.96);
       if (qd > 0) pm = pmL + qd * (pmD - pmL);
       if (d1 < 4) pf = (E.FOUL_RIM + Math.min(0.1, r.fta * 0.011) + clamp((r.str - 75) * 0.0015, -0.03, 0.03) + 0.015 * bg(p, 'phy') - 0.012 * bg(n1, 'wal')) * (d1 < 2.5 ? 1 : 0.6); // contact at the rim: the closer the contest, the likelier the whistle
     } else {
@@ -210,14 +211,16 @@
       else if (type === 'short') base = E.SHORT0 + (r.ins * 0.5 + r.mid * 0.5 - 75) * 0.004; // floaters and short pull-ups: touch from both sides of the card
       else base = E.MID0 + (r.mid - 76) * 0.006; // elite pull-up shooters make about half their mid-range shots
       var c = 0, pm0 = 0;
-      if (P <= 0) c = -0.02;
+      if (P <= 0) c = -0.03;
       else { // a hand up costs a few points, a body in his chest costs a lot (NBA tracking: wide open threes go in about eight points more often than very tight ones)
-        c = Math.pow(P, 1.2) * (type === 'short' ? 0.6 : 1) * E.CONTEST - 0.02 * open;
+        c = Math.pow(P, 1.2) * (type === 'short' ? 0.6 : 1) * E.CONTEST - 0.03 * open;
+        var skr = type === 'three' ? r.three : type === 'mid' ? r.mid : (r.mid + r.ins) / 2; // shooting over a hand is a shooting skill: a quick, high release, and for a creator off the bounce, the handle to rise into it
+        c *= 1 - (p.dribbled ? clamp((skr * 0.6 + r.hnd * 0.4 - 78) / 50, 0, 0.35) : clamp((skr - 80) / 80, 0, 0.15));
         x = c * 0.14 * bg(p, 'ded'); c -= x; add(p, 'ded', x);
         x = c * 0.25 * bg(n1, 'cha'); c += x; add(n1, 'cha', x);
         if (d1 < 5 && n1.r.hgt - r.hgt >= 3) pm0 += add(p, 'mini', 0.014 * bg(p, 'mini'));
       }
-      pm = base - c + pm0;
+      pm = base - c + pm0; cost = c;
       if (type === 'three') {
         if (d > 26.5) add(p, 'lim', clamp(d - 26, 0, 4) * 0.012 * 0.6 * Math.min(1, bg(p, 'lim')));
         pm += p.dribbled ? add(p, 'arc', 0.016 * bg(p, 'arc')) : add(p, 'saf', 0.014 * bg(p, 'saf'));
@@ -257,7 +260,7 @@
     }
     pm = clamp(pm, 0.08, 0.92);
     var ev = (1 - pf) * pm * pts + pf * 2 * r.ft;
-    return { open: 1 - P, beaten: beaten, qd: qd || 0, pmL: pmL, pmD: pmD, ev: ev, pm: pm, pts: pts, pf: pf, type: type, d1: d1, dr: near0, nr: nr, n1: n1, dist: d, cr: cr, corner: isThree && Math.abs(h.hx) >= 20 && h.hy < 14.5 };
+    return { cost: cost, open: 1 - P, beaten: beaten, qd: qd || 0, pmL: pmL, pmD: pmD, ev: ev, pm: pm, pts: pts, pf: pf, type: type, d1: d1, dr: near0, nr: nr, n1: n1, dist: d, cr: cr, corner: isThree && Math.abs(h.hx) >= 20 && h.hy < 14.5 };
   };
 
   Sim.prototype.shoot = function (p) {
@@ -289,7 +292,7 @@
     }
     this.lastShot = { i: p.i, who: p.name, type: s.type, dunk: dunk, pm: s.pm, d1: s.d1, by: s.n1 ? s.n1.name : '', byI: s.n1 ? s.n1.i : -1, dr: s.dr, nr: s.nr ? s.nr.name : '', open: s.open, beaten: s.beaten, nrI: s.nr ? s.nr.i : -1 };
     var make = this.rand() < s.pm; this.box[p.i][4]++;
-    this.st.shots.push({ type: s.type, make: make ? 1 : 0, who: p.name, d1: s.d1, dr: s.dr, op: s.open, pu: p.dribbled ? 1 : 0, dist: s.dist, pm: s.pm, corner: s.corner ? 1 : 0 });
+    this.st.shots.push({ type: s.type, make: make ? 1 : 0, who: p.name, d1: s.d1, dr: s.dr, op: s.open, cost: s.cost, pu: p.dribbled ? 1 : 0, dist: s.dist, pm: s.pm, corner: s.corner ? 1 : 0 });
     var lp = o.lastPass; this.astBy = make && lp && lp.to === p.slot && this.t - lp.t < 4.5 ? lp.from : -1;
     (this.shots = this.shots || []).push([s.type, make ? 1 : 0, Math.round(s.d1)]);
     var blocked = !make && s.type === 'rim' && s.d1 < 3 && this.rand() < (dunk ? 0.4 : 1) * 0.14 + s.n1.r.blk / 400 + 0.04 * bg(s.n1, 'pat') + 0.02 * bg(s.n1, 'hfd') - 0.04 * bg(p, 'pos');
@@ -898,8 +901,17 @@
   // when the play's shot is there) and takes a lane the moment it opens. Hitting a man who comes open mid-step is scan()'s job.
   Sim.prototype.live = function (H) {
     var o = this.o, t = this.t, hp = hoop(this.offTeam), el = t - o.bt;
-    if (this.ball.fly || o.ho || H.driving || H.lay || H.post || this.sc < 1 || o.forced || (o.late && o.late.s === H.slot) || (o.defer && o.defer.s === H.slot) || t < (o.liveAt || 0)) return false;
+    if (this.ball.fly || o.ho || H.lay || H.post || this.sc < 1 || o.forced || (o.late && o.late.s === H.slot) || (o.defer && o.defer.s === H.slot) || t < (o.liveAt || 0)) return false;
     o.liveAt = t + 0.12;
+    if (H.dribbled && this.sc > 2.5 && t - (H.catchT || 0) > 0.5 && !(o.endSh >= 0) && !(o.tr && o.tr.shot)) { // the pull-up: a shot maker on the move rises up when the defense gives him room
+      var pu = this.shotInfo(H), pbad = (this.need3Now() && pu.type !== 'three') || (this.must2Now() && pu.type === 'three');
+      if (!pbad && pu.type !== 'rim' && pu.d1 >= 2.8) {
+        var hab = pu.type === 'three' ? Math.max(0, H.r.three - 80) * 0.008 + 0.04 * bg(H, 'arc') : Math.max(0, (pu.type === 'mid' ? H.r.mid : (H.r.mid + H.r.ins) / 2) - 78) * 0.006 + 0.03 * bg(H, 'smo');
+        var pbar = 1.0 + 0.08 * (1 - Math.min(1, iqQ(H))) + (this.sc > 20 ? 0.1 : this.sc > 12 ? 0.03 : 0) - selB(o.sel, pu.type) + (H.driving ? 0.04 : 0);
+        if (pu.ev + hab + 0.5 * tend(H, pu.type) + this.readNoise(shotQ(H)) * 0.4 >= pbar) { o.opt = null; H.driving = false; this.ev(H.name + (pu.type === 'three' ? ' pulls up from three.' : ' stops and pulls up.'), 'play'); this.shoot(H); return true; }
+      }
+    }
+    if (H.driving) return false;
     var iq = Math.min(1, iqQ(H)), nb = o.beats && o.beats[o.bi + 1], mine = H.catchT > o.bt - 0.6 && t - H.catchT >= 0.12; // he caught it in this step and has it in his hands
     var drawnSh = o.endSh === H.slot || !!(nb && nb.some(function (a) { return a.s === H.slot && a.k === 'sh'; }) && nb.every(function (a) { return a.k === 'sh' || a.k === 'mv' || a.k === 'scr'; }));
     if ((mine || (drawnSh && o.movers.indexOf(H) < 0))) { // his own shot, in rhythm on the catch
@@ -1460,7 +1472,7 @@
   };
 
   var E = { Sim: Sim, h2w: h2w, w2h: w2h, hoop: hoop, CW: CW, CL: CL, RIMY: RIMY, BADGE_IDS: BADGE_IDS, BADGE_BASE: 0.025, TO_K: 1.6, ZC: 0.008, ZRIM: 0.014, FREE: 0.05,
-    RIM0: 0.68, RIMC: 0.16, RIMK: 0.30, WALL: 0.3, TAG: 0.12, SHORT0: 0.47, MID0: 0.455, THREE0: 0.35, CORNER: 0.085, CONTEST: 0.17, PULLUP: 0.3, FOUL_RIM: 0.29, AND1: 0.4, TEND: 0.9, HAB3: 0.15, KICK: 0, PLAYB: 0.1, BREAK: 1.3, CONT: 1.1, STICK: 0.25 }; // shot and foul constants, calibrated by tests/balance.js
+    RIM0: 0.70, RIMC: 0.16, RIMK: 0.30, WALL: 0.3, TAG: 0.12, SHORT0: 0.47, MID0: 0.41, THREE0: 0.344, CORNER: 0.085, CONTEST: 0.155, PULLUP: 0.3, FOUL_RIM: 0.29, AND1: 0.4, TEND: 0.9, HAB3: 0.15, KICK: 0, PLAYB: 0.1, BREAK: 1.3, CONT: 1.1, STICK: 0.25 }; // shot and foul constants, calibrated by tests/balance.js
   root.BBEngine = E;
   if (typeof module !== 'undefined') module.exports = E;
 })(typeof window !== 'undefined' ? window : globalThis);
