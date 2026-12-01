@@ -215,6 +215,16 @@ Each decision gives the basketball reason, what the game now does, and why it fi
 | Unity, Godot or a physics library | No gain for this game (see Architecture), and it would break the no-build, no-dependency stack. |
 | Real play-by-play data (pbpstats, `nba_data`) | League-average zone, contest and play-type numbers were enough to calibrate a 70-player pool. Lineup synergy models need hundreds of games per lineup. |
 
+### 17. Openness, then making it (Dec 1)
+
+Shu's rule: openness and shot making are two separate things. You see openness. The shooter's ability stays in the back end and decides whether it goes in.
+
+- **Openness** (`shotInfo`): each defender's pressure comes from three things. The first is his distance on the court. The second is his reach relative to the shooter: height gap times 0.05 ft per inch, plus leap ("ups"). The third is his skill at that contest: perimeter defense on a jumper; rim protection, blocks and strength at the rim. A beaten man (stunned, trailing, on the wrong side) counts a little farther away: 0.5 to 1.0 ft, down from up to 2.4 ft, which had called covered shots "open". On a jumper the closest pressure counts. At the rim the help adds to it. Openness is 1 minus pressure. `d1` restates it as feet, so every label and threshold reads one number.
+- **Making it**: the shooter's own chance from that spot comes first. That is the shot type and distance, his rating there (the three slope is now 0.006 a point around the pool average of 80, so specialists stand out), badges, rhythm and the dunk. Then openness takes its share off it. A contest costs a layup most (`E.RIMK`), a jumper next (`E.CONTEST`), and a floater least.
+- **What you see**: the result card and the court sticker show openness (wide open, open, contested, smothered), not the make chance. Once the trip is over, the court freezes on the moment the ball left his hand, so you see who was on him.
+- **Checked** in `tests/openness.js`, in two parts. Rules with hand-placed players: closer, taller, bouncier and better defenders all lower openness; the shooter's rating never changes it; a better shooter makes more at the same openness. Real games: a shot called wide open never has a man within 3 ft, and a smothered one always has a man within 4.5 ft.
+- **Measured** (10,000 possessions): wide open threes about 42%, tight 34%; layups called wide open about 88%, smothered 57%.
+
 ## Still wrong (measured, not fixed)
 
 | Problem | Measured | Real | Note |
@@ -222,6 +232,7 @@ Each decision gives the basketball reason, what the game now does, and why it fi
 | Mid-range is still light | about 22% of shots | about 30% | Threes and rim shots are now close to the NBA. Floaters and pull-ups are the next lever. |
 | Possessions are short | about 6 seconds of game time | about 14 | This is partly deliberate: a shorter replay is a faster 10 minute game. |
 | The computer loves cuts | cut plays about a third of its calls | cuts are about 6% of NBA plays | Cuts are the most efficient play type, in Sideline as in Synergy, so a points-maximizing coach calls them often. A human facing it should switch to a zone. |
+| Bigs carry too much | Wembanyama, Embiid, Giannis and Davis sit about 10 points per 100 above their overall rating (`tests/players.js`). Ball-handling stars sit below it. | | Next pass: bigs take about half of all rim shots, and stars almost never pull up off the dribble. |
 | Not checked on a phone | | | All screenshots come from headless Chromium at 390 by 800. |
 
 ## How to check all of this

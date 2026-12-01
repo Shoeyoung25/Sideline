@@ -46,7 +46,7 @@
     }
     this.ball = { h: -1, x: 25, y: 47, z: 0, fly: null, reb: null };
     this.o = null; this.d = null;
-    this.box = []; for (var bi = 0; bi < 10; bi++) this.box.push([0, 0, 0, 0, 0, 0, 0]); // pts, reb, ast, fgm, fga, stl, to
+    this.box = []; for (var bi = 0; bi < 10; bi++) this.box.push([0, 0, 0, 0, 0, 0, 0, 0]); // pts, reb, ast, fgm, fga, stl, to, blk
     this.st = { reads: [], shots: [], fts: 0, ftm: 0, trips: 0, and1: 0, oreb: 0, dreb: 0, to: 0, poss: 0 }; // league-style counters for the balance tests
   }
   Sim.prototype.op = function (s) { return this.P[this.offTeam * 5 + s]; };
@@ -151,23 +151,37 @@
   Sim.prototype.shotInfo = function (p, closeBy) {
     var hp = hoop(this.offTeam), h = w2h(this.offTeam, p.x, p.y), d = pd(p, hp), r = p.r, defs = this.defs();
     var isThree = d >= 23.75 || (Math.abs(h.hx) >= 22 && h.hy < 14.2);
-    var near0 = 99; for (var k0 = 0; k0 < 5; k0++) near0 = Math.min(near0, pd(defs[k0], p) - (closeBy || 0));
+    var near0 = 99, nr = null; for (var k0 = 0; k0 < 5; k0++) { var dk0 = pd(defs[k0], p) - (closeBy || 0); if (dk0 < near0) { near0 = dk0; nr = defs[k0]; } } // the closest body on the court, as you see it
     var type = d < 5.5 || (d < 9 && near0 >= 5) ? 'rim' : isThree ? 'three' : d < 11 ? 'short' : 'mid'; // nobody near him eight feet out: he takes a step and lays it in
-    var n1 = null, d1 = 99, d2 = 99, n2 = null, k, dd;
+    // OPENNESS, the first of two separate things: how much the defense bothers this shot. Each defender's pressure comes from how close
+    // he is (what you see on the court), how long he is next to the shooter (height and leap), and how good he is at this contest
+    // (perimeter defense on a jumper; rim protection, shot blocking and strength at the rim). Beaten men (stunned, trailing, behind
+    // him) count a little farther away. Pressure P runs 0 (nobody can reach it) to 1 (smothered); openness is 1 - P. d1 restates
+    // openness as feet (an average defender of the same height standing d1 feet away), so every label and threshold reads one number.
+    var rim0 = type === 'rim', n1 = null, n2 = null, P1 = 0, P2 = 0, k, dd, sk, pr, q, beaten = false;
     for (k = 0; k < 5; k++) {
-      var q = defs[k]; dd = pd(q, p) + (q.stun > 0.15 ? 1.0 : q.trailUntil > this.t ? 1.1 * (type === 'rim' ? 1 - 0.5 * bg(q, 'hfd') : 1) : 0);
-      if (d > 2.5 && (q.x - p.x) * (hp.x - p.x) + (q.y - p.y) * (hp.y - p.y) < 0) dd += type === 'rim' ? 2.4 : 1.0; // he is on the wrong side of the shooter
-      if (closeBy) dd = Math.max(type === 'rim' ? 0.9 : 1.3, dd - closeBy);
-      if (dd < d1) { d2 = d1; n2 = n1; d1 = dd; n1 = q; } else if (dd < d2) { d2 = dd; n2 = q; }
+      q = defs[k]; dd = pd(q, p); if (closeBy) dd = Math.max(rim0 ? 0.9 : 1.3, dd - closeBy);
+      var st0 = q.stun > 0.15 ? 0.6 : q.trailUntil > this.t ? 0.5 * (rim0 ? 1 - 0.5 * bg(q, 'hfd') : 1) : 0;
+      if (d > 2.5 && (q.x - p.x) * (hp.x - p.x) + (q.y - p.y) * (hp.y - p.y) < 0) st0 += rim0 ? 1.0 : 0.6; // on the wrong side of the shooter: he can still reach, just not square up
+      var reach = clamp((q.r.hgt - r.hgt) * 0.05 + ((q.r.vert || 75) - 75) * 0.02, -0.6, 0.9); // feet of extra reach: a taller, bouncier man gets there from farther
+      if (rim0) { sk = clamp(1 + ((q.r.rim * 0.65 + q.r.blk * 0.35) - 65) / 40 * 0.35 + (q.r.str - r.str) * 0.002, 0.6, 1.25); pr = clamp((5 + reach - dd - st0) / 3.2, 0, 1) * sk; }
+      else { sk = clamp(1 + (q.r.pd - 65) / 40 * 0.3, 0.75, 1.2); pr = clamp((6 + reach - dd - st0) / 4.5, 0, 1) * sk; }
+      pr = Math.min(1, pr);
+      if (pr > P1 || (!n1 && k === 4)) { P2 = P1; n2 = n1; P1 = pr; n1 = q; if (st0 > 0 && dd < 3.5) beaten = true; else beaten = false; } else if (pr > P2 || !n2) { P2 = pr; n2 = q; }
     }
+    if (!P1 && nr) n1 = nr; // nobody can bother it: the closest man is the one in the story
+    var hlp = rim0 ? (this.d && this.d.style === 'zone' ? 0.55 : this.d && this.d.help === 'help' ? 0.6 : 0.3) : 0, P = rim0 ? 1 - (1 - P1) * (1 - hlp * P2) : P1; // at the rim a second man (help) adds to it
+    var d1 = 1.5 + 4.5 * (1 - P);
     if (type !== 'rim' && this.d && this.d.swOn && this.d.swOn[p.slot] > this.t) d1 = Math.min(d1, 3);
     if (type === 'three' && this.o && this.o.need3 && this.sc > 0.8) { d1 = Math.min(d1, this.d.noThree ? 2.4 : 3.2); } // everyone in the building knows a three is coming: the defense runs at every shooter
+    P = clamp((6 - d1) / 4.5, 0, 1); var open = clamp((1 - P - 0.75) / 0.25, 0, 1); // open: how far past "nobody can reach it" this look is, 0 to 1
+    // MAKING IT, the second thing: the shooter's own chance from this spot (type, distance, his rating there, traits, rhythm), then
+    // the pressure above taken off it. What a contest costs depends on the shot: a layup is hurt most, a floater least.
     var pm, pts = isThree ? 3 : 2, pf = 0, o = this.o, cr = [], self = this, x, qd = 0, pmL = 0, pmD = 0;
     function add(who, id, v) { if (v > 0.0001) cr.push([who.i, id, v]); return v; } // remembers which badge mattered, so the game can show it
-    function rimC(q, dd2) { return dd2 >= 5 ? 0 : (1 - Math.max(0, dd2 - 1.8) / 3.2) * clamp(E.RIMC + ((q.r.rim * 0.65 + q.r.blk * 0.35) - 50) / 49 * 0.17 + (q.r.size - r.size) * 0.026 + (q.r.str - r.str) * 0.0008 + ((q.r.vert || 75) - 75) * 0.0008, 0.02, 0.42); }
     if (type === 'rim') {
       pm = E.RIM0 + (r.ins - 75) * 0.006;
-      var rc1 = rimC(n1, d1), rc2 = (this.d && this.d.style === 'zone' ? 0.9 : this.d && this.d.help === 'help' ? 1.0 : 0.5) * rimC(n2, d2);
+      var rc1 = E.RIMK * P1, rc2 = Math.max(0, E.RIMK * P - rc1); // the first man's share of the contest and the help's
       if (rc1 > 0 && n1) { x = rc1 * 0.22 * bg(n1, 'pat'); rc1 += x; add(n1, 'pat', x); }
       if (rc2 > 0 && n2) rc2 *= 1 + 0.22 * bg(n2, 'pat');
       if (d1 < 3.6 && n1) {
@@ -183,22 +197,22 @@
       if (n1 && d1 < 4 && n1.r.hgt - r.hgt >= 4) pm += add(p, 'gia', 0.018 * bg(p, 'gia'));
       pm += ((r.vert || 75) - 75) * 0.0012; // leapers finish
       if (d1 < 3.2 && n1) pm += clamp((r.str - n1.r.str) * 0.0013, -0.04, 0.045); // a stronger finisher goes through the contact
-      if (d1 >= 6) pm += 0.14;
+      pm += 0.14 * open; // all alone: an uncontested layup
       // the dunk: how often he gets all the way up depends on his dunking and on who is waiting (size and rim protection); a dunk goes in
       // far more often and a hand barely touches it. The look is valued as the blend; shoot() decides which one it was.
       var dn = r.dnk || 60, cq = n1 && d1 < 4 ? clamp((n1.r.size - r.size) * 0.12 + ((n1.r.rim * 0.65 + n1.r.blk * 0.35) - dn) / 60 + (n1.r.str - r.str) / 150, -0.3, 0.8) : -0.3; // size, rim protection and strength decide if he can get up through him
-      qd = d < 4.5 && !p.post ? clamp((dn - 74) / 22, 0, 1) * clamp(0.4 - cq, 0, 0.55) : 0; pmL = pm; pmD = clamp(0.95 - (rc1 + rc2) * 0.45 + (d1 >= 6 ? 0.02 : 0), 0.55, 0.97);
+      qd = d < 4.5 && !p.post ? clamp((dn - 74) / 22, 0, 1) * clamp(0.4 - cq, 0, 0.55) : 0; pmL = pm; pmD = clamp(0.95 - (rc1 + rc2) * 0.45 + 0.02 * open, 0.55, 0.97);
       if (qd > 0) pm = pmL + qd * (pmD - pmL);
       if (d1 < 4) pf = (E.FOUL_RIM + Math.min(0.1, r.fta * 0.011) + clamp((r.str - 75) * 0.0015, -0.03, 0.03) + 0.015 * bg(p, 'phy') - 0.012 * bg(n1, 'wal')) * (d1 < 2.5 ? 1 : 0.6); // contact at the rim: the closer the contest, the likelier the whistle
     } else {
       var base;
-      if (type === 'three') base = E.THREE0 + (r.three - 70) * 0.0043 + (Math.abs(h.hx) >= 20 && h.hy < 14.5 ? E.CORNER : 0) - Math.max(0, d - 26) * 0.012 + clamp(d - 26, 0, 4) * 0.012 * 0.6 * Math.min(1, bg(p, 'lim')) - (this.d && this.d.style === 'zone' ? this.zoneCover(p) * (1 - 0.3 * bg(p, 'zon')) - 0.016 * Math.max(0, (this.d.zn || 1) - 1) : 0); // every man a zone keeps low is one fewer on the shooters // zone closeouts arrive late but arrive: the model's rotations are slower than a real zone's
+      if (type === 'three') base = E.THREE0 + (r.three - 80) * 0.006 + (Math.abs(h.hx) >= 20 && h.hy < 14.5 ? E.CORNER : 0) - Math.max(0, d - 26) * 0.012 + clamp(d - 26, 0, 4) * 0.012 * 0.6 * Math.min(1, bg(p, 'lim')) - (this.d && this.d.style === 'zone' ? this.zoneCover(p) * (1 - 0.3 * bg(p, 'zon')) - 0.016 * Math.max(0, (this.d.zn || 1) - 1) : 0); // every man a zone keeps low is one fewer on the shooters // zone closeouts arrive late but arrive: the model's rotations are slower than a real zone's
       else if (type === 'short') base = E.SHORT0 + (r.ins * 0.5 + r.mid * 0.5 - 75) * 0.004; // floaters and short pull-ups: touch from both sides of the card
       else base = E.MID0 + (r.mid - 76) * 0.006; // elite pull-up shooters make about half their mid-range shots
       var c = 0, pm0 = 0;
-      if (d1 >= 6) c = -0.02;
-      else { // a hand up costs a few points, a body in his chest costs a lot (NBA tracking: wide open threes go in about five points more often than tight ones)
-        c = Math.pow(clamp(1 - (d1 - 1.5) / 4.5, 0, 1), 1.2) * (type === 'short' ? 0.6 : 1) * clamp(E.CONTEST + (n1.r.pd - 60) / 40 * 0.05 + (n1.r.size - r.size) * 0.018, 0.05, 0.24);
+      if (P <= 0) c = -0.02;
+      else { // a hand up costs a few points, a body in his chest costs a lot (NBA tracking: wide open threes go in about eight points more often than very tight ones)
+        c = Math.pow(P, 1.2) * (type === 'short' ? 0.6 : 1) * E.CONTEST - 0.02 * open;
         x = c * 0.14 * bg(p, 'ded'); c -= x; add(p, 'ded', x);
         x = c * 0.25 * bg(n1, 'cha'); c += x; add(n1, 'cha', x);
         if (d1 < 5 && n1.r.hgt - r.hgt >= 3) pm0 += add(p, 'mini', 0.014 * bg(p, 'mini'));
@@ -243,7 +257,7 @@
     }
     pm = clamp(pm, 0.08, 0.92);
     var ev = (1 - pf) * pm * pts + pf * 2 * r.ft;
-    return { qd: qd || 0, pmL: pmL, pmD: pmD, ev: ev, pm: pm, pts: pts, pf: pf, type: type, d1: d1, n1: n1, dist: d, cr: cr, corner: isThree && Math.abs(h.hx) >= 20 && h.hy < 14.5 };
+    return { open: 1 - P, beaten: beaten, qd: qd || 0, pmL: pmL, pmD: pmD, ev: ev, pm: pm, pts: pts, pf: pf, type: type, d1: d1, dr: near0, nr: nr, n1: n1, dist: d, cr: cr, corner: isThree && Math.abs(h.hx) >= 20 && h.hy < 14.5 };
   };
 
   Sim.prototype.shoot = function (p) {
@@ -261,7 +275,7 @@
       if (this.lastOwn && this.score[this.defTeam] - this.score[this.offTeam] - (and1 ? s.pts : 0) >= 2) { // his team's last trip and still behind: the free throws play out, and he may miss the last on purpose
         if (and1) { this.score[this.offTeam] += s.pts; this.box[p.i][0] += s.pts; this.box[p.i][3]++; this.box[p.i][4]++; this.st.and1++; this.st.shots.push({ type: s.type, make: 1, d1: s.d1, pu: p.dribbled ? 1 : 0, dist: s.dist, pm: s.pm, corner: s.corner ? 1 : 0 }); }
         this.st.trips++;
-        this.lastShot = { i: p.i, who: p.name, type: s.type, pm: s.pm, d1: s.d1, by: s.n1 ? s.n1.name : '', foul: true, and1: and1, pts: s.pts, ftm: 0, fta: nft, xpf: nft * p.r.ft };
+        this.lastShot = { i: p.i, who: p.name, type: s.type, pm: s.pm, d1: s.d1, by: s.n1 ? s.n1.name : '', dr: s.dr, nr: s.nr ? s.nr.name : '', open: s.open, beaten: s.beaten, foul: true, and1: and1, pts: s.pts, ftm: 0, fta: nft, xpf: nft * p.r.ft };
         this.ev(and1 ? p.name + ' scores through the foul by ' + s.n1.name + '! One free throw to come.' : p.name + ' is fouled by ' + s.n1.name + (s.pts === 3 ? ' on the three. Three free throws.' : '. Two free throws.'), and1 ? 'score' : 'call');
         this.startFT(p, nft, and1 ? s.pts : 0); return;
       }
@@ -269,20 +283,21 @@
       var got = made + (and1 ? s.pts : 0);
       this.score[this.offTeam] += got; this.box[p.i][0] += got; if (and1) { this.box[p.i][3]++; this.box[p.i][4]++; this.st.and1++; this.st.shots.push({ type: s.type, make: 1, d1: s.d1, pu: p.dribbled ? 1 : 0, dist: s.dist, pm: s.pm, corner: s.corner ? 1 : 0 }); }
       this.st.trips++; this.st.fts += nft; this.st.ftm += made;
-      this.lastShot = { i: p.i, who: p.name, type: s.type, pm: s.pm, d1: s.d1, by: s.n1 ? s.n1.name : '', foul: true, and1: and1, pts: s.pts, ftm: made, fta: nft, xpf: nft * p.r.ft };
+      this.lastShot = { i: p.i, who: p.name, type: s.type, pm: s.pm, d1: s.d1, by: s.n1 ? s.n1.name : '', dr: s.dr, nr: s.nr ? s.nr.name : '', open: s.open, beaten: s.beaten, foul: true, and1: and1, pts: s.pts, ftm: made, fta: nft, xpf: nft * p.r.ft };
       this.ev(and1 ? p.name + ' scores through the foul by ' + s.n1.name + '! ' + (made ? 'And one: he makes the free throw.' : 'He misses the free throw.') : p.name + ' is fouled by ' + s.n1.name + (s.pts === 3 ? ' on the three' : '') + '. ' + made + ' of ' + nft + ' free throws.', got ? 'score' : 'miss');
       this.finish('ft', got, true); return;
     }
-    this.lastShot = { i: p.i, who: p.name, type: s.type, dunk: dunk, pm: s.pm, d1: s.d1, by: s.n1 ? s.n1.name : '', byI: s.n1 ? s.n1.i : -1 };
+    this.lastShot = { i: p.i, who: p.name, type: s.type, dunk: dunk, pm: s.pm, d1: s.d1, by: s.n1 ? s.n1.name : '', byI: s.n1 ? s.n1.i : -1, dr: s.dr, nr: s.nr ? s.nr.name : '', open: s.open, beaten: s.beaten, nrI: s.nr ? s.nr.i : -1 };
     var make = this.rand() < s.pm; this.box[p.i][4]++;
-    this.st.shots.push({ type: s.type, make: make ? 1 : 0, who: p.name, d1: s.d1, pu: p.dribbled ? 1 : 0, dist: s.dist, pm: s.pm, corner: s.corner ? 1 : 0 });
+    this.st.shots.push({ type: s.type, make: make ? 1 : 0, who: p.name, d1: s.d1, dr: s.dr, op: s.open, pu: p.dribbled ? 1 : 0, dist: s.dist, pm: s.pm, corner: s.corner ? 1 : 0 });
     var lp = o.lastPass; this.astBy = make && lp && lp.to === p.slot && this.t - lp.t < 4.5 ? lp.from : -1;
     (this.shots = this.shots || []).push([s.type, make ? 1 : 0, Math.round(s.d1)]);
     var blocked = !make && s.type === 'rim' && s.d1 < 3 && this.rand() < (dunk ? 0.4 : 1) * 0.14 + s.n1.r.blk / 400 + 0.04 * bg(s.n1, 'pat') + 0.02 * bg(s.n1, 'hfd') - 0.04 * bg(p, 'pos');
     var bdg = null, bv = 0.0075; // the badge that mattered most on this shot: the offense's on a make, the defense's on a miss
     s.cr.forEach(function (c) { var mine = self.P[c[0]].team === self.offTeam; if (mine === make && c[2] > bv) { bv = c[2]; bdg = c; } });
+    if (blocked) this.box[s.n1.i][7]++;
     this.ball.h = -1;
-    this.ball.fly = { type: 'shot', fx: p.x, fy: p.y, tx: hp.x, ty: hp.y, t0: this.t, dur: 0.5 + s.dist / 42, make: make, pts: s.pts, shooter: p.i, label: label, blocked: blocked ? s.n1.name : null, bdg: bdg, open: s.d1 >= 6, over: s.n1 && s.d1 < 4.5 && p.r.hgt - s.n1.r.hgt >= 4 ? s.n1.name : s.n1 && s.d1 < 3.2 && s.type === 'rim' && p.r.str - s.n1.r.str >= 14 ? '>' + s.n1.name : '' };
+    this.ball.fly = { type: 'shot', fx: p.x, fy: p.y, tx: hp.x, ty: hp.y, t0: this.t, dur: 0.5 + s.dist / 42, make: make, pts: s.pts, shooter: p.i, label: label, blocked: blocked ? s.n1.name : null, bdg: bdg, open: s.dr >= 6, over: s.n1 && s.d1 < 4.5 && p.r.hgt - s.n1.r.hgt >= 4 ? s.n1.name : s.n1 && s.d1 < 3.2 && s.type === 'rim' && p.r.str - s.n1.r.str >= 14 ? '>' + s.n1.name : '' };
     if (this.ball.fly.over) this.tag(15, p);
     this.crashAndBox(p);
   };
@@ -1445,7 +1460,7 @@
   };
 
   var E = { Sim: Sim, h2w: h2w, w2h: w2h, hoop: hoop, CW: CW, CL: CL, RIMY: RIMY, BADGE_IDS: BADGE_IDS, BADGE_BASE: 0.025, TO_K: 1.6, ZC: 0.008, ZRIM: 0.014, FREE: 0.05,
-    RIM0: 0.63, RIMC: 0.16, WALL: 0.3, TAG: 0.12, SHORT0: 0.455, MID0: 0.44, THREE0: 0.297, CORNER: 0.085, CONTEST: 0.10, PULLUP: 0.3, FOUL_RIM: 0.36, AND1: 0.4, TEND: 0.9, HAB3: 0.15, KICK: 0, PLAYB: 0.1, BREAK: 1.3, CONT: 1.1, STICK: 0.25 }; // shot and foul constants, calibrated by tests/balance.js
+    RIM0: 0.68, RIMC: 0.16, RIMK: 0.30, WALL: 0.3, TAG: 0.12, SHORT0: 0.47, MID0: 0.455, THREE0: 0.35, CORNER: 0.085, CONTEST: 0.17, PULLUP: 0.3, FOUL_RIM: 0.29, AND1: 0.4, TEND: 0.9, HAB3: 0.15, KICK: 0, PLAYB: 0.1, BREAK: 1.3, CONT: 1.1, STICK: 0.25 }; // shot and foul constants, calibrated by tests/balance.js
   root.BBEngine = E;
   if (typeof module !== 'undefined') module.exports = E;
 })(typeof window !== 'undefined' ? window : globalThis);

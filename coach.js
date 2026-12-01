@@ -151,7 +151,8 @@
   function outcome(sim, off, pre) {
     var dn = sim.done, ls = sim.ftShot || sim.lastShot || null, pts = sim.score[off] - pre, tr = sim.trace && sim.trace[0];
     var xp = !ls ? 0 : ls.foul ? (ls.and1 ? ls.pts + ls.xpf : ls.xpf) : ls.pm * (ls.type === 'three' ? 3 : 2); // what the final look was worth on average: the part of the result that was the call, not the luck
-    return { pts: pts, type: dn.type, label: dn.label || '', who: ls ? ls.i : -1, xp: Math.round(xp * 100) / 100, shot: ls ? { type: ls.type, pm: Math.round(ls.pm * 100), d1: Math.round(ls.d1 * 10) / 10, by: ls.by, foul: !!ls.foul, and1: !!ls.and1, tank: !!ls.tank, fta: ls.fta || 0, ftm: ls.ftm || 0 } : null,
+    var bx = []; (sim.box || []).forEach(function (r, i) { [0, 1, 2, 5, 7].forEach(function (c, j) { if (r[c]) bx.push([i, j, r[c]]); }); }); // the box score of this trip: [player index, stat (pts reb ast stl blk), count]
+    return { bx: bx, pts: pts, type: dn.type, label: dn.label || '', who: ls ? ls.i : -1, xp: Math.round(xp * 100) / 100, shot: ls ? { type: ls.type, pm: Math.round(ls.pm * 100), d1: Math.round(ls.d1 * 10) / 10, op: ls.open != null ? Math.round(ls.open * 100) : null, nr: ls.nr || '', dr: ls.dr != null ? Math.round(ls.dr * 10) / 10 : null, bt: !!ls.beaten, by: ls.by, foul: !!ls.foul, and1: !!ls.and1, tank: !!ls.tank, fta: ls.fta || 0, ftm: ls.ftm || 0 } : null,
       why: tr && tr.why ? tr.why : '', score: sim.score.slice(), hot: sim.hot || {} };
   }
   // quick version for the computer coach's thinking: no recording
@@ -187,9 +188,9 @@
   // ---------- the computer coach ----------
   // lvl 0 easy, 1 normal, 2 hard. It never sees the call you are making now: only the rosters and what you have already done.
   // What each play is worth against each look, in points per possession. Measured with matrix.js (900 possessions a cell, random teams).
-  C.TABLE = { hpnr: [1.24, 1.28, 1.23, 1.44, 1.39, 1.44, 1.39, 1.21], ppop: [1.25, 1.23, 1.27, 1.20, 1.22, 1.28, 1.29, 1.21], horns: [1.21, 1.30, 1.35, 1.36, 1.40, 1.40, 1.37, 1.24], pin: [1.24, 1.24, 1.24, 1.13, 1.38, 1.24, 1.12, 1.08], flare: [1.13, 1.13, 1.13, 1.07, 1.03, 1.16, 1.05, 1.15], dho: [1.11, 1.13, 1.16, 1.16, 1.30, 1.23, 1.24, 1.08], weave: [1.12, 1.11, 1.11, 1.06, 1.24, 1.27, 1.15, 1.09], gng: [1.29, 1.29, 1.29, 1.29, 1.31, 1.31, 1.19, 1.32], back: [1.28, 1.28, 1.28, 1.30, 1.23, 1.25, 1.27, 1.29], post: [1.18, 1.18, 1.18, 1.20, 1.14, 1.12, 1.04, 1.14], iso: [1.04, 1.04, 1.04, 1.04, 1.35, 1.12, 1.15, 0.95], dnk: [1.21, 1.21, 1.21, 1.21, 1.35, 1.37, 1.25, 1.27] };
-  var KTAB = { pnr: [1.23, 1.27, 1.28, 1.33, 1.34, 1.37, 1.35, 1.22], screen: [1.19, 1.19, 1.19, 1.10, 1.21, 1.20, 1.08, 1.11], drive: [1.12, 1.12, 1.13, 1.12, 1.31, 1.25, 1.20, 1.10], cut: [1.29, 1.29, 1.29, 1.29, 1.27, 1.28, 1.23, 1.31], post: [1.18, 1.18, 1.18, 1.20, 1.14, 1.12, 1.04, 1.14] };
-  var BASE = [1.19, 1.20, 1.21, 1.21, 1.28, 1.27, 1.21, 1.17];
+  C.TABLE = { hpnr: [1.26, 1.27, 1.24, 1.35, 1.41, 1.38, 1.36, 1.19], ppop: [1.19, 1.22, 1.25, 1.21, 1.24, 1.29, 1.29, 1.19], horns: [1.21, 1.23, 1.42, 1.21, 1.35, 1.46, 1.37, 1.23], pin: [1.33, 1.33, 1.33, 1.14, 1.30, 1.16, 1.10, 1.07], flare: [1.04, 1.04, 1.04, 1.05, 1.08, 1.15, 1.06, 1.13], dho: [1.16, 1.11, 1.13, 1.07, 1.36, 1.31, 1.29, 1.14], weave: [1.17, 1.13, 1.10, 1.11, 1.22, 1.26, 1.13, 1.11], gng: [1.29, 1.29, 1.29, 1.29, 1.40, 1.32, 1.21, 1.26], back: [1.23, 1.23, 1.23, 1.23, 1.25, 1.26, 1.18, 1.20], post: [1.19, 1.19, 1.19, 1.19, 1.06, 1.08, 0.97, 1.14], iso: [1.08, 1.08, 1.08, 1.07, 1.36, 1.14, 1.18, 1.00], dnk: [1.22, 1.22, 1.22, 1.22, 1.45, 1.37, 1.26, 1.29] };
+  var KTAB = { pnr: [1.22, 1.24, 1.30, 1.26, 1.33, 1.38, 1.34, 1.20], screen: [1.19, 1.19, 1.19, 1.09, 1.19, 1.15, 1.08, 1.10], drive: [1.16, 1.14, 1.13, 1.12, 1.35, 1.27, 1.21, 1.14], cut: [1.26, 1.26, 1.26, 1.26, 1.32, 1.29, 1.19, 1.23], post: [1.19, 1.19, 1.19, 1.19, 1.06, 1.08, 0.97, 1.14] };
+  var BASE = [1.20, 1.20, 1.21, 1.18, 1.29, 1.26, 1.20, 1.16];
   // what kind of play a drawn play is, so the computer can react to it the way it reacts to the playbook
   C.kindOf = function (play) {
     if (C.KIND[play.id]) return C.KIND[play.id];
