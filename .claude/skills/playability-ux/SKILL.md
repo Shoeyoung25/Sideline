@@ -20,6 +20,13 @@ description: Rules for any player-facing change in Sideline (app.js, board.js, i
 - Result card (`VIEWS.watch`, `shotLine`): the quality meter, then "worth N pts" (`res.xp`), with and-ones, three-shot fouls and intentional fouls in words.
 - Coach's report (`coachReport`): points per trip, shot quality vs shot making for both sides, best call, best defense. It reads `G.hist[].xp`, `.st` and `.look`.
 
+## Your games, history and accessibility (Dec 1 2026)
+- Storage on the phone: `sl2.games` (computer games still going, up to 10, each with `gid`, `at`, `up`), `sl2.log` (finished games, up to 60, written by `logGame`), `sl2.turns` (friend codes, up to 20). The old single save `sl2.game` is carried over once by `cpuGames()`.
+- `VIEWS.games` lists Still going (friend games with your move first) and Finished. A row is `gameRow`: the row is the continue button, the round More button opens the end or delete sheet. Every end and delete goes through `confirmSheet`.
+- Ending a friend game (`netEnd`) writes `G.phase = 'final'` and `G.ended = { by }` into the shared record; the other coach lands on Ended early. Friend games can start with dealt teams (`G.deal`). The record stays at version 3.
+- Accessibility: `h()` makes any non-button with `onclick` a button (role, tab stop, Enter and Space). `ariaState` keeps `aria-pressed` in step with `.on`. Sheets are modal dialogs (focus in, Escape, focus back, `#app` inert). `say()` speaks results through the `#say` live region. Give every new court canvas an `aria-label`; unlabeled canvases are hidden from screen readers. Double-tap zoom is off on every element (`touch-action: manipulation`).
+- `tests/games.js` covers all of this, including keyboard-only use.
+
 ## Design system rules
 Painted courts:
 - The court is the world.
