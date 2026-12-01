@@ -134,8 +134,27 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
 .stage .tr .pill { background: var(--ink); color: var(--white); font: 900 22px/1 var(--f); font-stretch: 78%; min-width: 44px; justify-content: center; padding: 7px 8px 5px; border-radius: 12px; font-variant-numeric: tabular-nums; }
 .pill.soft { background: rgba(20,21,28,.55); color: var(--white); box-shadow: none; font-weight: 700; } .pill.note { background: var(--go); } button.pill { min-height: 34px; padding: 9px 12px; } button.pill:active { transform: translateY(3px); box-shadow: none; }
 .scrawl { position: absolute; left: 50%; top: 58%; z-index: 4; font: 900 96px/1 var(--f); font-stretch: 122%; text-transform: uppercase; transform: translate(-50%, -50%) rotate(-6deg); white-space: nowrap; pointer-events: none; color: var(--go); -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; text-shadow: 0 8px 0 var(--ink); }
-.scrawl.bad { color: var(--white); font-size: 50px; -webkit-text-stroke-width: 5px; text-shadow: 0 6px 0 var(--ink); } .pop { animation: stamp 480ms var(--spring) backwards; } @keyframes stamp { from { transform: translate(-50%, -50%) rotate(-18deg) scale(.2); opacity: 0; } }
-.pbp { font: 600 13px/1.45 var(--f); min-height: 42px; color: var(--ink); } .pbp div { padding-left: 14px; position: relative; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .pbp div::before { content: ""; position: absolute; left: 0; top: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--ball); } .pbp .old { color: var(--ink3); font-weight: 500; } .pbp .old::before { background: var(--lip); }
+/* orange when the moment is good for you (your basket, their miss), chalk white when it is not; words are set smaller than points */ .scrawl.bad { color: var(--white); } .scrawl.word { font-size: 50px; -webkit-text-stroke-width: 5px; text-shadow: 0 6px 0 var(--ink); } .pop { animation: stamp 480ms var(--spring) backwards; } @keyframes stamp { from { transform: translate(-50%, -50%) rotate(-18deg) scale(.2); opacity: 0; } }
+/* the tray while a possession plays: the matchup, a timeline with its big moments, and the story so far, newest at the bottom */
+.dock.grow { flex: 1 0 auto; } .dock.grow > .dkrow:last-child { margin-top: auto; }
+.vsline { display: flex; align-items: baseline; gap: 7px; min-width: 0; padding: 0 2px; } .vsline i { font: 800 11px/1 var(--f); font-style: normal; letter-spacing: .08em; text-transform: uppercase; color: var(--go-d); flex: 0 0 auto; }
+.vsline b { font: 900 16px/1.1 var(--f); font-stretch: 112%; text-transform: uppercase; color: var(--ink); min-width: 0; } .vsline small { margin-left: auto; font: 600 11px/1 var(--f); color: var(--ink3); white-space: nowrap; padding-left: 6px; }
+.tline { position: relative; height: 6px; margin: 4px 2px 2px; border-radius: 3px; background: var(--lip); } .tline .fill { position: absolute; inset: 0; border-radius: 3px; background: var(--go); transform: scaleX(0); transform-origin: left center; }
+.tline b { position: absolute; top: 50%; width: 4px; height: 12px; margin: -6px 0 0 -2px; border-radius: 2px; background: var(--ink3); transition: background-color var(--base) var(--ease), transform var(--base) var(--spring); } .tline b.on { background: var(--ink); }
+.tline b.k-score, .tline b.k-miss, .tline b.k-to { width: 12px; margin-left: -6px; border-radius: 50%; box-shadow: 0 0 0 2px var(--white); } .tline b.k-score { background: var(--ink3); } .tline b.k-miss { background: var(--white); border: 2.5px solid var(--ink3); } .tline b.k-to { background: var(--ink3); }
+.tline b.k-score.on { background: var(--go); transform: scale(1.25); } .tline b.k-miss.on { border-color: var(--ink); } .tline b.k-to.on { background: var(--red); }
+.feed { flex: 1 1 auto; min-height: 58px; display: flex; flex-direction: column; justify-content: flex-start; overflow: hidden; padding: 0 2px; } .feed.cut { -webkit-mask-image: linear-gradient(transparent, #000 18px); mask-image: linear-gradient(transparent, #000 18px); }
+.dock:not(.grow) .feed { justify-content: flex-end; }
+.five { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; } .dock:not(.grow) .five { display: none; }
+.p5 { min-width: 0; border-radius: 12px; background: var(--card); padding: 7px 3px 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; box-shadow: 0 3px 0 var(--line); transition: background-color var(--base) var(--ease), box-shadow var(--base) var(--ease), transform var(--base) var(--spring); }
+.p5 b { font: 800 10.5px/1.1 var(--f); font-stretch: 80%; text-transform: uppercase; letter-spacing: .02em; color: var(--ink2); max-width: 100%; overflow: hidden; text-align: center; }
+.p5.ball { background: var(--go); box-shadow: 0 3px 0 var(--go-d); transform: translateY(-2px); } .p5.ball b { color: var(--ink); }
+.dock:not(.grow) .feed { flex: 0 0 auto; height: 58px; }
+.ln { font: 500 13px/1.38 var(--f); color: var(--ink3); padding: 2px 0 2px 17px; position: relative; } .ln::before { content: ""; position: absolute; left: 1px; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--lip); }
+.ln.new { color: var(--ink); font-weight: 700; animation: lnIn var(--base) var(--ease) backwards; } .feed.still { flex: 1 1 0; min-height: 0; } .feed.still .ln { animation: none; } @keyframes lnIn { from { transform: translateY(8px); opacity: 0; } }
+.ln.k-play::before, .ln.k-call::before { border-radius: 2px; transform: rotate(45deg); background: var(--ink3); } .ln.new.k-play::before, .ln.new.k-call::before { background: var(--ink); }
+.ln.k-score::before { background: var(--go); box-shadow: 0 0 0 1.5px var(--ink); } .ln.k-score { color: var(--ink2); } .ln.new.k-score { color: var(--ink); }
+.ln.k-miss::before { background: none; border: 2px solid var(--ink3); width: 4px; height: 4px; top: 6px; } .ln.k-to::before { background: var(--red); border-radius: 2px; }
 .result { border-radius: 16px; background: var(--ink); color: var(--white); padding: 12px 14px 13px; } .result .q { display: flex; align-items: baseline; gap: 9px; } .result .q b { font: 900 40px/.9 var(--f); font-stretch: 78%; color: var(--go); } .result .q span { font: 900 14px var(--f); font-stretch: 110%; text-transform: uppercase; color: var(--white) !important; } .result .q span.muted { color: rgba(255,253,248,.6) !important; font-weight: 700 !important; font-size: 12px; }
 .result .track { height: 10px; margin-top: 10px; border-radius: 5px; position: relative; background: linear-gradient(90deg, rgba(255,253,248,.16) 0 30%, rgba(255,253,248,.34) 30% 50%, rgba(255,253,248,.62) 50% 100%); } .result .track i { position: absolute; top: -5px; width: 7px; height: 20px; border-radius: 4px; background: var(--go); box-shadow: 0 0 0 3px var(--ink); }
 .result p { margin: 9px 0 0; font: 500 12.5px/1.4 var(--f); color: rgba(255,253,248,.78); }
@@ -219,6 +238,7 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
 }
 /* short screens (iPhone SE, small Android): the tray gives up a little air so the court keeps its size */
 @media (max-height: 680px) and (orientation: portrait) {
+  .dock:not(.grow) .feed { height: 40px; min-height: 40px; } .vsline b { font-size: 14.5px; } .five { display: none !important; } .feed { min-height: 40px; }
   .dock { gap: 8px; padding-top: 12px; } .dock .hint { min-height: 0; }
   .btn.go { min-height: 54px; } .foot > div { padding-top: 11px; padding-bottom: calc(13px + env(safe-area-inset-bottom)); } .foot .btn.side { min-height: 54px; }
   .dk { padding: 7px 4px 6px; } .dk svg { width: 18px; height: 18px; margin-bottom: 1px; }
@@ -264,7 +284,7 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
    (bypassing the cache) which build is current, reloads if this page is older, and loads the game files
    under that build's name so a stale copy can never be used. */
 (function () {
-  var BUILD = 'Dec 1 07:45'; window.SIDELINE_BUILD = BUILD;
+  var BUILD = 'Dec 1 08:38'; window.SIDELINE_BUILD = BUILD;
   // Every file downloads at once and still runs in order (async = false), and nothing blocks the first paint.
   // The friend-game library starts first, so it has run before app.js needs it.
   function add(src) { var s = document.createElement('script'); s.src = src; s.async = false; document.body.appendChild(s); }

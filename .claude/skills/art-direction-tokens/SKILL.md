@@ -32,5 +32,13 @@ Archivo is loaded with the width axis (62 to 125), so width is a tool:
 - Court labels go through `label()`/`write()`, which keep text inside the canvas.
 - The replay floor is painted once into `floorCache` and copied each frame; it is painted fresh only while the camera is zoomed. Keep anything that changes per frame out of `court()`.
 
+## Live play (the watch screen)
+- Framing: on a tall phone the replay floor stops at 50 ft (half court plus the circle). Nobody plays past ~46 ft, so the far half's height goes to the tray (`.dock.grow`). If the verdict needs more room, the stage gives up height (`flex: 0 1`), never the Next button.
+- The camera push-in is clamped to the floor, so a shot near the baseline never shows the apron.
+- Call-outs (trait/tag notes, the contest, shot quality) go through `placeNotes()` in board.js: placed by importance, away from names, magnets and each other. A minor note with no free spot is skipped for that frame. Shot quality is a dark `sticker()` with a lip and a green or red dot.
+- The ball leaves a short orange comet in the air. At the end, the shot spot gets a mark: an orange ball if it scored, a chalk X if it missed.
+- The tray: `.vsline` (their call against yours), `.tline` (possession progress, with ticks for calls, scores, misses and turnovers), `.five` (the five with the ball, with the holder lit orange), `.feed` (the play-by-play, newest bold, trimmed to fit). The verdict keeps the matchup, timeline and whole story above Replay and Next.
+- Scrawl color follows the coach: orange when the moment is good for you (your basket, their miss), chalk white when it isn't.
+
 ## Check
 Run `visual-qa-audit` after any change here.

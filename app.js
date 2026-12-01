@@ -60,7 +60,7 @@
   }
   // a name that does not fit its box gets a smaller size, never cut off: Sideline's long names (Gilgeous-Alexander, Antetokounmpo) on the smallest phones
   function fitText(root) {
-    Array.prototype.forEach.call(root.querySelectorAll('.tile b, .tile small, .dk small, .pill.dark'), function (el) {
+    Array.prototype.forEach.call(root.querySelectorAll('.tile b, .tile small, .dk small, .pill.dark, .p5 b'), function (el) {
       el.style.fontSize = ''; el.style.overflowWrap = ''; var fs = parseFloat(getComputedStyle(el).fontSize), min = Math.max(8, fs * 0.66), over = function () { return el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1; };
       while (over() && fs > min) { fs -= 0.5; el.style.fontSize = fs + 'px'; }
       if (over()) el.style.overflowWrap = 'anywhere'; // one word longer than the box even when small: split it over two lines rather than cut it
@@ -566,24 +566,38 @@
     var rep = ui.rep, r = rep.res, ids = G.teams[0].concat(G.teams[1]), names = ids.map(tag), fast = ls('sl2.fast', false), mineOff = rep.off === ME;
     hudGame(hud, mineOff ? 'Your ball' : 'Their ball'); sc.classList.add('scene');
     var hs = $('#hud .sb'); if (hs && G.mode !== 'chal') { hs.querySelector('.me').textContent = rep.pre[ME]; hs.querySelector('.op').textContent = rep.pre[1 - ME]; }
-    var cv = h('canvas'), clock = h('span.pill', { text: '' }), stage = h('.stage', cv, h('.tl', h('span.pill.dark', { text: String(rep.pname).replace(/\s*\(.*\)$/, '') })), h('.tr', clock), rep.dtxt && G.mode !== 'chal' ? h('.bl', h('span.pill.soft', { text: 'vs ' + rep.dtxt })) : null), pbp = h('.pbp', { style: 'margin:0 2px;min-height:46px' }), lines = [], dock = h('.dock', pbp);
-    function showLog() { pbp.innerHTML = ''; lines.slice(-2).forEach(function (l, i, a) { add(pbp, h('div' + (i < a.length - 1 ? '.old' : ''), { text: l })); }); }
+    var cv = h('canvas'), clock = h('span.pill', { text: '' }), stage = h('.stage', cv, h('.tl', h('span.pill.dark', { text: String(rep.pname).replace(/\s*\(.*\)$/, '') })), h('.tr', clock));
+    // the tray during play: the matchup (their call against yours), a timeline of the possession, and the story so far
+    var nF = Math.max(1, r.frames.length - 1), fill = h('i.fill'), ticks = r.log.filter(function (l) { return l[2] !== 'i'; }).map(function (l) { return h('b.k-' + l[2], { style: 'left:' + (Math.min(1, l[0] / nF) * 100).toFixed(1) + '%' }); }),
+      tline = h('.tline', { 'aria-hidden': 'true' }, fill, ticks), feed = h('.feed', { 'aria-live': 'polite' }), lastP = -1,
+      vs = rep.dtxt && G.mode !== 'chal' ? h('.vsline', h('i', { text: 'vs' }), h('b', { text: rep.dtxt }), h('small', { text: mineOff ? 'their defense' : 'your defense' })) : h('.vsline', h('i', { text: mineOff ? 'Your ball' : 'Their ball' }), h('b', { text: String(rep.pname).replace(/\s*\(.*\)$/, '') })),
+      o5 = [0, 1, 2, 3, 4].map(function (k) { return h('.p5', h('span.mag.sm' + (mineOff ? '' : '.red'), { text: k + 1 }), h('b', { text: names[rep.off * 5 + k] })); }), five = h('.five', { 'aria-hidden': 'true' }, o5), // the five with the ball, the man holding it lit
+      dock = h('.dock.live', vs, tline, five, feed);
+    function logLine(t, k) { var old = feed.querySelector('.new'); if (old) old.classList.remove('new'); add(feed, h('div.ln.new.k-' + (k || 'i'), { text: t })); while (feed.firstChild && feed.scrollHeight > feed.clientHeight + 1) { feed.removeChild(feed.firstChild); feed.classList.add('cut'); } }
+    function hold(i) { o5.forEach(function (el, k) { el.classList.toggle('ball', rep.off * 5 + k === i); }); }
+    function prog(p) { if (Math.abs(p - lastP) < 0.004) return; lastP = p; fill.style.transform = 'scaleX(' + p.toFixed(3) + ')'; ticks.forEach(function (tk) { if (!tk.classList.contains('on') && parseFloat(tk.style.left) <= p * 100 + 0.5) tk.classList.add('on'); }); }
     function controls() { return h('.dkrow', dk('ff', fast ? 'Fast' : 'Normal speed', function () { fast = !fast; lsSet('sl2.fast', fast); if (player) player.speed(fast ? 2.2 : 1); dock.replaceChild(controls(), dock.lastChild); }), dk('skip', 'Skip to the result', function () { if (player) player.skip(); })); }
     function finish() {
       var good = (r.pts > 0) === mineOff, txt = r.pts > 0 ? (r.shot && r.shot.and1 ? 'And one +' : '+') + r.pts : r.type === 'to' ? (r.label === 'Steal' ? 'Stolen' : r.label === 'Shot clock' ? 'No shot' : 'Turnover') : 'No good';
-      var scr = h('.scrawl.pop' + (r.pts > 0 ? '.good' : '.bad'), { text: txt }); add(stage, scr); var room = stage.clientWidth * 0.9, sw = scr.offsetWidth; if (sw > room) scr.style.fontSize = Math.floor(parseFloat(getComputedStyle(scr).fontSize) * room / sw) + 'px'; if (r.pts <= 0 && r.type === 'to') sfx('bad');
+      var scr = h('.scrawl.pop' + (good ? '.good' : '.bad') + (r.pts > 0 ? '' : '.word'), { text: txt }); add(stage, scr); var room = stage.clientWidth * 0.9, sw = scr.offsetWidth; if (sw > room) scr.style.fontSize = Math.floor(parseFloat(getComputedStyle(scr).fontSize) * room / sw) + 'px'; if (r.pts <= 0 && r.type === 'to') sfx('bad');
       if (hs && G.mode !== 'chal') { hs.querySelector('.me').textContent = rep.pre[ME] + (mineOff ? r.pts : 0); hs.querySelector('.op').textContent = rep.pre[1 - ME] + (mineOff ? 0 : r.pts); if (r.pts > 0) { var bm = hs.querySelector(mineOff ? '.me' : '.op'); bm.classList.add('bump'); setTimeout(function () { bm.classList.remove('bump'); }, 700); } }
       var sh = r.shot, sl = shotLine(rep), three = sh && sh.type === 'three';
-      dock.innerHTML = '';
+      prog(1); dock.classList.remove('live'); dock.innerHTML = ''; add(dock, vs); feed.innerHTML = ''; feed.classList.remove('cut'); feed.classList.add('still');
       add(dock, h('.result', { style: 'margin:0' }, sh && !sh.foul ? [h('.q', h('b', { text: sh.pm + '%' }), h('span', { style: 'color:' + (sh.pm >= (three ? 35 : 50) ? 'var(--green)' : 'var(--red)'), text: three ? (sh.pm >= 42 ? 'Great look' : sh.pm >= 35 ? 'Good look' : sh.pm >= 29 ? 'Tough shot' : 'Bad shot') : (sh.pm >= 62 ? 'Great look' : sh.pm >= 50 ? 'Good look' : sh.pm >= 40 ? 'Tough shot' : 'Bad shot') }), h('span.muted', { style: 'font-weight:500', text: (three ? 'three' : sh.type === 'rim' ? 'at the rim' : sh.type === 'short' ? 'in the paint' : 'mid-range') + (r.xp != null ? ' · worth ' + r.xp.toFixed(1) + ' pts' : '') })),
         h('.track', h('i', { style: 'left:calc(' + Math.max(2, Math.min(98, Math.round(30 + (three ? (sh.pm - 29) / 6 : (sh.pm - 40) / 10) * 20))) + '% - 2px)' }))] : h('.q', h('b', { text: txt })), sl ? h('p', { text: sl }) : null),
-        h('.dkrow', h('div', { style: 'flex:0 0 96px;display:flex' }, dk('again', 'Replay', function () { render(); })), h('div', { style: 'flex:1' }, btn(G.mode === 'chal' ? 'Continue' : G.phase === 'final' && G.mode !== 'friend' ? 'Final score' : 'Next', function () { var a = ui.after; ui.after = null; if (a) a(); }, '.go'))));
+        tline, feed, h('.dkrow', h('div', { style: 'flex:0 0 96px;display:flex' }, dk('again', 'Replay', function () { render(); })), h('div', { style: 'flex:1' }, btn(G.mode === 'chal' ? 'Continue' : G.phase === 'final' && G.mode !== 'friend' ? 'Final score' : 'Next', function () { var a = ui.after; ui.after = null; if (a) a(); }, '.go'))));
+      if (dock.classList.contains('grow')) { r.log.forEach(function (l) { logLine(l[1], l[2]); }); } else feed.remove(); // the whole story under the verdict, when there is room for it
     }
     add(dock, controls()); add(sc, stage, dock);
+    // frame the half court: the far half is never played on (in 108 sampled possessions nobody went past 46 feet), so a
+    // tall phone stops the floor just past half court and gives the rest of the height to the tray
+    var f = fitBoard(stage), cap = 50, side = getComputedStyle(sc).flexDirection === 'row';
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fitText(dock); }); // the names were measured before the face arrived
+    if (side) dock.classList.add('grow'); // held sideways the tray is a full-height column: room for the five and the whole story
+    else if (f.depth > cap) { stage.style.flex = '0 1 ' + Math.round((parseFloat(getComputedStyle(stage).paddingTop) || 0) + B.size(f.w, cap)) + 'px'; f.depth = cap; f.noName = true; dock.classList.add('grow'); }
     setTimeout(function () {
-      var f = fitBoard(stage);
       player = B.player(cv, { frames: r.frames, log: r.log, off: rep.off, pts: r.pts }, { names: names, mine: ME, speed: fast ? 2.2 : 1, w: f.w, depth: f.depth, noName: f.noName, trait: function (i, code) { var p = C.P(ids[i]); return (p.r.tn && p.r.tn[E.BADGE_IDS[code - 30]]) || ''; } },
-        { log: function (t) { lines.push(t); showLog(); }, clock: function (sx) { var n = Math.max(0, Math.ceil(sx)); if (clock.textContent !== String(n)) { clock.textContent = n; clock.classList.toggle('late', n > 0 && n <= 5); } }, done: finish, fx: function (k, v) { sfx(k, v); if (k === 'make' || k === 'block') { try { if (navigator.vibrate) navigator.vibrate(k === 'make' ? [12, 40, 22] : 30); } catch (e) { /* none */ } } } });
+        { log: logLine, prog: prog, hold: hold, clock: function (sx) { var n = Math.max(0, Math.ceil(sx)); if (clock.textContent !== String(n)) { clock.textContent = n; clock.classList.toggle('late', n > 0 && n <= 5); } }, done: finish, fx: function (k, v) { sfx(k, v); if (k === 'make' || k === 'block') { try { if (navigator.vibrate) navigator.vibrate(k === 'make' ? [12, 40, 22] : 30); } catch (e) { /* none */ } } } });
       player.start();
     }, 0);
   };
