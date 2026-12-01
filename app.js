@@ -33,21 +33,22 @@
   function go(v) { V = v; render(true); }
   function render(enter) {
     if (player && V !== 'watch') { player.stop(); player = null; }
-    var sc = $('#screen'), hud = $('#hud'); sc.innerHTML = ''; hud.innerHTML = ''; closeSheet(true);
+    var sc = $('#screen'), hud = $('#hud'); sc.innerHTML = ''; sc.className = ''; hud.innerHTML = ''; closeSheet(true);
     var old = document.querySelector('.foot'); if (old) old.remove();
     (VIEWS[V] || VIEWS.home)(sc, hud);
-    if (enter) { window.scrollTo(0, 0); sc.classList.add('enter'); setTimeout(function () { sc.classList.remove('enter'); }, 240); }
+    if (enter) { sc.scrollTop = 0; sc.classList.add('enter'); setTimeout(function () { sc.classList.remove('enter'); }, 240); }
   }
   function foot() { var f = h('.foot', h('div')); for (var i = 0; i < arguments.length; i++) add(f.firstChild, arguments[i]); document.body.appendChild(f); return f; }
   function btn(txt, fn, cls) { return h('button.btn' + (cls || ''), { text: txt, onclick: fn }); }
   function sheet() { var o = $('#overlay'); o.innerHTML = ''; var s = h('.sheet'); for (var i = 0; i < arguments.length; i++) add(s, arguments[i]); o.appendChild(s); o.classList.add('show'); o.onclick = function (e) { if (e.target === o) closeSheet(); }; }
-  function closeSheet(quiet) { var o = $('#overlay'); o.classList.remove('show'); o.innerHTML = ''; if (!quiet && net.hold) { var d = net.hold; net.hold = null; onDoc(d); } }
+  function closeSheet(quiet) { var o = $('#overlay'), was = o.classList.contains('show'); o.classList.remove('show'); o.innerHTML = ''; if (!quiet && was && !net.hold && (V === 'off' || V === 'def')) { render(); return; } if (!quiet && net.hold) { var d = net.hold; net.hold = null; onDoc(d); } }
   function who(team) { return team === ME ? 'You' : G && G.mode === 'friend' ? 'Them' : 'CPU'; }
   var SV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
   var ICON = { back: SV + '<path d="M15 5l-7 7 7 7"/></svg>', chev: SV + '<path d="M9 5l7 7-7 7"/></svg>', play: SV + '<path d="M7 5l12 7-12 7z" fill="currentColor"/></svg>',
     target: SV + '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>',
     board: SV + '<rect x="3" y="4" width="18" height="14" rx="2.5"/><path d="M7 8l3 3M10 8l-3 3"/><circle cx="15.5" cy="12.5" r="2"/><path d="M9 21h6"/></svg>',
     people: SV + '<circle cx="8.5" cy="8" r="3"/><path d="M2.5 19c.6-3.4 3-5 6-5s5.400 1.600 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.200c3 .1 4.900 1.500 5.500 4.300"/></svg>',
+    book: SV + '<rect x="3" y="5" width="7" height="10" rx="1.500"/><rect x="8.500" y="7" width="7" height="10" rx="1.500" fill="#141d31"/><rect x="14" y="9" width="7" height="10" rx="1.500" fill="#141d31"/></svg>', swap: SV + '<path d="M4 9h13l-3.500-3.500M20 15H7l3.500 3.500"/></svg>', shield: SV + '<path d="M12 3l8 3v6c0 4.500-3.200 7.800-8 9-4.800-1.200-8-4.500-8-9V6z"/></svg>', ff: SV + '<path d="M4 6l8 6-8 6zM13 6l8 6-8 6z" fill="currentColor"/></svg>', skip: SV + '<path d="M5 5l10 7-10 7z" fill="currentColor"/><path d="M19 5v14"/></svg>', again: SV + '<path d="M4 12a8 8 0 108-8H6"/><path d="M9 1L6 4l3 3"/></svg>',
     pencil: SV + '<path d="M4 20l1-4.500L16.500 4a2.100 2.100 0 013 3L8 18.500z"/><path d="M14.500 6l3 3"/></svg>', plus: SV + '<path d="M12 5v14M5 12h14"/></svg>' };
   var NOTE = { cut: '<svg viewBox="0 0 44 20" fill="none" stroke="#101826" stroke-width="2.4" stroke-linecap="round"><path d="M3 10h30"/><path d="M41 10l-9-5v10z" fill="#101826" stroke="none"/></svg>',
     scr: '<svg viewBox="0 0 44 20" fill="none" stroke="#101826" stroke-width="2.4" stroke-linecap="round"><path d="M3 10h34"/><path d="M38 3v14" stroke-width="3"/></svg>',
@@ -62,6 +63,10 @@
     if (inGame) add(hud, h('.sb', h('span.t', h('i'), 'You'), h('b.me', { text: G.score[ME] }), h('span.dash'), h('b.op', { text: G.score[1 - ME] }), h('span.t.op', who(1 - ME), h('i'))), h('.prog', h('i', { style: 'width:' + Math.round(Math.min(1, G.pos / G.total) * 100) + '%' })));
   }
   function leave() { var chal = G && G.mode === 'chal'; if (G && G.mode === 'cpu') saveCpu(); if (net.ref) netClose(); G = null; go(chal ? 'levels' : 'home'); }
+  function dk(ic, label, fn, small, dot) { return h('button.dk', { onclick: function () { buzz(); fn(); } }, svg(ICON[ic]), label, small ? h('small', { text: small }) : null, dot ? h('span.dot', { text: dot }) : null); }
+  function fitBoard(stage) { // the biggest court that fits the stage
+    var w = stage.clientWidth || 360, hg = stage.clientHeight || 320, depth = Math.max(27, Math.min(40, hg / (w / 53) - 2.5)); if (B.size(w, depth) > hg) w = Math.floor(hg / (depth + 2.5) * 53); return { w: w, depth: depth };
+  }
   function buzz() { try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) { /* no haptics */ } }
 
   // ---------- player bits ----------
@@ -91,18 +96,17 @@
   function starRow(n) { return h('.stars', [1, 2, 3].map(function (i) { return i <= n ? h('b', { text: '★' }) : '☆'; })); }
   var VIEWS = {};
   VIEWS.home = function (sc) {
-    var pr = prog(), cleared = Object.keys(pr).length, stars = 0, k; for (k in pr) stars += pr[k];
-    var saved = ls('sl2.game', null), turns = ls('sl2.turns', []), cv = h('canvas'), wrap = h('.cvwrap', { style: 'margin-top:14px' }, cv);
-    add(sc, h('.hero', h('h1', h('span.under', { text: 'Sideline' })), h('p', { text: 'Draw it up. Watch it run.' })), wrap);
-    setTimeout(function () { var L = ['hpnr', 'pin', 'back', 'dho'].map(function (id) { return C.PLAYS.filter(function (p) { return p.id === id; })[0]; }); B.inkOn(cv, L[0], wrap.clientWidth || 340, { depth: 30 }, 620, L); }, 60);
-    if (saved && saved.teams) add(sc, h('.box.tap.on', { onclick: function () { resumeCpu(); } }, h('.mode', h('.ico', svg(ICON.play)), h('.grow', h('h3', { text: 'Pick up your game' }), h('p', { text: saved.phase === 'auction' ? 'The auction is still open.' : 'You ' + saved.score[0] + ', CPU ' + saved.score[1] + ' · possession ' + Math.min(saved.pos + 1, saved.total) + ' of ' + saved.total })), h('.chev', svg(ICON.chev)))));
-    if (turns.length) { add(sc, h('.sec', h('h3', { text: 'Games with friends' }), h('.box', turns.map(function (t) { var st = (ui.peek || {})[t.code]; return h('.pl', { onclick: function () { netOpen(t.code, false); } }, h('.grow', { style: 'flex:1' }, h('.nm', { text: t.code }), h('.meta', { text: st ? st.txt : 'Checking…' })), st && st.go ? h('span.tag.blue', { text: 'Your move' }) : null); })))); peek(); }
-    function mode(ic, cls, title, note, fn, extra) { return h('.box.tap', { onclick: fn }, h('.mode', h('.ico' + cls, svg(ICON[ic])), h('.grow', h('h3', { text: title }), h('p', { text: note })), h('.chev', svg(ICON.chev))), extra || null); }
-    add(sc, h('.sec', mode('target', '', 'Challenges', cleared ? cleared + ' of ' + BB.LEVELS.length + ' cleared · ' + stars + ' of ' + BB.LEVELS.length * 3 + ' stars' : 'One defense, one goal, a few tries. Start here.', function () { go('levels'); }, cleared ? h('.meter', h('i', { style: 'width:' + Math.round(cleared / BB.LEVELS.length * 100) + '%' })) : null),
-      mode('board', '.o', 'Game against the computer', 'Build a team with $20, then trade possessions.', function () { ui.setup = ui.setup || { lvl: 1, n: 7, teams: 'auction' }; go('setup'); }),
-      mode('people', '.g', 'Game with a friend', 'Turn-based. Make your call when you have a minute.', function () { go('friend'); })));
-    add(sc, h('.row', { style: 'margin-top:20px;justify-content:center;gap:4px' }, btn('How it works', howSheet, '.plain.sm'), btn('Players', poolSheet, '.plain.sm'), btn(ls('sideline.sound', true) ? 'Sound on' : 'Sound off', function () { lsSet('sideline.sound', !ls('sideline.sound', true)); render(); }, '.plain.sm')));
-    add(sc, h('p.muted', { text: 'Build ' + (window.SIDELINE_BUILD || 'dev'), style: 'text-align:center;margin-top:4px;font-size:11px;opacity:.55' }));
+    var pr = prog(), cleared = Object.keys(pr).length, saved = ls('sl2.game', null), turns = ls('sl2.turns', []), nextL = null, cv = h('canvas'), card = h('.card', cv), floor = h('.floor', card);
+    BB.LEVELS.forEach(function (L) { if (!nextL && !pr[L.id]) nextL = L; });
+    sc.classList.add('scene');
+    var yourMove = turns.filter(function (t) { return (ui.peek || {})[t.code] && ui.peek[t.code].go; }).length; if (turns.length) peek();
+    add(sc, h('.title', h('.logo', h('h1', h('span.under', { text: 'Sideline' })), h('p', { text: 'Draw it up. Watch it run.' })), floor),
+      h('.dock', saved && saved.teams ? btn('Continue: You ' + saved.score[0] + ', CPU ' + saved.score[1], function () { resumeCpu(); }, '.go') : btn(nextL ? 'Play level ' + nextL.id : 'Play', function () { if (nextL) startLevel(nextL.id); else go('levels'); }, '.go'),
+        h('.menu', h('button.dk.c1', { onclick: function () { go('levels'); } }, svg(ICON.target), 'Challenges', h('small', { text: cleared + ' of ' + BB.LEVELS.length })),
+          h('button.dk.c2', { onclick: function () { ui.setup = ui.setup || { lvl: 1, n: 7, teams: 'auction' }; go('setup'); } }, svg(ICON.board), 'vs Computer', h('small', { text: saved && saved.teams ? 'Game in progress' : 'New game' })),
+          h('button.dk.c3', { onclick: function () { go('friend'); } }, svg(ICON.people), 'vs Friend', h('small', { text: turns.length ? turns.length + ' game' + (turns.length === 1 ? '' : 's') : 'Turn-based' }), yourMove ? h('span.dot', { text: yourMove }) : null)),
+        h('.icons', btn('How it works', howSheet, '.plain.sm'), btn('Players', poolSheet, '.plain.sm'), btn(ls('sideline.sound', true) ? 'Sound on' : 'Sound off', function () { lsSet('sideline.sound', !ls('sideline.sound', true)); render(); }, '.plain.sm'), h('span.small', { text: window.SIDELINE_BUILD || '', style: 'align-self:center;color:#3d4a61;font-size:10px;margin-left:6px' }))));
+    setTimeout(function () { var w = Math.min(floor.clientWidth - 16, Math.floor((floor.clientHeight - 20) / 32.5 * 53)); if (w < 120) w = 300; var L = ['hpnr', 'pin', 'back', 'dho'].map(function (id) { return C.PLAYS.filter(function (p) { return p.id === id; })[0]; }); B.inkOn(cv, L[0], w, { depth: 30 }, 620, L); }, 60);
   };
   function howSheet() {
     function ln(kind, txt) { var cv = h('canvas'); setTimeout(function () { var c = cv.getContext('2d'); cv.width = 120; cv.height = 28; cv.style.width = '60px'; cv.style.height = '14px'; c.scale(2, 2); strokeOn(c, null, kind); }, 0); return h('.row', { style: 'margin:6px 0' }, cv, h('span', { text: txt })); }
@@ -129,15 +133,19 @@
   // ---------- challenges ----------
   VIEWS.levels = function (sc, hud) {
     add(hud, backBtn(function () { go('home'); }), h('.ttl', { text: 'Challenges' }));
-    var pr = prog(), nextId = null; BB.LEVELS.forEach(function (L) { if (!nextId && !pr[L.id]) nextId = L.id; });
+    var pr = prog(), nextId = null, stars = 0, k; BB.LEVELS.forEach(function (L) { if (!nextId && !pr[L.id]) nextId = L.id; }); for (k in pr) stars += pr[k];
+    add(hud, h('.sb', h('b', { text: '★ ' + stars, style: 'color:#ffc56b;font-size:16px' }), h('span.t', '/ ' + BB.LEVELS.length * 3)));
     BB.CHAPTERS.forEach(function (ch) {
-      add(sc, h('.sec', h('h2', { text: ch.name }), h('p.muted.small', { text: ch.note }), h('.box',
-        BB.LEVELS.filter(function (L) { return L.ch === ch.n; }).map(function (L) {
-          return h('.lv' + (unlocked(L) ? '' : '.lock') + (L.id === nextId ? '.next' : ''), { onclick: function () { startLevel(L.id); } }, h('.num', { text: L.id }),
-            h('.nm', L.name, h('small', { text: goalLine(L) + ' · ' + L.tries + ' tries' })), starRow(pr[L.id] || 0));
-        }))));
+      add(sc, h('div', h('.chap', h('h2', { text: ch.name }), h('span', { text: ch.note })), h('.lvgrid', BB.LEVELS.filter(function (L) { return L.ch === ch.n; }).map(function (L) {
+        return h('button.lvt' + (unlocked(L) ? '' : '.lock') + (L.id === nextId ? '.next' : ''), { onclick: function () { levelSheet(L); } }, h('b', { text: L.id }), h('span', { text: L.name }), starRow(pr[L.id] || 0));
+      }))));
     });
   };
+  function levelSheet(L) {
+    sheet(h('.eyebrow', { text: 'Level ' + L.id + (L.boss ? ' · boss' : '') }), h('h2', { text: L.name }), h('p', { text: goalLine(L) + '.', style: 'font-weight:600;margin-top:10px' }), h('p.muted.small', { text: L.tries + ' tries' + (L.stages.length > 1 ? ', ' + L.stages.length + ' steps. The defense changes after each one.' : '.') }),
+      h('.box', { style: 'padding:10px 12px' }, h('.lab', { text: 'Your five' }), h('div', L.you.map(function (n) { return h('span.tag.blue', { text: C.byName(n).tag }); })), h('.lab', { text: 'Their five', style: 'margin-top:8px' }), h('div', L.them.map(function (n) { return h('span.tag.bad', { text: C.byName(n).tag }); }))),
+      h('div', { style: 'margin-top:16px' }, btn('Play', function () { closeSheet(true); startLevel(L.id); }, '.go')));
+  }
   function goalLine(L) { var tags = L.you.map(function (n) { return C.byName(n).tag; }); return L.stages.map(function (s) { return BB.goalText(s.goal, tags).replace(/\.$/, ''); }).join(', then '); }
   function minTries(L) { return L.stages.reduce(function (a, st) { return a + (st.goal.k === 'pts' ? Math.ceil(st.goal.n / 3) : 1); }, 0); }
   function startLevel(id) {
@@ -273,67 +281,74 @@
     }
     return out;
   }
+  function playCard(p, onPick, chal, w) {
+    var n = 0; G.hist.filter(function (x) { return x.off === ME; }).slice(-3).forEach(function (x) { if (x.pid === p.id) n++; });
+    var c2 = h('canvas'), el = h('.pc' + (p.id === ui.pid ? '.on' : ''), { onclick: function () { buzz(); onPick(p); } }, c2, h('b', { text: p.name }), n && !chal ? h('.seen', { text: n > 1 ? 'Known' : 'Seen' }) : null);
+    setTimeout(function () { B.diagram(c2, B.compile(p, true), w || 88, { small: true, depth: 33 }); }, 0); return el;
+  }
   VIEWS.off = function (sc, hud) {
     var mine = myPlays(), plays = allPlays(), chal = G.mode === 'chal'; if (!ui.pid || !plays.some(function (p) { return p.id === ui.pid; })) ui.pid = plays[0].id;
-    var base = findPlay(ui.pid), perm = permFor(base), ids = G.teams[ME], names = perm.map(function (s) { return tag(ids[s]); }), roles = C.ROLES[base.id] || [], mineHist = G.hist.filter(function (x) { return x.off === ME; });
+    var base = findPlay(ui.pid), perm = permFor(base), ids = G.teams[ME], names = perm.map(function (s) { return tag(ids[s]); }), roles = C.ROLES[base.id] || [];
     hudGame(hud, chal ? chalL().id + ' ' + chalL().name : 'Your ball');
     if (G.mode === 'friend' && net.pend[ME]) { add(sc, waitBox('Your play is in.', 'When the other coach sets a defense, it plays out. Come back any time to watch.')); return; }
-    // the board: the play as called, with your players on it
-    var theirLast = G.calls && G.calls[1 - ME] && G.calls[1 - ME].length ? G.calls[1 - ME][G.calls[1 - ME].length - 1] : null;
-    var cv = h('canvas'), wrap = h('.cvwrap', h('.cvhead', h('h3', { text: base.name }), h('button.btn.sm', { onclick: function () { openDraw(base); } }, svg(ICON.pencil), 'Edit')), cv);
+    sc.classList.add('scene');
+    var theirLast = G.calls && G.calls[1 - ME] && G.calls[1 - ME].length ? G.calls[1 - ME][G.calls[1 - ME].length - 1] : null, st = chal ? chalL().stages[G.chal.stage] : null, shown = st ? Math.min(st.clues.length, 1 + G.chal.miss) : 0;
+    var cv = h('canvas'), stage = h('.stage', cv, h('.tl', h('span.pill.dark', { text: base.name }), chal ? h('span.pill.goal', { text: BB.goalText(st.goal, ids.map(tag)).replace(/\.$/, '') }) : null),
+      h('.bl', { style: 'pointer-events:auto' }, chal ? h('button.pill.note', { onclick: scoutSheet }, 'Scout: ' + shown + (shown < st.clues.length ? ' of ' + st.clues.length : '') + ' clue' + (shown === 1 ? '' : 's')) : null, chal && G.chal.last ? h('span.pill', { style: 'color:' + (G.chal.last.ok ? 'var(--green)' : 'var(--red)'), text: G.chal.last.ok ? 'That worked. The defense changes.' : 'Missed. A new clue is up.' }) : !chal && theirLast ? h('span.pill.soft', { text: 'Their last defense: ' + C.callText(theirLast, ids) }) : null));
     var shown2 = B.compile(base, true), hi = {}; if (ui.swapA != null) hi[ui.swapA] = '#f0832a';
-    var strip = null;
+    var hand = h('.hand', h('.pc.new', { onclick: function () { openDraw(null); } }, svg(ICON.pencil), h('b', { text: 'Draw' })), mine.slice().reverse().concat(C.PLAYS).map(function (p) { return playCard(p, function (q) { ui.pid = q.id; ui.swapA = null; ui.keepScroll = hand.scrollLeft; render(); }, chal); }));
+    var fb = fbGet(), lead = roles[0] ? tag(ids[perm[roles[0][0]]]) : tag(ids[perm[base.ball || 0]]);
+    add(sc, stage, h('.dock', hand, h('.dkrow', dk('book', 'Plays', playsSheet, plays.length + ' plays'), dk('people', 'Lineup', lineupSheet, lead), dk('swap', 'If it breaks', backupSheet, C.byId(C.STYLES, fb.style).name), dk('pencil', 'Edit', function () { openDraw(base); }, base.mine ? 'Yours' : 'Make a copy')),
+      btn('Run it', function () { buzz(); submitOff(); }, '.go')));
+    if (ui.keepScroll) { var ks = ui.keepScroll; ui.keepScroll = 0; setTimeout(function () { hand.scrollLeft = ks; }, 0); } else setTimeout(function () { var on = hand.querySelector('.pc.on'); if (on) hand.scrollLeft = Math.max(0, on.offsetLeft - 120); }, 0);
     setTimeout(function () {
-      var w = wrap.clientWidth || 340, o = { nums: perm.map(function (s) { return s + 1; }), names: names, defs: chal ? chalDefs(base, perm) : null, hi: hi, depth: 37 }, Vw = B.diagram(cv, shown2, w, o);
-      if (ui.inkPid !== base.id + perm.join('')) { ui.inkPid = base.id + perm.join(''); B.inkOn(cv, shown2, w, o, 360); }
+      var f = fitBoard(stage), o = { nums: perm.map(function (s) { return s + 1; }), names: names, defs: chal ? chalDefs(base, perm) : null, hi: hi, depth: f.depth }, Vw = B.diagram(cv, shown2, f.w, o);
+      if (ui.inkPid !== base.id + perm.join('')) { ui.inkPid = base.id + perm.join(''); B.inkOn(cv, shown2, f.w, o, 360); }
       cv.onclick = function (e) { // tap two players to swap who stands where
         var r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, best = -1, bd = Vw.s * 3.2;
         base.setup.forEach(function (q, k) { var d = Math.hypot(Vw.X(q[0]) - x, Vw.Y(q[1]) - y); if (d < bd) { bd = d; best = k; } });
         if (best < 0) { if (ui.swapA != null) { ui.swapA = null; render(); } return; }
         if (ui.swapA == null) ui.swapA = best; else { if (ui.swapA !== best) { var np = perm.slice(), t = np[ui.swapA]; np[ui.swapA] = np[best]; np[best] = t; ui.perms[base.id] = np; } ui.swapA = null; }
-        buzz(); render();
+        buzz(); ui.keepScroll = hand.scrollLeft; render();
       };
     }, 0);
-    // who is where: one tile per spot in the play
-    var tiles = h('.tiles', [0, 1, 2, 3, 4].map(function (k) {
-      var slot = perm[k], p = C.P(ids[slot]), ro = roles.filter(function (r) { return r[0] === k; })[0], sub = ro ? ro[1] : 'Spot ' + (k + 1), cls = '';
-      if (ro) { var dj = theirLast && theirLast.match ? theirLast.match.indexOf(slot) : slot, d = C.P(G.teams[1 - ME][dj < 0 ? slot : dj]), e = C.edge(p, d)[0]; if (e) { sub = e[1] > 0 ? e[0] + ' than ' + d.tag : e[0] === 'smaller' ? 'smaller than ' + d.tag : d.tag + ' has him'; cls = e[1] > 0 ? '.good' : '.bad'; } }
-      return h('.tile' + (ro ? '.key' : ''), { onclick: function () { pickSpot(base, k, ro ? ro[1] : 'Spot ' + (k + 1)); } }, h('span.mag.sm', { text: slot + 1 }), h('b', { text: p.tag }), h('small' + cls, { text: sub }));
-    }));
-    add(sc, wrap);
-    add(sc, h('div', h('h2', { text: chal ? BB.goalText(chalL().stages[G.chal.stage].goal, ids.map(tag)) : 'Call your play' }), chal ? h('.lab', { text: situation(), style: 'margin-top:4px' }) : lastLine()));
-    if (chal) {
-      var st = chalL().stages[G.chal.stage], shown = Math.min(st.clues.length, 1 + G.chal.miss);
-      if (G.chal.last) add(sc, h('.banner', { style: 'color:' + (G.chal.last.ok ? 'var(--green)' : 'var(--red)'), text: G.chal.last.ok ? 'That worked. Next step: the defense changes.' : 'Not what you needed. A new clue is up.' }));
-      add(sc, h('div', st.clues.slice(0, shown).map(function (c, i) { return h('.note' + (i % 2 ? '.blue' : ''), h('b', { text: 'Scout: ' }), c); }), shown < st.clues.length ? h('p.muted.small', { text: (st.clues.length - shown) + ' more clue' + (st.clues.length - shown === 1 ? '' : 's') + ' if this try misses.', style: 'margin:8px 2px 0' }) : null));
-    }
-    add(sc, h('div', tiles, h('p.small.muted', { text: (base.note ? base.note + ' ' : '') + 'Tap a name to change who plays that spot.', style: 'margin:8px 2px 0' })));
-    // plays: yours first, then the playbook sorted by what the play does
-    var tab = ui.tab || 'mine', grp = ui.grp || 'all';
-    function card(p) {
-      var n = 0; mineHist.slice(-3).forEach(function (x) { if (x.pid === p.id) n++; });
-      var c2 = h('canvas'), el = h('.pc' + (p.id === ui.pid ? '.on' : ''), { onclick: function () { ui.pid = p.id; ui.swapA = null; ui.keepScroll = strip.scrollLeft; buzz(); render(); } }, c2, h('b', { text: p.name }), n && !chal ? h('.seen', { text: n > 1 ? 'They know it' : 'Seen it' }) : null);
-      setTimeout(function () { B.diagram(c2, B.compile(p, true), 112, { small: true, depth: 33 }); }, 0); return el;
-    }
-    var drawCard = h('.pc.new', { onclick: function () { openDraw(null); } }, svg(ICON.pencil), h('b', { text: 'Draw a play' }));
-    strip = h('.plays', tab === 'mine' ? [drawCard].concat(mine.slice().reverse().map(card)) : C.PLAYS.filter(function (p) { return grp === 'all' || C.GROUP[p.id] === grp; }).map(card));
-    add(sc, h('.sec', h('.seg', [['mine', 'My plays' + (mine.length ? ' (' + mine.length + ')' : '')], ['book', 'Playbook']].map(function (o) { return h('button' + (tab === o[0] ? '.on' : ''), { text: o[1], onclick: function () { ui.tab = o[0]; render(); } }); })),
-      tab === 'book' ? h('.chips.scroll', { style: 'margin-top:10px' }, [['all', 'All']].concat(C.GROUPS).map(function (g) { return h('button.chip' + (grp === g[0] ? '.on' : ''), { text: g[1], onclick: function () { ui.grp = g[0]; render(); } }); })) : null,
-      strip, tab === 'mine' && !mine.length ? h('p.small.muted', { text: 'Nothing saved yet. Draw your own, or open any playbook play and tap Edit to make it yours.', style: 'margin:0 2px' }) : null,
-      base.mine ? h('.chips', { style: 'margin-top:2px' }, h('span.lab', { text: base.name + ':' }), h('button.chip', { text: 'Rename', onclick: function () { renameSheet(base); } }), h('button.chip', { text: 'Copy', onclick: function () { var c = clone(base); c.id = 'u' + Date.now().toString(36); c.name = base.name + ' 2'; savePlays(myPlays().concat([c])); ui.pid = c.id; render(); } }), h('button.chip', { text: 'Delete', onclick: function () { deleteSheet(base); } })) : null));
-    if (ui.keepScroll) { var ks = ui.keepScroll; ui.keepScroll = 0; setTimeout(function () { strip.scrollLeft = ks; }, 0); }
-    // what the team does if the play is stopped
-    var fb = fbGet(), fo = fbFocus(fb), stl = C.byId(C.STYLES, fb.style);
-    add(sc, h('.sec', h('h3', { text: 'If the play breaks down' }), h('.seg', C.STYLES.map(function (s2) { return h('button' + (fb.style === s2.id ? '.on' : ''), { text: s2.name, onclick: function () { lsSet('sl2.fb', { style: s2.id }); render(); } }); })),
-      h('p.small.muted', { text: stl.note, style: 'margin:8px 2px 0' }),
-      fo != null ? h('.box', { style: 'padding:8px 12px' }, h('.pl', { onclick: function () { goToSheet(fb); } }, h('span.mag.sm', { text: fo + 1 }), h('.grow', { style: 'flex:1' }, h('.lab', { text: 'Go-to man' }), h('.nm', { text: C.P(ids[fo]).name })), h('span.btn.sm', { text: 'Change' }))) : null));
-    if (theirLast && !chal) add(sc, h('p.small.muted', { text: 'Their last defense: ' + C.callText(theirLast, ids) + '.', style: 'margin-top:14px' }));
-    foot(btn('Run it', function () { buzz(); submitOff(); }, '.go'));
   };
+  function scoutSheet() {
+    var st = chalL().stages[G.chal.stage], shown = Math.min(st.clues.length, 1 + G.chal.miss);
+    sheet(h('.eyebrow', { text: situation() }), h('h2', { text: BB.goalText(st.goal, G.teams[0].map(tag)) }), st.clues.slice(0, shown).map(function (c, i) { return h('.note' + (i % 2 ? '.blue' : ''), h('b', { text: 'Scout: ' }), c); }),
+      shown < st.clues.length ? h('p.muted.small', { text: (st.clues.length - shown) + ' more clue' + (st.clues.length - shown === 1 ? '' : 's') + ' if this try misses.', style: 'margin-top:10px' }) : null, h('p.muted.small', { text: 'The red marks on the board are where the scout says their defenders stand.' }), h('div', { style: 'margin-top:14px' }, btn('Got it', function () { closeSheet(); })));
+  }
+  function GW() { return Math.floor((Math.min(480, window.innerWidth) - 32 - 16) / 3) - 8; }
+  function playsSheet() {
+    var mine = myPlays(), base = findPlay(ui.pid), chal = G.mode === 'chal';
+    function pick(p) { ui.pid = p.id; ui.swapA = null; closeSheet(true); render(); }
+    sheet(h('h2', { text: 'Plays' }),
+      base.mine ? h('.chips', { style: 'margin-top:10px' }, h('span.lab', { text: base.name + ':' }), h('button.chip', { text: 'Rename', onclick: function () { renameSheet(base); } }), h('button.chip', { text: 'Copy', onclick: function () { var c = clone(base); c.id = 'u' + Date.now().toString(36); c.name = base.name + ' 2'; savePlays(myPlays().concat([c])); ui.pid = c.id; playsSheet(); } }), h('button.chip', { text: 'Delete', onclick: function () { deleteSheet(base); } })) : null,
+      h('.sec', { style: 'margin-top:14px' }, h('h3', { text: 'My plays' }), h('.grid2', h('.pc.new', { onclick: function () { closeSheet(true); openDraw(null); } }, svg(ICON.pencil), h('b', { text: 'Draw a play' })), mine.slice().reverse().map(function (p) { return playCard(p, pick, chal, GW()); }))),
+      C.GROUPS.map(function (g) { return h('.sec', h('h3', { text: g[1] }), h('.grid2', C.PLAYS.filter(function (p) { return C.GROUP[p.id] === g[0]; }).map(function (p) { return playCard(p, pick, chal, GW()); }))); }));
+  }
+  function lineupSheet() {
+    var base = findPlay(ui.pid), perm = permFor(base), ids = G.teams[ME], roles = C.ROLES[base.id] || [], theirLast = G.calls && G.calls[1 - ME] && G.calls[1 - ME].length ? G.calls[1 - ME][G.calls[1 - ME].length - 1] : null;
+    sheet(h('h2', { text: 'Who is where' }), h('p.muted.small', { text: base.name + '. Tap a spot to change who plays it. On the board you can also tap two players to swap them.' }),
+      h('.tiles', [0, 1, 2, 3, 4].map(function (k) {
+        var slot = perm[k], p = C.P(ids[slot]), ro = roles.filter(function (r) { return r[0] === k; })[0], sub = ro ? ro[1] : 'Spot ' + (k + 1), cls = '';
+        if (ro) { var dj = theirLast && theirLast.match ? theirLast.match.indexOf(slot) : slot, d = C.P(G.teams[1 - ME][dj < 0 ? slot : dj]), e = C.edge(p, d)[0]; if (e) { sub = e[1] > 0 ? e[0] + ' than ' + d.tag : e[0] === 'smaller' ? 'smaller than ' + d.tag : d.tag + ' has him'; cls = e[1] > 0 ? '.good' : '.bad'; } }
+        return h('.tile' + (ro ? '.key' : ''), { onclick: function () { pickSpot(base, k, ro ? ro[1] : 'Spot ' + (k + 1)); } }, h('span.mag.sm', { text: slot + 1 }), h('b', { text: p.tag }), h('small' + cls, { text: sub }));
+      })),
+      h('.box', ids.map(function (pid, i) { return playerLine(C.P(pid), { lead: h('span.mag', { text: i + 1 }) }); })));
+  }
+  function backupSheet() {
+    var fb = fbGet(), fo = fbFocus(fb), ids = G.teams[ME];
+    sheet(h('h2', { text: 'If the play breaks down' }), h('p.muted.small', { text: 'What your team runs when the play is stopped or ends without a shot. A shot from a drawn play is always a better shot than an improvised one.' }),
+      C.STYLES.map(function (s2) { return h('.box.tap' + (fb.style === s2.id ? '.on' : ''), { onclick: function () { lsSet('sl2.fb', { style: s2.id }); backupSheet(); render0(); } }, h('h3', { text: s2.name }), h('p.small.muted', { text: s2.note, style: 'margin:3px 0 0' })); }),
+      fo != null ? h('.sec', h('h3', { text: 'Go-to man' }), h('.box', ids.map(function (pid, slot) { return playerLine(C.P(pid), { lead: h('span.mag' + (fo === slot ? '' : '.ghost'), { text: slot + 1 }), onclick: function () { lsSet('sl2.fb', { style: fb.style, focus: slot }); backupSheet(); render0(); } }); }))) : null,
+      h('div', { style: 'margin-top:14px' }, btn('Done', function () { closeSheet(true); render(); })));
+  }
+  function render0() { /* the screen behind a sheet is redrawn when the sheet closes */ }
   function pickSpot(base, k, label) {
     var ids = G.teams[ME], perm = permFor(base);
     sheet(h('h2', { text: label }), h('p.muted.small', { text: 'Who plays this spot in ' + base.name + '?' }),
-      h('.box', ids.map(function (pid, slot) { var p = C.P(pid); return playerLine(p, { lead: h('span.mag' + (perm[k] === slot ? '' : '.ghost'), { text: slot + 1 }), onclick: function () { ui.perms[base.id] = C.swapPerm(perm, k, slot); closeSheet(true); render(); } }); })));
+      h('.box', ids.map(function (pid, slot) { var p = C.P(pid); return playerLine(p, { lead: h('span.mag' + (perm[k] === slot ? '' : '.ghost'), { text: slot + 1 }), onclick: function () { ui.perms[base.id] = C.swapPerm(perm, k, slot); lineupSheet(); } }); })));
   }
   function goToSheet(fb) {
     var ids = G.teams[ME], cur = fbFocus(fb);
@@ -380,7 +395,7 @@
     var p = ui.draw, ids = G.teams[ME], names = ids.map(tag), ed = null;
     add(hud, backBtn(function () { go('off'); }), h('.ttl', { text: 'Draw a play' }));
     var nameIn = h('input.txt', { value: p.name, maxlength: 22, style: 'font-size:17px;letter-spacing:0;text-transform:none', oninput: function () { p.name = this.value; } });
-    var stepsEl = h('.chips', { style: 'margin-top:12px' }), toolsEl = h('div'), cv = h('canvas'), wrap = h('.cvwrap', cv), say = h('p', { style: 'min-height:42px;margin:12px 2px 0;font-weight:600' }), ctxEl = h('div', { style: 'min-height:40px' }), finEl = h('div'), msgEl = h('.banner', { style: 'min-height:18px;margin:6px 2px 0' });
+    var stepsEl = h('.chips'), toolsEl = h('div'), cv = h('canvas'), wrap = h('.stage.fit', cv), say = h('p', { style: 'min-height:42px;margin:12px 2px 0;font-weight:600' }), ctxEl = h('div', { style: 'min-height:40px' }), finEl = h('div'), msgEl = h('.banner', { style: 'min-height:18px;margin:6px 2px 0' });
     var TOOLS = [['cut', 'Cut'], ['scr', 'Screen'], ['drv', 'Dribble'], ['pass', 'Pass'], ['ho', 'Handoff']];
     var HELP = { cut: 'Drag from a player without the ball to where he runs.', scr: 'Drag from a player to where he sets the screen. Screens are set before anyone else in the step moves.', drv: 'Drag from the man with the ball to where he dribbles.', pass: 'Drag from the man with the ball onto a teammate, or onto the spot the teammate is cutting to.', ho: 'Drag a teammate onto the man with the ball. He takes it as he runs past.' };
     function chip(txt, on, fn, ic) { return h('button.chip' + (on ? '.on' : ''), { onclick: fn }, ic ? svg(NOTE[ic]) : null, txt); }
@@ -402,7 +417,8 @@
         add(finEl, h('.sec', h('h3', { text: 'When the play ends, ' + names[ed.endHolder()] }), h('.seg', [['read', 'Reads it'], ['shoot', 'Shoots'], ['rim', 'Goes to the rim']].map(function (o) { return h('button' + (fin === o[0] ? '.on' : ''), { text: o[1], onclick: function () { p.fin = o[0]; ed.draw(); refresh(ed); } }); })),
           h('p.small.muted', { style: 'margin:8px 2px 0', text: fin === 'read' ? 'He takes what the defense gives: the shot, the drive or the open man.' : fin === 'shoot' ? 'A shot the play was drawn for is taken in rhythm and goes in more often. If he is smothered, the play breaks down.' : 'He attacks the basket and finishes if it is there.' }))); }
     }
-    add(sc, wrap, stepsEl, say, toolsEl, msgEl, ctxEl, finEl, h('.sec', h('.lab', { text: 'Name' }), h('div', { style: 'margin-top:6px' }, nameIn)));
+    sc.classList.add('scene');
+    add(sc, wrap, h('.dock.scroll', stepsEl, say, toolsEl, msgEl, ctxEl, finEl, h('div', h('.lab', { text: 'Name' }), h('div', { style: 'margin-top:6px' }, nameIn)), h('div', { style: 'height:84px;flex:0 0 auto' })));
     setTimeout(function () { ed = B.editor(cv, p, { step: ui.drawStep, nums: [1, 2, 3, 4, 5], names: names, defs: G.mode === 'chal' ? chalDefs(p, [0, 1, 2, 3, 4]) : null, onChange: function (api) { msgEl.textContent = ''; refresh(api); }, onTool: function () { refresh(ed); }, onMsg: function (t) { msgEl.textContent = t; } }); refresh(ed); ui.ed = ed; }, 0);
     foot(btn('Walk through', function () { if (ed) ed.walk(); }, '.side'),
       btn('Save', function () {
@@ -418,35 +434,38 @@
     var call = ui.call, mine = G.teams[ME], theirs = G.teams[1 - ME]; call.cover = call.cover || 'drop'; call.zone = call.zone || 'z23';
     hudGame(hud, 'Their ball');
     if (G.mode === 'friend' && net.pend[ME]) { add(sc, waitBox('Your defense is set.', 'When the other coach calls a play, it plays out. Come back any time to watch.')); return; }
-    var sv = h('canvas'), sw = h('.cvwrap', sv); add(sc, sw, h('div', h('h2', { text: 'Set your defense' }), lastLine()));
-    setTimeout(function () { var w = sw.clientWidth || 340; if (call.sch === 'zone') { var pz = C.defPlan(call, mine), cz = {}; if (pz.zone.man) for (var jz in pz.zone.man) cz[jz] = tag(theirs[pz.zone.man[jz]]); B.zoneView(sv, pz.zone.spots, mine.map(tag), w, cz); } else B.matchView(sv, theirs.map(tag), mine.map(tag), call.match, w, ui.swap); }, 0);
-    var cur = C.byId(C.SCHEMES, call.sch), zone = call.sch === 'zone', box1 = zone && call.zone === 'box1';
+    sc.classList.add('scene');
+    var zone = call.sch === 'zone', box1 = zone && call.zone === 'box1', f = !zone && call.focus ? call.focus : null, hst = G.hist[G.hist.length - 1];
+    if (box1 && call.chase == null) { var st = 0; theirs.forEach(function (pid, i) { if (C.P(pid).r.ovr > C.P(theirs[st]).r.ovr) st = i; }); call.chase = st; }
+    var cv = h('canvas'), stage = h('.stage', cv, h('.tl', h('span.pill.dark', { text: C.callText(call, theirs) })), h('.bl', hst ? h('span.pill.soft', { text: 'Last: ' + who(hst.off) + (hst.pts ? ' scored ' + hst.pts : ' came up empty') + (hst.off !== ME ? ' with ' + hst.name : '') }) : null));
     function seg(list, val, fn) { return h('.seg', list.map(function (s) { return h('button' + (val === s.id ? '.on' : ''), { text: s.name, onclick: function () { fn(s.id); buzz(); render(); } }); })); }
-    var opt = null;
-    if (call.sch === 'man') opt = h('.box', h('.lab', { text: 'On ball screens' }), h('div', { style: 'margin-top:8px' }, seg(C.COVERS, call.cover, function (v) { call.cover = v; })), h('p.small.muted', { text: C.byId(C.COVERS, call.cover).note, style: 'margin:8px 2px 0' }));
-    else if (zone) {
-      var zw = null; if (box1 && call.chase == null) { var st = 0; theirs.forEach(function (pid, i) { if (C.P(pid).r.ovr > C.P(theirs[st]).r.ovr) st = i; }); call.chase = st; }
-      opt = h('.box', h('.lab', { text: 'Shape' }), h('div', { style: 'margin-top:8px' }, seg(C.ZONES, call.zone, function (v) { call.zone = v; })), h('p.small.muted', { text: C.byId(C.ZONES, call.zone).note, style: 'margin:8px 2px 0' }));
-    }
-    add(sc, h('.sec', h('h3', { text: 'Scheme' }), seg(C.SCHEMES, call.sch, function (v) { call.sch = v; }), h('p.small.muted', { text: cur.note, style: 'margin:8px 2px 0' }), opt));
-    add(sc, h('.sec', h('.row', h('h3.grow', { text: zone ? 'Their five' : 'Who guards who' }), zone ? null : btn('Best fit', function () { call.match = C.bestMatch(mine, theirs); ui.swap = null; render(); }, '.sm')),
-      h('p.small.muted', { text: box1 ? 'Tap the man you want chased.' : zone ? 'In a zone your players guard areas. Tap a player to see his card.' : 'Tap two of your players to swap them. Tap one of theirs to take him away.', style: 'margin:6px 2px 0' }),
+    var note = call.sch === 'man' ? C.byId(C.COVERS, call.cover).note : zone ? C.byId(C.ZONES, call.zone).note : C.byId(C.SCHEMES, call.sch).note;
+    add(sc, stage, h('.dock', seg(C.SCHEMES, call.sch, function (v) { call.sch = v; }),
+      call.sch === 'man' ? seg(C.COVERS, call.cover, function (v) { call.cover = v; }) : zone ? seg(C.ZONES, call.zone, function (v) { call.zone = v; }) : null,
+      h('p.hint', { text: note }),
+      h('.dkrow', zone ? null : dk('people', 'Matchups', matchSheet, 'Who guards who'), box1 ? dk('target', 'Chase', matchSheet, tag(theirs[call.chase])) : zone ? dk('people', 'Their five', matchSheet, 'Scouting') : dk('target', 'Take away', matchSheet, f ? (f.k === 'dbl' ? 'Double ' : f.k === 'deny' ? 'Deny ' : 'Sag off ') + tag(theirs[f.s]) : 'Nobody')),
+      btn('Set it', function () { buzz(); submitDef(); }, '.go')));
+    setTimeout(function () { var ft = fitBoard(stage); if (zone) { var pz = C.defPlan(call, mine), cz = {}; if (pz.zone.man) for (var jz in pz.zone.man) cz[jz] = tag(theirs[pz.zone.man[jz]]); B.zoneView(cv, pz.zone.spots, mine.map(tag), ft.w, cz, Math.min(ft.depth, 34)); } else B.matchView(cv, theirs.map(tag), mine.map(tag), call.match, ft.w, ui.swap, Math.min(ft.depth, 36)); }, 0);
+  };
+  function matchSheet() {
+    var call = ui.call, mine = G.teams[ME], theirs = G.teams[1 - ME], zone = call.sch === 'zone', box1 = zone && call.zone === 'box1';
+    sheet(h('.row', h('h2.grow', { text: zone ? 'Their five' : 'Who guards who' }), zone ? null : btn('Best fit', function () { call.match = C.bestMatch(mine, theirs); ui.swap = null; matchSheet(); }, '.sm')),
+      h('p.small.muted', { text: box1 ? 'Tap the man you want chased.' : zone ? 'In a zone your players guard areas. Tap a player for his card.' : 'Tap two of your players to swap them. Tap one of theirs to take him away.', style: 'margin:6px 2px 0' }),
       h('.box', theirs.map(function (opid, os) {
         var o = C.P(opid), dj = call.match.indexOf(os), d = C.P(mine[dj]), f = call.focus && call.focus.s === os && !zone ? call.focus : null;
         return h('.pl', { style: 'align-items:flex-start' },
-          h('div', { style: 'flex:1.15;min-width:0', onclick: function () { if (box1) { call.chase = os; render(); } else if (zone) playerSheet(o); else focusSheet(os); } }, h('.row', { style: 'gap:8px' }, h('span.mag.red.sm', { text: os + 1 }), h('.nm', { text: o.tag })),
+          h('div', { style: 'flex:1.15;min-width:0', onclick: function () { if (box1) { call.chase = os; matchSheet(); } else if (zone) playerSheet(o); else focusSheet(os); } }, h('.row', { style: 'gap:8px' }, h('span.mag.red.sm', { text: os + 1 }), h('.nm', { text: o.tag })),
             h('.meta', { text: C.ftin(o.r.hgt) + ' · ' + strengths(o) }), h('div', traitTags(o), f ? h('span.tag.bad', { text: f.k === 'dbl' ? 'Double' : f.k === 'deny' ? 'Deny' : 'Sag off' }) : null, box1 && call.chase === os ? h('span.tag.bad', { text: 'Chased' }) : null)),
-          zone ? null : h('div', { style: 'flex:1;min-width:0;text-align:right', onclick: function () { if (ui.swap == null) ui.swap = dj; else { if (ui.swap !== dj) { var t = call.match[ui.swap]; call.match[ui.swap] = call.match[dj]; call.match[dj] = t; } ui.swap = null; } buzz(); render(); } },
+          zone ? null : h('div', { style: 'flex:1;min-width:0;text-align:right', onclick: function () { if (ui.swap == null) ui.swap = dj; else { if (ui.swap !== dj) { var t = call.match[ui.swap]; call.match[ui.swap] = call.match[dj]; call.match[dj] = t; } ui.swap = null; } buzz(); matchSheet(); } },
             h('.row', { style: 'gap:8px;justify-content:flex-end' }, h('.nm', { text: d.tag, style: ui.swap === dj ? 'color:var(--blue)' : '' }), h('span.mag.sm', { text: dj + 1, style: ui.swap === dj ? 'box-shadow:0 0 0 2px #fff,0 0 0 4px var(--orange)' : '' })),
             h('.meta', { text: C.ftin(d.r.hgt) + ' · Perim ' + d.c.per + ' · Rim ' + d.c.rmd }), h('div', C.edge(o, d).map(function (e) { return h('span.tag' + (e[1] > 0 ? '.bad' : ''), { text: e[1] > 0 ? 'He is ' + e[0] : e[0] === 'locked up' ? 'Has him' : 'Bigger than him', style: 'margin:4px 0 0 5px' }); }))));
-      }))));
-    foot(btn('Set it', function () { buzz(); submitDef(); }, '.go'));
-  };
+      })), h('div', { style: 'margin-top:14px' }, btn('Done', function () { ui.swap = null; closeSheet(true); render(); })));
+  }
   function focusSheet(os) {
     var o = C.P(G.teams[1 - ME][os]), call = ui.call, cur = call.focus && call.focus.s === os ? call.focus.k : '';
     sheet(h('h2', { text: o.name }), h('.small.muted', { text: 'You can take away one of their players. Everything you send at him comes from somewhere else.', style: 'margin-top:4px' }), h('div', traitTags(o)), miniGrid(o),
-      C.FOCUS.map(function (f) { return h('.box.tap' + (cur === f.id ? '.on' : ''), { onclick: function () { call.focus = { k: f.id, s: os }; closeSheet(true); render(); } }, h('h3', { text: f.name }), h('p.small.muted', { text: f.note, style: 'margin:3px 0 0' })); }),
-      h('.box.tap' + (cur ? '' : '.on'), { onclick: function () { if (cur) call.focus = null; closeSheet(true); render(); } }, h('h3', { text: 'Play him straight' })),
+      C.FOCUS.map(function (f) { return h('.box.tap' + (cur === f.id ? '.on' : ''), { onclick: function () { call.focus = { k: f.id, s: os }; matchSheet(); } }, h('h3', { text: f.name }), h('p.small.muted', { text: f.note, style: 'margin:3px 0 0' })); }),
+      h('.box.tap' + (cur ? '' : '.on'), { onclick: function () { if (cur) call.focus = null; matchSheet(); } }, h('h3', { text: 'Play him straight' })),
       h('div', { style: 'margin-top:10px' }, btn('His full card', function () { playerSheet(o); }, '.plain')));
   }
   function submitDef() {
@@ -481,25 +500,26 @@
   }
   VIEWS.watch = function (sc, hud) {
     var rep = ui.rep, r = rep.res, ids = G.teams[0].concat(G.teams[1]), names = ids.map(tag), fast = ls('sl2.fast', false), mineOff = rep.off === ME;
-    hudGame(hud, mineOff ? 'Your ball' : 'Their ball');
+    hudGame(hud, mineOff ? 'Your ball' : 'Their ball'); sc.classList.add('scene');
     var hs = $('#hud .sb'); if (hs && G.mode !== 'chal') { hs.querySelector('.me').textContent = rep.pre[ME]; hs.querySelector('.op').textContent = rep.pre[1 - ME]; }
-    var cv = h('canvas'), clock = h('.clock'), wrap = h('.cvwrap', cv, clock), pbp = h('.pbp'), lines = [];
-    add(sc, wrap, h('p', { style: 'font-weight:600;margin:14px 2px 0', text: (mineOff ? 'You: ' : who(rep.off) + ': ') + rep.pname + (rep.dtxt && G.mode !== 'chal' ? '  vs  ' + rep.dtxt : '') }), pbp);
+    var cv = h('canvas'), clock = h('span.pill', { text: '' }), stage = h('.stage', cv, h('.tl', h('span.pill.dark', { text: rep.pname }), rep.dtxt && G.mode !== 'chal' ? h('span.pill.soft', { text: 'vs ' + rep.dtxt }) : null), h('.tr', clock)), pbp = h('.pbp', { style: 'margin:0 2px;min-height:46px' }), lines = [], dock = h('.dock', pbp);
     function showLog() { pbp.innerHTML = ''; lines.slice(-2).forEach(function (l, i, a) { add(pbp, h('div' + (i < a.length - 1 ? '.old' : ''), { text: l })); }); }
+    function controls() { return h('.dkrow', dk('ff', fast ? 'Fast' : 'Normal speed', function () { fast = !fast; lsSet('sl2.fast', fast); if (player) player.speed(fast ? 2.2 : 1); dock.replaceChild(controls(), dock.lastChild); }), dk('skip', 'Skip to the result', function () { if (player) player.skip(); })); }
     function finish() {
       var good = (r.pts > 0) === mineOff, txt = r.pts > 0 ? '+' + r.pts : r.type === 'to' ? (r.label === 'Steal' ? 'Stolen' : r.label === 'Shot clock' ? 'No shot' : 'Turnover') : 'No good';
-      add(wrap, h('.scrawl.pop' + (good ? '.good' : '.bad'), { text: txt })); sfx(good ? 'good' : 'bad');
+      add(stage, h('.scrawl.pop' + (good ? '.good' : '.bad'), { text: txt })); sfx(good ? 'good' : 'bad'); buzz();
       if (hs && G.mode !== 'chal') { hs.querySelector('.me').textContent = rep.pre[ME] + (mineOff ? r.pts : 0); hs.querySelector('.op').textContent = rep.pre[1 - ME] + (mineOff ? 0 : r.pts); }
       var sh = r.shot, sl = shotLine(rep), three = sh && sh.type === 'three';
-      add(sc, h('.result', sh && !sh.foul ? [h('.q', h('b', { text: sh.pm + '%' }), h('span', { style: 'color:' + (sh.pm >= (three ? 35 : 50) ? 'var(--green)' : 'var(--red)'), text: three ? (sh.pm >= 42 ? 'Great look' : sh.pm >= 35 ? 'Good look' : sh.pm >= 29 ? 'Tough shot' : 'Bad shot') : (sh.pm >= 62 ? 'Great look' : sh.pm >= 50 ? 'Good look' : sh.pm >= 40 ? 'Tough shot' : 'Bad shot') }), h('span.muted', { style: 'font-weight:500', text: three ? 'three' : sh.type === 'rim' ? 'at the rim' : sh.type === 'short' ? 'in the paint' : 'mid-range' })),
-        h('.track', h('i', { style: 'left:calc(' + Math.max(2, Math.min(98, Math.round(30 + (three ? (sh.pm - 29) / 6 : (sh.pm - 40) / 10) * 20))) + '% - 2px)' }))] : h('.q', h('b', { text: txt })), sl ? h('p', { text: sl }) : null));
-      var f = document.querySelector('.foot'); if (f) f.remove();
-      foot(btn('Again', function () { render(); }, '.side'), btn(G.mode === 'chal' ? 'Continue' : G.phase === 'final' && G.mode !== 'friend' ? 'Final score' : 'Next', function () { var a = ui.after; ui.after = null; if (a) a(); }, '.go'));
+      dock.innerHTML = '';
+      add(dock, h('.result', { style: 'margin:0' }, sh && !sh.foul ? [h('.q', h('b', { text: sh.pm + '%' }), h('span', { style: 'color:' + (sh.pm >= (three ? 35 : 50) ? 'var(--green)' : 'var(--red)'), text: three ? (sh.pm >= 42 ? 'Great look' : sh.pm >= 35 ? 'Good look' : sh.pm >= 29 ? 'Tough shot' : 'Bad shot') : (sh.pm >= 62 ? 'Great look' : sh.pm >= 50 ? 'Good look' : sh.pm >= 40 ? 'Tough shot' : 'Bad shot') }), h('span.muted', { style: 'font-weight:500', text: three ? 'three' : sh.type === 'rim' ? 'at the rim' : sh.type === 'short' ? 'in the paint' : 'mid-range' })),
+        h('.track', h('i', { style: 'left:calc(' + Math.max(2, Math.min(98, Math.round(30 + (three ? (sh.pm - 29) / 6 : (sh.pm - 40) / 10) * 20))) + '% - 2px)' }))] : h('.q', h('b', { text: txt })), sl ? h('p', { text: sl }) : null),
+        h('.dkrow', h('div', { style: 'flex:0 0 96px;display:flex' }, dk('again', 'Replay', function () { render(); })), h('div', { style: 'flex:1' }, btn(G.mode === 'chal' ? 'Continue' : G.phase === 'final' && G.mode !== 'friend' ? 'Final score' : 'Next', function () { var a = ui.after; ui.after = null; if (a) a(); }, '.go'))));
     }
-    foot(btn(fast ? 'Speed: fast' : 'Speed: normal', function () { fast = !fast; lsSet('sl2.fast', fast); this.textContent = fast ? 'Speed: fast' : 'Speed: normal'; if (player) player.speed(fast ? 2.2 : 1); }, '.side'), btn('Skip to the result', function () { if (player) player.skip(); }));
+    add(dock, controls()); add(sc, stage, dock);
     setTimeout(function () {
-      player = B.player(cv, { frames: r.frames, log: r.log, off: rep.off }, { names: names, mine: ME, speed: fast ? 2.2 : 1, trait: function (i, code) { var p = C.P(ids[i]); return (p.r.tn && p.r.tn[E.BADGE_IDS[code - 30]]) || ''; } },
-        { log: function (t) { lines.push(t); showLog(); }, clock: function (s) { clock.textContent = Math.max(0, Math.ceil(s)); }, done: finish });
+      var f = fitBoard(stage);
+      player = B.player(cv, { frames: r.frames, log: r.log, off: rep.off }, { names: names, mine: ME, speed: fast ? 2.2 : 1, w: f.w, depth: Math.min(f.depth, 38), trait: function (i, code) { var p = C.P(ids[i]); return (p.r.tn && p.r.tn[E.BADGE_IDS[code - 30]]) || ''; } },
+        { log: function (t) { lines.push(t); showLog(); }, clock: function (sx) { clock.textContent = Math.max(0, Math.ceil(sx)); }, done: finish });
       player.start();
     }, 0);
   };

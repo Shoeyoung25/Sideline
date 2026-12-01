@@ -161,15 +161,15 @@
   };
 
   // where each defender stands in a zone: spots[j] for defender j, chase = { j: label } for a man who follows one player
-  B.zoneView = function (cv, spots, names, wCss, chase) {
-    var depth = 31, hCss = B.size(wCss, depth), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss, depth); V.depth = depth; ctx.clearRect(0, 0, wCss, hCss); court(ctx, V);
+  B.zoneView = function (cv, spots, names, wCss, chase, dp) {
+    var depth = dp || 31, hCss = B.size(wCss, depth), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss, depth); V.depth = depth; ctx.clearRect(0, 0, wCss, hCss); court(ctx, V);
     spots.forEach(function (p, j) { if (chase && chase[j] != null) return; ctx.fillStyle = 'rgba(36,87,214,0.07)'; ctx.beginPath(); ctx.arc(V.X(p[0]), V.Y(p[1]), V.s * 7, 0, Math.PI * 2); ctx.fill(); });
     spots.forEach(function (p, j) { var x = V.X(p[0]), y = V.Y(p[1]); magnet(ctx, x, y, V.s * 1.5, BLUE, j + 1); label(ctx, names[j] + (chase && chase[j] != null ? ' chases ' + chase[j] : ''), x, y + V.s * 2.6, Math.max(9.5, V.s * 1.3), INK); });
   };
 
   // who guards who, on the floor: their five in red, your defenders in blue next to them
-  B.matchView = function (cv, theirs, mine, match, wCss, hot) {
-    var depth = 34, hCss = B.size(wCss, depth), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss, depth), SP = [[0, 29], [-18, 21.5], [18, 21.5], [-21.5, 7], [9, 9]]; V.depth = depth; ctx.clearRect(0, 0, wCss, hCss); court(ctx, V);
+  B.matchView = function (cv, theirs, mine, match, wCss, hot, dp) {
+    var depth = dp || 34, hCss = B.size(wCss, depth), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss, depth), SP = [[0, 29], [-18, 21.5], [18, 21.5], [-21.5, 7], [9, 9]]; V.depth = depth; ctx.clearRect(0, 0, wCss, hCss); court(ctx, V);
     SP.forEach(function (p, os) { var dj = match.indexOf(os), x = V.X(p[0]), y = V.Y(p[1]), l = Math.hypot(p[0], p[1] - 5.25) || 1, dx = V.X(p[0] - p[0] / l * 4.6), dy = V.Y(p[1] - (p[1] - 5.25) / l * 4.6);
       ctx.strokeStyle = 'rgba(16,24,38,.18)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(dx, dy); ctx.stroke();
       magnet(ctx, dx, dy, V.s * 1.35, BLUE, dj + 1, { ring: hot === dj ? ORANGE : null }); label(ctx, mine[dj], dx, dy - V.s * 2.35, Math.max(9, V.s * 1.2), BLUE);
@@ -183,7 +183,7 @@
     var F = rec.frames.map(function (s) { return s.split(',').map(Number); }), n = F.length, FPS = 15, t = -0.6, last = 0, raf = 0, speed = meta.speed || 1, done = false, logAt = 0, trail = [], bt = [], stopped = false, off = rec.off, slowUntil = 0, shotSeen = -1, shotFrom = null;
     function pos(f, i) { var h = E.w2h(off, f[5 + i * 3] / 10, f[6 + i * 3] / 10); return [h.hx, h.hy]; }
     function draw() {
-      var wCss = cv.parentNode.clientWidth || 340, hCss = B.size(wCss), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss); V.depth = B.DEPTH;
+      var wCss = meta.w || cv.parentNode.clientWidth || 340, dep = meta.depth || B.DEPTH, hCss = B.size(wCss, dep), ctx = fit(cv, wCss, hCss), V = view(wCss, hCss, dep); V.depth = dep;
       ctx.clearRect(0, 0, wCss, hCss); court(ctx, V);
       var fp = Math.max(0, Math.min(n - 1, t * FPS)), i0 = Math.floor(fp), i1 = Math.min(n - 1, i0 + 1), u = fp - i0, a = F[i0], b = F[i1], R = V.s * 1.45, i, P = [];
       for (i = 0; i < 10; i++) { var pa = pos(a, i), pb = pos(b, i), jump = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) > 12; P.push(jump ? pa : [pa[0] + (pb[0] - pa[0]) * u, pa[1] + (pb[1] - pa[1]) * u]); }

@@ -199,6 +199,48 @@ body { background: #070b14; color: var(--fg); }
 .result .q b { color: var(--ink); }
 #overlay .sheet { background: #f4f5f1; }
 .btn.plain.sm { background: none; box-shadow: none; color: var(--fg2); } .sheet .btn.plain.sm { color: var(--ink2); }
+
+/* ---------- scenes: one screen, no scrolling. The board fills the stage, controls live in a dock, choices open as popups. ---------- */
+html, body { height: 100%; overflow: hidden; } #app { height: 100dvh; min-height: 0; overflow: hidden; }
+#screen { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+#screen.scene { display: flex; flex-direction: column; overflow: hidden; padding: 0 0 env(safe-area-inset-bottom); }
+#screen.scene > * { animation: none; }
+.stage { flex: 1; min-height: 0; position: relative; display: flex; align-items: flex-start; justify-content: center; background: linear-gradient(#ffffff, #f3f6f9); border-radius: 0 0 28px 28px; box-shadow: 0 20px 34px -20px rgba(0,0,0,.95); overflow: hidden; }
+.stage canvas { display: block; }
+.stage .tl, .stage .tr, .stage .bl { position: absolute; display: flex; gap: 6px; flex-wrap: wrap; z-index: 2; } .stage .tl { left: 10px; top: 10px; max-width: 70%; } .stage .tr { right: 10px; top: 10px; } .stage .bl { left: 10px; right: 10px; bottom: 10px; pointer-events: none; }
+.pill { font: 700 12.5px var(--disp); color: var(--ink); background: rgba(255,255,255,.94); border: 0; border-radius: 11px; padding: 6px 10px; box-shadow: 0 0 0 1px var(--edge), 0 2px 0 rgba(16,24,38,.1); display: inline-flex; align-items: center; gap: 6px; }
+.pill.dark { background: var(--ink); color: #fff; box-shadow: 0 2px 0 rgba(0,0,0,.3); } .pill.note { background: var(--note); font-family: var(--hand); font-size: 15px; } .pill.goal { background: var(--blue); color: #fff; box-shadow: 0 2px 0 #153a95; }
+.pill svg { width: 13px; height: 13px; } .pill.soft { background: rgba(16,24,38,.06); box-shadow: none; font-family: var(--ui); font-weight: 600; color: var(--ink2); }
+.dock { flex: 0 0 auto; padding: 12px 14px 12px; display: flex; flex-direction: column; gap: 10px; }
+.dock .hint { font-size: 12.5px; color: var(--fg2); line-height: 1.35; min-height: 34px; margin: 0 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dkrow { display: flex; gap: 8px; align-items: stretch; }
+.dk { flex: 1; min-width: 0; border: 0; border-radius: 16px; background: var(--arena2); color: var(--fg); padding: 9px 4px 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; font: 600 11.5px var(--ui); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), 0 3px 0 rgba(0,0,0,.45); position: relative; }
+.dk:active { transform: translateY(3px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); } .dk svg { width: 22px; height: 22px; } .dk small { font-size: 10px; font-weight: 500; color: var(--fg2); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2px; }
+.dk .dot { position: absolute; top: 6px; right: 8px; min-width: 16px; height: 16px; border-radius: 8px; background: var(--go2); color: #2a1400; font: 700 10px var(--disp); display: flex; align-items: center; justify-content: center; padding: 0 4px; }
+.dock .btn.go { min-height: 58px; font-size: 19px; }
+.hand { display: flex; gap: 8px; overflow-x: auto; padding: 6px 14px 4px; margin: 0 -14px; scroll-snap-type: x proximity; } .hand::-webkit-scrollbar { display: none; }
+.pc canvas { max-width: 100%; } .hand .pc { flex: 0 0 96px; width: 96px; min-width: 0; padding: 4px 4px 7px; border-radius: 13px; } .grid2 .pc { min-width: 0; padding: 4px 4px 8px; } .hand .pc b { font-size: 11px; } .hand .pc.new { min-height: 0; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; } .grid2 .pc { flex: none; }
+.sheet .pc { box-shadow: 0 0 0 1px var(--edge), 0 3px 0 rgba(16,24,38,.1); } .sheet .pc.on { box-shadow: 0 0 0 3px var(--go2); transform: none; } .sheet .pc.new { background: var(--blue2); border-color: var(--blue); color: var(--blue); }
+.sheet .tile { box-shadow: 0 0 0 1px var(--edge), 0 3px 0 rgba(16,24,38,.1); }
+/* title screen */
+.title { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 18px 18px 0; } .title .logo h1 { font-family: var(--hand); font-size: 64px; line-height: .9; color: #fff; letter-spacing: -1px; } .title .logo p { color: var(--fg2); margin: 8px 0 0; font-size: 16px; }
+.title .floor { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; } .title .floor .card { background: #fff; border-radius: 22px; transform: rotate(-2deg); box-shadow: 0 30px 50px -24px #000, 0 0 0 7px rgba(255,255,255,.06); overflow: hidden; }
+.menu { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; } .menu .dk { padding: 14px 4px 12px; font-size: 12.5px; font-family: var(--disp); font-weight: 700; } .menu .dk svg { width: 28px; height: 28px; }
+.menu .dk.c1 svg { color: #8fb2ff; } .menu .dk.c2 svg { color: var(--go1); } .menu .dk.c3 svg { color: #6ee0a2; }
+.icons { display: flex; justify-content: center; gap: 4px; }
+/* level map */
+.lvgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+.lvt { border: 0; border-radius: 18px; background: #fff; color: var(--ink); padding: 12px 6px 10px; text-align: center; box-shadow: 0 4px 0 #b9c1cc, 0 12px 18px -12px rgba(0,0,0,.7); position: relative; } .lvt:active { transform: translateY(4px); box-shadow: 0 0 0 #b9c1cc; }
+.lvt b { display: block; font: 800 24px var(--disp); letter-spacing: -0.03em; line-height: 1; } .lvt span { display: block; font: 600 11px var(--ui); color: var(--ink2); margin: 4px 0 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lvt.lock { background: var(--arena2); color: #55627a; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); pointer-events: none; } .lvt.lock span { color: #55627a; } .lvt.lock .stars { visibility: hidden; }
+.lvt.next { background: linear-gradient(var(--go1), var(--go2)); box-shadow: 0 4px 0 var(--go3), 0 14px 24px -10px rgba(240,131,42,.7); } .lvt.next span { color: #5a2c00; } .lvt.next .stars { color: rgba(90,44,0,.3); }
+.lvt .stars { font-size: 13px; letter-spacing: 0; }
+.chap { margin-top: 24px; } .chap span { display: block; margin-top: 3px; } .chap:first-child { margin-top: 0; } .chap h2 { font-size: 22px; } .chap span { color: var(--fg2); font-size: 12.5px; }
+.popres { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 3; margin: 0; }
+#screen > .cvwrap { position: relative; top: 0; }
+.stage { align-items: center; } .stage.fit { flex: 0 0 auto; align-items: flex-start; } .dock.scroll { flex: 1; min-height: 0; overflow-y: auto; gap: 8px; } .dock.scroll > * { flex: 0 0 auto; }
+.dock .sec { margin-top: 6px; } .dock h3 { color: var(--fg); }
 </style>
 </head>
 <body>
@@ -214,7 +256,7 @@ body { background: #070b14; color: var(--fg); }
    (bypassing the cache) which build is current, reloads if this page is older, and loads the game files
    under that build's name so a stale copy can never be used. */
 (function () {
-  var BUILD = 'Nov 30 18:56'; window.SIDELINE_BUILD = BUILD;
+  var BUILD = 'Nov 30 19:04'; window.SIDELINE_BUILD = BUILD;
   function load(v) {
     var files = ['data.js', 'levels.js', 'engine.js', 'coach.js', 'board.js', 'app.js'], i = 0;
     (function next() { if (i >= files.length) return; var s = document.createElement('script'); s.src = files[i++] + '?v=' + encodeURIComponent(v); s.onload = next; s.onerror = next; document.body.appendChild(s); })();
