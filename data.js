@@ -501,7 +501,7 @@
       r.pas = cl(c.vis + m.pas - M.vis); r.oiq = cl(c.vis + m.oiq - M.vis); r.pd = cl(c.per + m.pd - M.per); r.stl = cl(c.per + m.stl - M.per);
       r.rim = cl(c.rmd + m.rim - M.rmd); r.blk = cl(c.rmd + m.blk - M.rmd); r.diq = cl(Math.max(c.per + m.pd - M.per, c.rmd + m.rim - M.rmd) + m.diq - (m.pd + m.rim) / 2 - 6);
       r.reb = c.rbd; r.spd = c.spd; r.str = c.pwr; r.cmp = 78; r.vert = 75; r.wgt = Math.round(m.wgt + (c.pwr - M.pwr) * 2.2);
-      r.ft = Math.max(0.55, Math.min(0.92, 0.6 + (c.sht - 60) * 0.008)); r.ftr = Math.round(r.ft * 100); r.fta = Math.max(0, Math.min(10, (c.ins - 68) / 3));
+      r.ft = Math.max(0.5, Math.min(0.93, (0.6 + (c.sht - 60) * 0.008) * 0.4 + (p.s.ft || 0.75) * 0.6 + 0.02)); r.ftr = Math.round(r.ft * 100); r.fta = Math.max(0, Math.min(10, (c.ins - 68) / 3)); // free throws: this season's real FT% (small samples, so blended with his shooting)
       r.ply = Math.round(r.hnd * 0.5 + r.pas * 0.5);
       p.traits = (got[p.id] || []).sort(function (a, b) { return a[0] - b[0]; }).slice(0, 2).map(function (x) { return x[1]; });
       r.b = {}; r.tn = {};

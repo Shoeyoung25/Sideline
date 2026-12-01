@@ -1,6 +1,6 @@
 // every playbook play against every defensive look: points per possession. Writes matrix.json for the computer coach's table.
 // node matrix.js [games] [only these look numbers, e.g. 4,5,6]: with a list, only those columns are re-measured and merged in.
-const T=require('./test.js'),C=require('./coach.js'),fs=require('fs');
+const T=require('./test.js'),C=require('../coach.js'),fs=require('fs');
 const N=+process.argv[2]||120,only=process.argv[3]?process.argv[3].split(',').map(Number):null;const plays=C.PLAYS,L=C.LOOKS;
 const old=only&&fs.existsSync('matrix.json')?JSON.parse(fs.readFileSync('matrix.json')).table:{},out={};
 const nm=L.map(l=>l.sch==='zone'?l.zone:l.sch==='man'?l.cover:l.sch);console.log('play'.padEnd(7)+nm.map(k=>k.padStart(7)).join(''));

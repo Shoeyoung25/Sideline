@@ -1,5 +1,5 @@
 // plays every level with every playbook play and freelance style, and reports how often each meets the goal
-const BB=require('./data.js'),E=require('./engine.js');require('./levels.js');
+const BB=require('../data.js'),E=require('../engine.js');require('../levels.js');
 const N=+process.argv[2]||150, only=process.argv[3];
 const byName=n=>{const p=BB.players.find(x=>x.name===n);if(!p)throw new Error('no player '+n);return p;};
 function tryOnce(teams,po,pd,seed){const sim=new E.Sim(teams,seed);sim.begin(0);sim.sharp=1.1;sim.startPossession(0,po,pd);let g=0;while(!sim.done&&g++<3600)sim.step(1/30);if(!sim.done)sim.finish('to',0,false);for(let q=0;q<30;q++)sim.step(1/30);
