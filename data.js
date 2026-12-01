@@ -417,7 +417,7 @@
     pd: function (k) { return k.perd * 0.85 + k.dc * 0.15; }, rim: function (k) { return k.intd * 0.6 + k.blk * 0.25 + k.hiq * 0.15; },
     stl: function (k) { return k.stl * 0.75 + k.pp * 0.25; }, blk: function (k) { return k.blk; }, reb: function (k) { return k.orb * 0.35 + k.drb * 0.65; },
     spd: function (k) { return k.spd * 0.6 + k.agi * 0.4; }, str: function (k) { return k.str; },
-    oiq: function (k) { return k.siq * 0.4 + k.piq * 0.3 + k.oc * 0.3; }, diq: function (k) { return k.hiq * 0.45 + k.pp * 0.3 + k.dc * 0.25; }
+    oiq: function (k) { return k.siq * 0.6 + k.piq * 0.4; }, diq: function (k) { return k.hiq * 0.45 + k.pp * 0.3 + k.dc * 0.25; }
   };
   function finalize(list) {
     var have = list.filter(function (p) { return p.k; });
@@ -498,10 +498,17 @@
     var pub = list.map(function (p) { var r = p.r; return { ins: r.ins, sht: cl(r.three * 0.7 + r.mid * 0.3), hdl: r.hnd, vis: cl(r.pas * 0.6 + r.oiq * 0.4), per: cl(r.pd * 0.8 + r.stl * 0.2), rmd: cl(r.rim * 0.65 + r.blk * 0.35), rbd: r.reb, spd: r.spd, pwr: r.str }; });
     function pm(k) { return pub.reduce(function (s, c) { return s + c[k]; }, 0) / pub.length; }
     var M = { sht: pm('sht'), vis: pm('vis'), per: pm('per'), rmd: pm('rmd'), pwr: pm('pwr') };
+    // Vision on the card is one number, but reading the floor is three skills: judging the options (IQ), noticing the open man (vision)
+    // and getting the ball to him (passing). Each player's profile comes from his 2K27 passing and IQ attributes, as an offset of up to
+    // 10 points around his card Vision, so the card's level is unchanged and the shape is real.
+    var RD = { iq: function (k) { return k.siq * 0.6 + k.piq * 0.4; }, see: function (k) { return k.vis * 0.7 + k.piq * 0.3; }, pas: function (k) { return k.pa * 0.7 + k.piq * 0.3; } }, RS = {};
+    Object.keys(RD).forEach(function (x) { var a = list.filter(function (p) { return p.k; }).map(function (p) { return RD[x](p.k); }), mn = a.reduce(function (s, v) { return s + v; }, 0) / (a.length || 1); RS[x] = [mn, Math.sqrt(a.reduce(function (s, v) { return s + (v - mn) * (v - mn); }, 0) / (a.length || 1)) || 1]; });
+    function rdShape(p) { if (!p.k) return { iq: 0, see: 0, pas: 0 }; var z = {}, mz = 0; Object.keys(RD).forEach(function (x) { z[x] = (RD[x](p.k) - RS[x][0]) / RS[x][1]; mz += z[x] / 3; }); var o = {}; Object.keys(RD).forEach(function (x) { o[x] = Math.round(Math.max(-10, Math.min(10, 6 * (z[x] - mz)))); }); return o; }
     list.forEach(function (p, i) {
       var r = p.r, c = pub[i]; p.c = c;
       r.ins = c.ins; r.three = cl(c.sht + m.three - M.sht); r.mid = cl(c.sht + m.mid - M.sht); r.hnd = c.hdl;
-      r.pas = cl(c.vis + m.pas - M.vis); r.oiq = cl(c.vis + m.oiq - M.vis); r.pd = cl(c.per + m.pd - M.per); r.stl = cl(c.per + m.stl - M.per);
+      var sh = rdShape(p); c.rd = { iq: cl(c.vis + sh.iq), see: cl(c.vis + sh.see), pas: cl(c.vis + sh.pas) }; // shown on the player sheet under Vision
+      r.pas = cl(c.vis + sh.pas + m.pas - M.vis); r.vis = cl(c.vis + sh.see + m.pas - M.vis); r.oiq = cl(c.vis + sh.iq + m.oiq - M.vis); r.pd = cl(c.per + m.pd - M.per); r.stl = cl(c.per + m.stl - M.per);
       r.rim = cl(c.rmd + m.rim - M.rmd); r.blk = cl(c.rmd + m.blk - M.rmd); r.diq = cl(Math.max(c.per + m.pd - M.per, c.rmd + m.rim - M.rmd) + m.diq - (m.pd + m.rim) / 2 - 6);
       r.reb = c.rbd; r.spd = c.spd; r.str = c.pwr; r.cmp = 78; r.vert = 75; r.wgt = Math.round(m.wgt + (c.pwr - M.pwr) * 2.2);
       r.ft = Math.max(0.5, Math.min(0.93, (0.6 + (c.sht - 60) * 0.008) * 0.4 + (p.s.ft || 0.75) * 0.6 + 0.05)); r.ftr = Math.round(r.ft * 100); r.fta = Math.max(0, Math.min(10, (c.ins - 68) / 3)); // free throws: this season's real FT% (small samples, so blended with his shooting)
