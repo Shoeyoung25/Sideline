@@ -333,8 +333,10 @@
       h('.bl', { style: 'pointer-events:auto' }, chal ? h('button.pill.note', { onclick: scoutSheet }, 'Scout: ' + shown + (shown < st.clues.length ? ' of ' + st.clues.length : '') + ' clue' + (shown === 1 ? '' : 's')) : null, chal && G.chal.last ? h('span.pill', { style: 'color:' + (G.chal.last.ok ? 'var(--green)' : 'var(--red)'), text: G.chal.last.ok ? 'That worked. The defense changes.' : 'Missed. A new clue is up.' }) : !chal && theirLast ? h('span.pill.soft', { text: 'Their last defense: ' + C.callText(theirLast, ids) }) : null));
     var shown2 = B.compile(base, true), hi = {}; if (ui.swapA != null) hi[ui.swapA] = '#ffd23f';
     var hand = h('.hand', h('.pc.new', { onclick: function () { openDraw(null); } }, svg(ICON.pencil), h('b', { text: 'Draw' })), mine.slice().reverse().concat(C.PLAYS).map(function (p) { return playCard(p, function (q) { ui.pid = q.id; ui.swapA = null; ui.keepScroll = hand.scrollLeft; render(); }, chal); }));
-    var fb = fbGet(), lead = roles[0] ? tag(ids[perm[roles[0][0]]]) : tag(ids[perm[base.ball || 0]]);
-    add(sc, stage, h('.dock', hand, h('.dkrow', dk('book', 'Plays', playsSheet, plays.length + ' plays'), dk('people', 'Lineup', lineupSheet, lead), dk('swap', 'If it breaks', backupSheet, C.byId(C.STYLES, fb.style).name), dk('pencil', 'Edit', function () { openDraw(base); }, base.mine ? 'Yours' : 'Make a copy')),
+    var fb = fbGet(), lead = roles[0] ? tag(ids[perm[roles[0][0]]]) : tag(ids[perm[base.ball || 0]]), ls = chal ? null : C.lateSpot(G), late3 = ls && ls.final && ls.lead >= 3;
+    if (late3 && ui.need3 == null) ui.need3 = true;
+    add(sc, stage, h('.dock', hand, late3 ? h('.seg.late', [[false, 'Best shot'], [true, 'Need a three']].map(function (o) { return h('button' + (!!ui.need3 === o[0] ? '.on' : ''), { text: o[1], onclick: function () { ui.need3 = o[0]; buzz(); ui.keepScroll = hand.scrollLeft; render(); } }); })) : null,
+      late3 ? h('p.hint', { text: ui.need3 ? 'Down ' + ls.lead + ' with the last ball: nobody takes a two. Everyone knows it is coming, so expect a hand in the shooter\'s face.' : 'Take the best shot the play gives you, even if it is a two.' }) : null, h('.dkrow', dk('book', 'Plays', playsSheet, plays.length + ' plays'), dk('people', 'Lineup', lineupSheet, lead), dk('swap', 'If it breaks', backupSheet, C.byId(C.STYLES, fb.style).name), dk('pencil', 'Edit', function () { openDraw(base); }, base.mine ? 'Yours' : 'Make a copy')),
       btn('Run it', function () { sfx('whistle'); submitOff(); }, '.go')));
     if (ui.keepScroll) { var ks = ui.keepScroll; ui.keepScroll = 0; setTimeout(function () { hand.scrollLeft = ks; }, 0); } else setTimeout(function () { var on = hand.querySelector('.pc.on'); if (on) hand.scrollLeft = Math.max(0, on.offsetLeft - 120); }, 0);
     setTimeout(function () {
@@ -402,7 +404,8 @@
   }
   function pickOf(base) { // the play as the engine and the record need it
     var perm = permFor(base), ids = G.teams[ME], play = C.remap(B.compile(base), perm), roles = (C.ROLES[base.id] || []).map(function (ro) { return tag(ids[perm[ro[0]]]); }).join(', '), fb = fbGet(), fo = fbFocus(fb);
-    return { play: play, pid: base.id, kind: C.kindOf(base), name: base.name + (roles ? ' (' + roles + ')' : ''), fb: { style: fb.style, focus: fo } };
+    var ls = G.mode === 'chal' ? null : C.lateSpot(G);
+    return { play: play, pid: base.id, kind: C.kindOf(base), name: base.name + (roles ? ' (' + roles + ')' : ''), fb: { style: fb.style, focus: fo, need3: !!(ls && ls.final && ls.lead >= 3 && ui.need3) } };
   }
   function submitOff() {
     var pick = pickOf(findPlay(ui.pid)), seed = Math.floor(Math.random() * 1e9) + 1;
@@ -464,7 +467,7 @@
   };
 
   // ---------- defense: a scheme and its one option, matchups, one man to take away ----------
-  function defaultCall() { var mine = G.calls && G.calls[ME] && G.calls[ME].length ? G.calls[ME][G.calls[ME].length - 1] : null; return mine ? clone(mine) : { sch: 'man', cover: 'drop', zone: 'z23', match: C.bestMatch(G.teams[ME], G.teams[1 - ME]), focus: null }; }
+  function defaultCall() { var mine = G.calls && G.calls[ME] && G.calls[ME].length ? G.calls[ME][G.calls[ME].length - 1] : null; if (mine) { mine = clone(mine); delete mine.late; } return mine ? mine : { sch: 'man', cover: 'drop', zone: 'z23', match: C.bestMatch(G.teams[ME], G.teams[1 - ME]), focus: null }; }
   VIEWS.def = function (sc, hud) {
     if (!ui.call) ui.call = defaultCall();
     var call = ui.call, mine = G.teams[ME], theirs = G.teams[1 - ME]; call.cover = call.cover || 'drop'; call.zone = call.zone || 'z23';
@@ -476,12 +479,16 @@
     var cv = h('canvas'), stage = h('.stage', cv, h('.tl', h('span.pill.dark', { text: C.callText(call, theirs) })), h('.bl', hst ? h('span.pill.soft', { text: 'Last: ' + who(hst.off) + (hst.pts ? ' scored ' + hst.pts : ' came up empty') + (hst.off !== ME ? ' with ' + hst.name : '') }) : null));
     function seg(list, val, fn) { return h('.seg', list.map(function (s) { return h('button' + (val === s.id ? '.on' : ''), { text: s.name, onclick: function () { fn(s.id); buzz(); render(); } }); })); }
     var note = call.sch === 'man' ? C.byId(C.COVERS, call.cover).note : zone ? C.byId(C.ZONES, call.zone).note : C.byId(C.SCHEMES, call.sch).note;
-    add(sc, stage, h('.dock', seg(C.SCHEMES, call.sch, function (v) { call.sch = v; }),
-      call.sch === 'man' ? seg(C.COVERS, call.cover, function (v) { call.cover = v; }) : zone ? seg(C.ZONES, call.zone, function (v) { call.zone = v; }) : null,
+    var ls = C.lateSpot(G), late = ls.final && ls.lead >= 2 && ls.lead <= 3, lopts = [{ id: '', name: 'Straight' }, { id: 'no3', name: 'No threes' }].concat(ls.lead === 3 ? [{ id: 'foul', name: 'Foul' }] : []);
+    if (!late) delete call.late;
+    if (call.late) note = call.late === 'foul' ? 'Two free throws, not a tying three. Risks: a three-shot foul, or a rebound off a missed free throw.' : 'Switch everything, stay glued to shooters. A two ' + (ls.lead === 3 ? 'only cuts it to one.' : 'only ties it.');
+    add(sc, stage, h('.dock', late ? h('.seg.late', lopts.map(function (o) { return h('button' + ((call.late || '') === o.id ? '.on' : ''), { text: o.name, onclick: function () { call.late = o.id || null; buzz(); render(); } }); })) : null,
+      late && call.late ? null : seg(C.SCHEMES, call.sch, function (v) { call.sch = v; }),
+      late && call.late ? null : call.sch === 'man' ? seg(C.COVERS, call.cover, function (v) { call.cover = v; }) : zone ? seg(C.ZONES, call.zone, function (v) { call.zone = v; }) : null,
       h('p.hint', { text: note }),
       h('.dkrow', zone ? null : dk('people', 'Matchups', matchSheet, 'Who guards who'), box1 ? dk('target', 'Chase', matchSheet, tag(theirs[call.chase])) : zone ? dk('people', 'Their five', matchSheet, 'Scouting') : dk('target', 'Take away', matchSheet, f ? (f.k === 'dbl' ? 'Double ' : f.k === 'deny' ? 'Deny ' : 'Sag off ') + tag(theirs[f.s]) : 'Nobody')),
       btn('Set it', function () { sfx('whistle'); submitDef(); }, '.go')));
-    setTimeout(function () { var ft = fitBoard(stage); if (zone) { var pz = C.defPlan(call, mine), cz = {}; if (pz.zone.man) for (var jz in pz.zone.man) cz[jz] = tag(theirs[pz.zone.man[jz]]); B.zoneView(cv, pz.zone.spots, mine.map(tag), ft.w, cz, ft.depth); } else B.matchView(cv, theirs.map(tag), mine.map(tag), call.match, ft.w, ui.swap, ft.depth); }, 0);
+    setTimeout(function () { var ft = fitBoard(stage); if (zone && !(late && call.late)) { var pz = C.defPlan(call, mine), cz = {}; if (pz.zone.man) for (var jz in pz.zone.man) cz[jz] = tag(theirs[pz.zone.man[jz]]); B.zoneView(cv, pz.zone.spots, mine.map(tag), ft.w, cz, ft.depth); } else B.matchView(cv, theirs.map(tag), mine.map(tag), call.match, ft.w, ui.swap, ft.depth); }, 0);
   };
   function matchSheet() {
     var call = ui.call, mine = G.teams[ME], theirs = G.teams[1 - ME], zone = call.sch === 'zone', box1 = zone && call.zone === 'box1';
@@ -517,7 +524,7 @@
     g.clutch = !!g.total && g.pos >= g.total - 2 && Math.abs(g.score[0] - g.score[1]) <= 5;
     var res = C.run(g, C.offPlan(pick.play, g, opt.noRead, pick.fb), opt.pd || C.defPlan(call, g.teams[1 - g.off]), seed, opt), dtxt = call ? C.callText(call, g.teams[g.off]) : '';
     var rep = { id: g.pos + ':' + seed, off: g.off, pos: g.pos, pre: g.score.slice(), res: res, pname: pick.name, dtxt: dtxt };
-    g.hist.push({ off: g.off, pid: pick.pid, kind: pick.kind, name: pick.name, dtxt: dtxt, pts: res.pts, whoSlot: res.who >= 0 ? res.who % 5 : -1, sch: call ? call.sch : '' }); if (g.hist.length > 40) g.hist.shift();
+    g.hist.push({ off: g.off, pid: pick.pid, kind: pick.kind, name: pick.name, dtxt: dtxt, pts: res.pts, xp: res.xp || 0, st: res.type === 'to' ? 'to' : res.shot ? (res.shot.foul ? 'ft' : res.shot.type) : '', whoSlot: res.who >= 0 ? res.who % 5 : -1, sch: call ? call.sch : '', look: call ? C.lookOf(call) : -1 }); if (g.hist.length > 40) g.hist.shift();
     if (opt.keep) return rep;
     g.score = res.score; g.hot = res.hot;
     if (call) { g.calls = g.calls || [[], []]; g.calls[1 - g.off].push(call); if (g.calls[1 - g.off].length > 4) g.calls[1 - g.off].shift(); }
@@ -525,12 +532,15 @@
     if (g.pos >= g.total) { if (g.score[0] === g.score[1]) g.total += 2; else g.phase = 'final'; }
     return rep;
   }
-  function watch(rep, after) { ui.rep = rep; ui.after = after; ui.call = null; go('watch'); }
+  function watch(rep, after) { ui.rep = rep; ui.after = after; ui.call = null; ui.need3 = null; go('watch'); }
   function afterWatch() { if (G.mode === 'friend') { markSeen('rep', ui.rep.id); onDoc(net.doc, true); return; } route(); }
   function shotLine(rep) { // who took it and who was on him; the quality is on the meter above
     var r = rep.res, s = r.shot, ids = G.teams[0].concat(G.teams[1]), out = [];
     if (r.why) out.push('The play broke down: ' + r.why + '.');
     if (r.type === 'to') out.push((r.label === 'Steal' ? 'Stolen' : r.label === 'Shot clock' ? 'The shot clock ran out' : r.label || 'Turnover') + '.');
+    else if (s && s.intent) out.push('Fouled on purpose' + (s.by ? ' by ' + s.by : '') + ': ' + s.ftm + ' of ' + s.fta + ' free throws' + (r.pts > s.ftm ? ', then a putback.' : '.'));
+    else if (s && s.and1) out.push(tag(ids[r.who]) + ' scored through the foul' + (s.by ? ' by ' + s.by : '') + (s.ftm ? ' and made the free throw.' : ', missed the free throw.'));
+    else if (s && s.foul) out.push(tag(ids[r.who]) + ' was fouled' + (s.by ? ' by ' + s.by : '') + (s.type === 'three' ? ' on a three' : '') + ': ' + s.ftm + ' of ' + s.fta + ' free throws.');
     else if (s) out.push(tag(ids[r.who]) + (s.foul ? ' was fouled' : s.type === 'three' ? ' from three' : s.type === 'rim' ? ' at the rim' : s.type === 'short' ? ' in the paint' : ' from mid-range') + (s.foul ? (s.by ? ' by ' + s.by : '') + '.' : s.d1 >= 6 ? ', nobody near him.' : s.by ? (s.d1 < 3.2 ? ', ' + s.by + ' right on him.' : ', ' + s.by + ' closing late.') : '.'));
     return out.join(' ');
   }
@@ -542,12 +552,12 @@
     function showLog() { pbp.innerHTML = ''; lines.slice(-2).forEach(function (l, i, a) { add(pbp, h('div' + (i < a.length - 1 ? '.old' : ''), { text: l })); }); }
     function controls() { return h('.dkrow', dk('ff', fast ? 'Fast' : 'Normal speed', function () { fast = !fast; lsSet('sl2.fast', fast); if (player) player.speed(fast ? 2.2 : 1); dock.replaceChild(controls(), dock.lastChild); }), dk('skip', 'Skip to the result', function () { if (player) player.skip(); })); }
     function finish() {
-      var good = (r.pts > 0) === mineOff, txt = r.pts > 0 ? '+' + r.pts : r.type === 'to' ? (r.label === 'Steal' ? 'Stolen' : r.label === 'Shot clock' ? 'No shot' : 'Turnover') : 'No good';
+      var good = (r.pts > 0) === mineOff, txt = r.pts > 0 ? (r.shot && r.shot.and1 ? 'And one +' : '+') + r.pts : r.type === 'to' ? (r.label === 'Steal' ? 'Stolen' : r.label === 'Shot clock' ? 'No shot' : 'Turnover') : 'No good';
       add(stage, h('.scrawl.pop' + (r.pts > 0 ? '.good' : '.bad'), { text: txt })); if (r.pts <= 0 && r.type === 'to') sfx('bad');
       if (hs && G.mode !== 'chal') { hs.querySelector('.me').textContent = rep.pre[ME] + (mineOff ? r.pts : 0); hs.querySelector('.op').textContent = rep.pre[1 - ME] + (mineOff ? 0 : r.pts); if (r.pts > 0) { var bm = hs.querySelector(mineOff ? '.me' : '.op'); bm.classList.add('bump'); setTimeout(function () { bm.classList.remove('bump'); }, 700); } }
       var sh = r.shot, sl = shotLine(rep), three = sh && sh.type === 'three';
       dock.innerHTML = '';
-      add(dock, h('.result', { style: 'margin:0' }, sh && !sh.foul ? [h('.q', h('b', { text: sh.pm + '%' }), h('span', { style: 'color:' + (sh.pm >= (three ? 35 : 50) ? 'var(--green)' : 'var(--red)'), text: three ? (sh.pm >= 42 ? 'Great look' : sh.pm >= 35 ? 'Good look' : sh.pm >= 29 ? 'Tough shot' : 'Bad shot') : (sh.pm >= 62 ? 'Great look' : sh.pm >= 50 ? 'Good look' : sh.pm >= 40 ? 'Tough shot' : 'Bad shot') }), h('span.muted', { style: 'font-weight:500', text: three ? 'three' : sh.type === 'rim' ? 'at the rim' : sh.type === 'short' ? 'in the paint' : 'mid-range' })),
+      add(dock, h('.result', { style: 'margin:0' }, sh && !sh.foul ? [h('.q', h('b', { text: sh.pm + '%' }), h('span', { style: 'color:' + (sh.pm >= (three ? 35 : 50) ? 'var(--green)' : 'var(--red)'), text: three ? (sh.pm >= 42 ? 'Great look' : sh.pm >= 35 ? 'Good look' : sh.pm >= 29 ? 'Tough shot' : 'Bad shot') : (sh.pm >= 62 ? 'Great look' : sh.pm >= 50 ? 'Good look' : sh.pm >= 40 ? 'Tough shot' : 'Bad shot') }), h('span.muted', { style: 'font-weight:500', text: (three ? 'three' : sh.type === 'rim' ? 'at the rim' : sh.type === 'short' ? 'in the paint' : 'mid-range') + (r.xp != null ? ' · worth ' + r.xp.toFixed(1) + ' pts' : '') })),
         h('.track', h('i', { style: 'left:calc(' + Math.max(2, Math.min(98, Math.round(30 + (three ? (sh.pm - 29) / 6 : (sh.pm - 40) / 10) * 20))) + '% - 2px)' }))] : h('.q', h('b', { text: txt })), sl ? h('p', { text: sl }) : null),
         h('.dkrow', h('div', { style: 'flex:0 0 96px;display:flex' }, dk('again', 'Replay', function () { render(); })), h('div', { style: 'flex:1' }, btn(G.mode === 'chal' ? 'Continue' : G.phase === 'final' && G.mode !== 'friend' ? 'Final score' : 'Next', function () { var a = ui.after; ui.after = null; if (a) a(); }, '.go'))));
     }
@@ -566,11 +576,31 @@
     // who scored
     [ME, 1 - ME].forEach(function (t) { var pts = [0, 0, 0, 0, 0]; G.hist.forEach(function (x) { if (x.off === t && x.whoSlot >= 0) pts[x.whoSlot] += x.pts; });
       add(sc, h('.sec', h('h3', { text: t === ME ? 'Your scorers' : 'Theirs' }), h('.box', G.teams[t].map(function (pid, i) { return [pid, pts[i]]; }).sort(function (x, y) { return y[1] - x[1]; }).filter(function (x) { return x[1] > 0; }).map(function (x) { return h('.pl', h('.nm', { text: C.P(x[0]).name, style: 'flex:1' }), h('.ov', { text: x[1] })); })))); });
-    var mine = G.hist.filter(function (x) { return x.off === ME; }), bestP = {}; mine.forEach(function (x) { bestP[x.name] = (bestP[x.name] || 0) + x.pts; });
-    var top = Object.keys(bestP).sort(function (x, y) { return bestP[y] - bestP[x]; })[0]; if (top && bestP[top] > 0) add(sc, h('.note', h('b', { text: 'Best call' }), top + ', ' + bestP[top] + ' points.'));
+    add(sc, coachReport());
     if (G.mode === 'cpu') lsSet('sl2.game', null);
     foot(btn('Home', function () { ui.finalSfx = 0; leave(); }, '.side'), G.mode === 'cpu' ? btn('New game', function () { ui.finalSfx = 0; G = null; go('setup'); }, '.go') : null);
   };
+
+  // the coach's report: what your calls earned (shot quality) next to what went in (shot making), so a result has a reason
+  function coachReport() {
+    var LOOKN = ['Man (drop)', 'Man (show)', 'Man (trap)', 'Switch', '2-3 zone', '3-2 zone', '1-3-1 zone', 'Pressure'];
+    function side(t) { var L = G.hist.filter(function (x) { return x.off === t; }), n = L.length, pts = 0, xp = 0, to = 0, mix = { rim: 0, short: 0, mid: 0, three: 0, ft: 0 }; L.forEach(function (x) { pts += x.pts; xp += x.xp || 0; if (x.st === 'to') to++; if (mix[x.st] != null) mix[x.st]++; }); return { L: L, n: n, pts: pts, xp: xp, to: to, mix: mix }; }
+    function f2(v) { return v.toFixed(2); }
+    var me = side(ME), op = side(1 - ME); if (!me.n || !op.n) return null;
+    var luck = me.pts - me.xp, dluck = op.pts - op.xp;
+    function row(a, b, c) { return h('.pl', h('div', { style: 'flex:1;min-width:0' }, h('.nm', { text: a }), h('.meta', { text: b })), h('.ov', { text: c })); }
+    function sm(v) { return (v >= 0 ? '+' : '') + v.toFixed(1); }
+    var calls = {}; me.L.forEach(function (x) { var k = String(x.name).replace(/\s*\(.*\)$/, ''); calls[k] = calls[k] || [0, 0]; calls[k][0]++; calls[k][1] += x.pts; });
+    var looks = {}; op.L.forEach(function (x) { if (x.look == null || x.look < 0) return; var k = LOOKN[x.look]; looks[k] = looks[k] || [0, 0]; looks[k][0]++; looks[k][1] += x.pts; });
+    function rank(o) { return Object.keys(o).sort(function (a, b) { return o[b][1] / o[b][0] - o[a][1] / o[a][0] || o[b][0] - o[a][0]; }); }
+    var cr = rank(calls), lr = rank(looks).reverse();
+    return h('.sec', h('h3', { text: 'Coach\'s report' }),
+      h('.box', row('Your offense', f2(me.pts / me.n) + ' a trip. Looks worth ' + me.xp.toFixed(1) + ', shot making ' + sm(luck), me.pts),
+        row('Your defense', f2(op.pts / op.n) + ' a trip. Looks given up worth ' + op.xp.toFixed(1) + ', their shot making ' + sm(dluck), op.pts),
+        cr.length ? row(cr[0], 'Best call · ' + calls[cr[0]][0] + ' run' + (calls[cr[0]][0] > 1 ? 's' : ''), calls[cr[0]][1]) : null,
+        lr.length ? row(lr[0], 'Best defense · ' + looks[lr[0]][0] + ' trip' + (looks[lr[0]][0] > 1 ? 's' : ''), looks[lr[0]][1]) : null),
+      h('p.small.muted', { style: 'margin:8px 2px 0', text: Math.abs(luck) < 2 && Math.abs(dluck) < 2 ? 'The shots went in about as often as they should have: this one was decided by the calls.' : (me.xp - op.xp > 0) === (me.pts > op.pts) ? 'You ' + (me.pts > op.pts ? 'won' : 'lost') + ' the shot quality battle too: the calls and the scoreboard agree.' : 'The scoreboard and the shot quality disagree: ' + (me.xp > op.xp ? 'your calls made better looks, the shots just did not fall.' : 'their calls made better looks, but the shots went your way.') }));
+  }
 
   // ---------- a game with a friend: one shared record, each coach adds his call to it ----------
   var FB = { apiKey: 'AIzaSyASIwaxJLMKH_OrkbPwFTeAykEgccJzNZ8', authDomain: 'sideline-ba3b3.firebaseapp.com', databaseURL: 'https://sideline-ba3b3-default-rtdb.firebaseio.com', projectId: 'sideline-ba3b3', storageBucket: 'sideline-ba3b3.firebasestorage.app', messagingSenderId: '124150828119', appId: '1:124150828119:web:7baa6af5b83980fe492712' };

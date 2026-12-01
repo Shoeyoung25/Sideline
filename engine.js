@@ -246,7 +246,7 @@
       var got = made + (and1 ? s.pts : 0);
       this.score[this.offTeam] += got; this.box[p.i][0] += got; if (and1) { this.box[p.i][3]++; this.box[p.i][4]++; this.st.and1++; this.st.shots.push({ type: s.type, make: 1, d1: s.d1, pu: p.dribbled ? 1 : 0, dist: s.dist, pm: s.pm, corner: s.corner ? 1 : 0 }); }
       this.st.trips++; this.st.fts += nft; this.st.ftm += made;
-      this.lastShot = { i: p.i, who: p.name, type: s.type, pm: s.pm, d1: s.d1, by: s.n1 ? s.n1.name : '', foul: true, and1: and1, pts: s.pts, ftm: made, fta: nft, xp: s.pm * s.pts };
+      this.lastShot = { i: p.i, who: p.name, type: s.type, pm: s.pm, d1: s.d1, by: s.n1 ? s.n1.name : '', foul: true, and1: and1, pts: s.pts, ftm: made, fta: nft, xpf: nft * p.r.ft };
       this.ev(and1 ? p.name + ' scores through the foul by ' + s.n1.name + '! ' + (made ? 'And one: he makes the free throw.' : 'He misses the free throw.') : p.name + ' is fouled by ' + s.n1.name + (s.pts === 3 ? ' on the three' : '') + '. ' + made + ' of ' + nft + ' free throws.', got ? 'score' : 'miss');
       this.finish('ft', got, true); return;
     }
@@ -1074,7 +1074,7 @@
     this.defs().slice().sort(function (a, b) { return b.r.reb - a.r.reb; }).forEach(function (q) { var w = h2w(off, LANE.d[j][0], LANE.d[j][1]); j++; q.tx = w.x; q.ty = w.y; q.sp = 0.6; q.stun = 0; q.mode = null; });
     o.beats = null; o.ho = null; o.opt = null; o.late = null; o.defer = null; H.driving = false;
     this.ftSeq = { s: H.i, n: n, i: 0, made: 0, at: this.t + 1.8, lead: lead, inAct: inAct };
-    this.lastShot = { i: H.i, who: H.name, type: inAct ? 'three' : 'ft', pm: H.r.ft, d1: 9, by: G.name, foul: true, fta: n, ftm: 0, pts: 0, xp: H.r.ft * n, intent: true };
+    this.lastShot = { i: H.i, who: H.name, type: inAct ? 'three' : 'ft', pm: H.r.ft, d1: 9, by: G.name, foul: true, fta: n, ftm: 0, pts: 0, xpf: H.r.ft * (n - 1), intent: true };
   };
   Sim.prototype.updFT = function (dt) {
     var F = this.ftSeq, b = this.ball, S = this.P[F.s], off = this.offTeam, hp = hoop(off);

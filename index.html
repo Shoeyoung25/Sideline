@@ -141,6 +141,7 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
 /* the tray */
 .dock { flex: 0 0 auto; position: relative; z-index: 2; margin-top: -22px; background: var(--white); color: var(--ink); border-radius: 24px 24px 0 0; padding: 14px 14px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 11px; box-shadow: 0 -5px 0 rgba(0,0,0,.2); }
 .dock.scroll { flex: 1; min-height: 0; overflow-y: auto; gap: 9px; } .dock.scroll > * { flex: 0 0 auto; } .dock .sec { margin-top: 6px; }
+.dock .seg.late { margin-bottom: 8px; } .dock .seg.late button.on { background: var(--go); color: var(--ink); box-shadow: 0 3px 0 var(--go-d); } /* a late-game call: yellow, the one decision that matters now */
 .dock .hint { font: 500 12.5px/1.4 var(--f); color: var(--ink2); min-height: 35px; margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .dkrow { display: flex; gap: 8px; align-items: stretch; }
 .dk { flex: 1; min-width: 0; border: 0; border-radius: 14px; background: var(--card); color: var(--ink); padding: 9px 4px 8px; display: flex; flex-direction: column; align-items: center; gap: 2px; font: 900 12px/1.05 var(--f); font-stretch: 96%; text-transform: uppercase; position: relative; box-shadow: 0 4px 0 var(--lip); transition: transform var(--quick), box-shadow var(--quick); }

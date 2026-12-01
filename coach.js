@@ -101,7 +101,7 @@
     if (call.sch === 'zone') { var Z = byId(C.ZONES, call.zone || 'z23'); t = Z.name + (Z.id === 'box1' ? '' : ' zone') + (Z.id === 'box1' && offIds ? ' on ' + C.P(offIds[call.chase || 0]).tag : ''); }
     else if (call.sch === 'man' && call.cover && call.cover !== 'drop') t += ' (' + byId(C.COVERS, call.cover).name.toLowerCase() + ')';
     if (call.late === 'no3') return 'No threes: switch everything';
-    if (call.late === 'foul') return t + ', fouling before the shot';
+    if (call.late === 'foul') return 'Foul up three';
     if (f && f.s != null && call.sch !== 'zone' && offIds) t += ', ' + (f.k === 'dbl' ? 'doubled ' : f.k === 'deny' ? 'denied ' : 'sagged off ') + C.P(offIds[f.s]).tag;
     return t;
   };
@@ -149,7 +149,8 @@
   };
   function outcome(sim, off, pre) {
     var dn = sim.done, ls = sim.lastShot || null, pts = sim.score[off] - pre, tr = sim.trace && sim.trace[0];
-    return { pts: pts, type: dn.type, label: dn.label || '', who: ls ? ls.i : -1, shot: ls ? { type: ls.type, pm: Math.round(ls.pm * 100), d1: Math.round(ls.d1 * 10) / 10, by: ls.by, foul: !!ls.foul } : null,
+    var xp = !ls ? 0 : ls.foul ? (ls.and1 ? ls.pts + ls.xpf : ls.xpf) : ls.pm * (ls.type === 'three' ? 3 : 2); // what the final look was worth on average: the part of the result that was the call, not the luck
+    return { pts: pts, type: dn.type, label: dn.label || '', who: ls ? ls.i : -1, xp: Math.round(xp * 100) / 100, shot: ls ? { type: ls.type, pm: Math.round(ls.pm * 100), d1: Math.round(ls.d1 * 10) / 10, by: ls.by, foul: !!ls.foul, and1: !!ls.and1, intent: !!ls.intent, fta: ls.fta || 0, ftm: ls.ftm || 0 } : null,
       why: tr && tr.why ? tr.why : '', score: sim.score.slice(), hot: sim.hot || {} };
   }
   // quick version for the computer coach's thinking: no recording
@@ -244,7 +245,7 @@
     if (call.sch !== 'zone' && foci.length && rand() < (lvl === 2 ? 0.75 : 0.45)) call.focus = pts[star] >= 5 || rand() < 0.5 ? foci[0] : foci[foci.length - 1];
     // the last possession, ahead: take the three away. Up three, a hard coach fouls when they have a shooter who can tie it
     var ls = C.lateSpot(G);
-    if (ls.final && ls.lead >= 1 && ls.lead <= 3) { var bs = 0; O.forEach(function (p) { bs = Math.max(bs, p.c.sht); }); call.late = ls.lead === 3 && lvl === 2 && bs >= 88 ? 'foul' : 'no3'; if (call.late === 'no3') { call.focus = null; } }
+    if (ls.final && ls.lead >= 2 && ls.lead <= 3) { var bs = 0; O.forEach(function (p) { bs = Math.max(bs, p.c.sht); }); call.late = ls.lead === 3 && lvl === 2 && bs >= 88 ? 'foul' : 'no3'; if (call.late === 'no3') { call.focus = null; } }
     return call;
   };
   // what the computer falls back on when its play is stopped
