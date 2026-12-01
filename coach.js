@@ -148,7 +148,7 @@
     return po;
   };
   function outcome(sim, off, pre) {
-    var dn = sim.done, ls = sim.lastShot || null, pts = sim.score[off] - pre, tr = sim.trace && sim.trace[0];
+    var dn = sim.done, ls = sim.ftIntent || sim.lastShot || null, pts = sim.score[off] - pre, tr = sim.trace && sim.trace[0];
     var xp = !ls ? 0 : ls.foul ? (ls.and1 ? ls.pts + ls.xpf : ls.xpf) : ls.pm * (ls.type === 'three' ? 3 : 2); // what the final look was worth on average: the part of the result that was the call, not the luck
     return { pts: pts, type: dn.type, label: dn.label || '', who: ls ? ls.i : -1, xp: Math.round(xp * 100) / 100, shot: ls ? { type: ls.type, pm: Math.round(ls.pm * 100), d1: Math.round(ls.d1 * 10) / 10, by: ls.by, foul: !!ls.foul, and1: !!ls.and1, intent: !!ls.intent, fta: ls.fta || 0, ftm: ls.ftm || 0 } : null,
       why: tr && tr.why ? tr.why : '', score: sim.score.slice(), hot: sim.hot || {} };
@@ -176,9 +176,9 @@
   // ---------- the computer coach ----------
   // lvl 0 easy, 1 normal, 2 hard. It never sees the call you are making now: only the rosters and what you have already done.
   // What each play is worth against each look, in points per possession. Measured with matrix.js (900 possessions a cell, random teams).
-  C.TABLE = { hpnr: [1.15, 1.12, 1.11, 1.34, 1.22, 1.27, 1.25, 1.07], ppop: [1.09, 1.08, 1.11, 0.98, 1.00, 1.08, 1.10, 1.16], horns: [1.18, 1.12, 1.33, 1.24, 1.14, 1.35, 1.24, 1.17], pin: [1.19, 1.19, 1.19, 1.00, 1.24, 1.11, 1.04, 1.17], flare: [1.11, 1.11, 1.11, 0.87, 0.98, 0.89, 1.01, 0.79], dho: [1.28, 1.12, 1.21, 1.31, 1.19, 1.22, 1.09, 1.19], weave: [1.18, 1.07, 1.15, 1.16, 1.03, 1.12, 1.00, 1.12], gng: [1.19, 1.19, 1.19, 1.19, 0.94, 0.88, 0.86, 1.15], back: [1.19, 1.19, 1.19, 1.19, 0.88, 1.00, 0.94, 1.11], post: [1.14, 1.14, 1.14, 1.15, 1.03, 1.07, 0.82, 1.05], iso: [0.99, 0.99, 0.99, 0.98, 1.12, 0.92, 1.07, 0.99], dnk: [1.09, 1.09, 1.09, 1.07, 1.01, 1.00, 0.97, 1.12] };
-  var KTAB = { pnr: [1.14, 1.11, 1.18, 1.19, 1.12, 1.23, 1.20, 1.13], screen: [1.15, 1.15, 1.15, 0.94, 1.11, 1.00, 1.02, 0.98], drive: [1.14, 1.07, 1.11, 1.13, 1.09, 1.06, 1.03, 1.10], cut: [1.19, 1.19, 1.19, 1.19, 0.91, 0.94, 0.90, 1.13], post: [1.14, 1.14, 1.14, 1.15, 1.03, 1.07, 0.82, 1.05] };
-  var BASE = [1.15, 1.12, 1.15, 1.12, 1.06, 1.08, 1.03, 1.09];
+  C.TABLE = { hpnr: [1.11, 1.13, 1.05, 1.24, 1.25, 1.24, 1.22, 0.95], ppop: [1.04, 1.10, 1.06, 0.99, 1.04, 1.11, 1.09, 1.12], horns: [1.04, 1.10, 1.27, 1.29, 1.17, 1.31, 1.17, 1.03], pin: [1.17, 1.17, 1.17, 0.97, 1.22, 1.17, 1.04, 1.13], flare: [1.14, 1.14, 1.14, 0.89, 0.98, 0.91, 0.98, 0.88], dho: [1.25, 1.14, 1.13, 1.26, 1.16, 1.17, 1.01, 1.10], weave: [1.16, 1.13, 1.07, 1.16, 1.08, 1.14, 1.06, 1.05], gng: [1.19, 1.19, 1.19, 1.19, 0.97, 0.89, 0.92, 1.14], back: [1.22, 1.22, 1.22, 1.22, 0.90, 1.01, 0.93, 1.16], post: [1.15, 1.15, 1.15, 1.15, 1.02, 1.09, 0.93, 1.06], iso: [1.03, 1.03, 1.03, 0.99, 1.11, 1.01, 1.02, 0.98], dnk: [1.04, 1.04, 1.04, 1.06, 1.04, 1.04, 0.96, 1.13] };
+  var KTAB = { pnr: [1.06, 1.11, 1.13, 1.17, 1.15, 1.22, 1.16, 1.03], screen: [1.15, 1.15, 1.15, 0.93, 1.10, 1.04, 1.01, 1.00], drive: [1.12, 1.08, 1.07, 1.12, 1.10, 1.09, 1.01, 1.06], cut: [1.21, 1.21, 1.21, 1.21, 0.94, 0.95, 0.93, 1.15], post: [1.15, 1.15, 1.15, 1.15, 1.02, 1.09, 0.93, 1.06] };
+  var BASE = [1.13, 1.13, 1.13, 1.12, 1.08, 1.09, 1.03, 1.06];
   // what kind of play a drawn play is, so the computer can react to it the way it reacts to the playbook
   C.kindOf = function (play) {
     if (C.KIND[play.id]) return C.KIND[play.id];
@@ -273,7 +273,7 @@
       v += fitBonus(cd[0].id, cd[1], O, D, match) * (lvl === 2 ? 1 : 0.6);
       var fo = lastC && lastC.focus, ro0 = (C.ROLES[cd[0].id] || [])[0], lead = ro0 ? cd[1][ro0[0]] : -1; // do not run the play straight at the man they are taking away
       if (fo && fo.s === lead) v += fo.k === 'deny' ? (cd[0].id === 'back' ? 0.08 : -0.12) : fo.k === 'dbl' ? -0.06 : (ro0[2] === 'shooter' ? 0.03 : -0.03);
-      mine.forEach(function (h) { if (h.pid === cd[0].id) v -= 0.05; });
+      mine.forEach(function (h) { if (h.pid === cd[0].id) v -= 0.09; else if (C.KIND[h.pid] === C.KIND[cd[0].id]) v -= 0.03; }); // a defense that has seen it is waiting for it: rotate the calls
       v += (rand() - 0.5) * (lvl === 2 ? 0.1 : 0.3);
       if (v > bs) { bs = v; best = { base: cd[0], play: C.remap(cd[0], cd[1]), perm: cd[1], fb: fb }; }
     });

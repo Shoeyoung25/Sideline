@@ -1,0 +1,33 @@
+---
+name: court-physics-spatial
+description: Movement, screens, closeouts, contests, passing lanes and ball flight in Sideline's engine.js. Use when changing how players move or where the ball goes.
+---
+
+# Court physics and spacing (engine.js)
+
+## Movement (`move`)
+- Players steer toward a target with acceleration. The time constant depends on speed and weight.
+- Reversing at speed halves the wanted speed: he must plant first.
+- Bodies push apart below 2.1 ft, weighted by mass times strength. A set screener holds his ground.
+- **Screens are bodies.** Defenders route around them: over against shooters rated 82+ and against tight pressure, under otherwise. They lose 14% to 26% of their speed doing it.
+- **Stun** is the main "beaten" currency. `trailUntil` means trailing the driver. `reactUntil` means flat-footed on a cut.
+
+## Contest geometry (`shotInfo`)
+- `d1` is the closest defender's effective distance. Add 1.0 ft if he is stunned, 1.1 ft if he is trailing, and 1.0 to 2.4 ft if he is behind the shooter.
+- The jump-shot contest is `A * (1 - (d1 - 1.5) / 4.5)^1.2`, zero at 6 ft and beyond. `A` comes from his perimeter rating and the height gap. Floaters take 60% of it.
+- At the rim, the primary and secondary defenders contest via `rimC`. Help counts in full in man with help on, and 0.9 in a zone.
+
+## Drives and help (`startDrive`, `pBeat`)
+- `pBeat` is handle and speed against perimeter defense and speed, plus badges and pressure.
+- If he beats his man, a help defender in the lane can wall him off (`E.WALL` plus defensive IQ and size). He stops and must kick it out.
+
+## Passes and steals (`passRisk`, `pass`)
+- Risk grows with length, with defenders near the lane (scaled by steal and IQ ratings), with doubles and with denial.
+- A lead pass is timed so the ball and the cutter arrive together (`o.late`).
+
+## Ball flight and rebounds (`updBall`)
+- Shots arc over 0.5 s plus distance / 42 s.
+- Misses land by SportVU findings: about 3.5 ft on layups and about 6 ft on threes, 56% weak side from the sides, 14% to 26% long rebounds that stay strong side.
+- `resolveRebound` weights players by distance, rebounding, strength, height and their crash or box-out role.
+
+Check movement changes with screenshots (`tests/browser.js`) and the numbers with `tests/balance.js`.

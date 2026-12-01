@@ -123,7 +123,7 @@
     this.d = { style: style, shown: style, assign: assign, cover: style === 'switch' ? 'switch' : (pdn.cover || 'drop'), press: pdn.press || 'normal', pp: pdn.pp || {},
       help: pdn.help || 'help', after: pdn.after || 'box', rule: pdn.rule || null, dbl: null, dblBy: -1, watch: {}, mv: {}, contest: {}, gamble: {},
       deny: {}, ppRule: {}, ruleSwitch: false, zs: zs, rules: (Array.isArray(pdn.rules) ? pdn.rules : pdn.rule ? [pdn.rule] : []).slice(0, 4), roles: pdn.roles || {}, dblOn: pdn.dbl == null ? -1 : pdn.dbl, leak: {}, nLeak: 0 };
-    this.d.foulUp = !!pdn.foulUp; this.d.noThree = !!pdn.noThree; this.d.fouled = false; this.ftSeq = null; this.lateOreb = false;
+    this.d.foulUp = !!pdn.foulUp; this.d.noThree = !!pdn.noThree; this.d.fouled = false; this.ftSeq = null; this.ftIntent = null; this.lateOreb = false;
     var dd0 = this.d; (Array.isArray(pdn.leak) ? pdn.leak : pdn.after === 'leak' ? [defs[0].slot] : []).slice(0, 2).forEach(function (sl) { if (sl >= 0 && sl < 5 && !dd0.leak[sl]) { dd0.leak[sl] = true; dd0.nLeak++; } });
     if (style !== pdn.style) this.d.shown = style;
     this.d.assign0 = assign.slice(); this.d.alts = Array.isArray(pdn.alts) ? pdn.alts.slice(0, 2) : []; this.d.zdef = defs.map(function (q) { return q.slot; });
@@ -374,7 +374,9 @@
   Sim.prototype.catch3 = function (H, T) { var e = this.catchEV(H, T), hp = hoop(this.offTeam), h = w2h(this.offTeam, T.x, T.y), three = pd(T, hp) >= 23.75 || (Math.abs(h.hx) >= 22 && h.hy < 14.2); return three ? e : -5; }; // only a catch beyond the arc counts
   Sim.prototype.catchEV = function (H, T) {
     var l0 = pd(H, T), fl = l0 / 38 + Math.max(0, l0 - 24) / 70 + 0.3, close = Math.max(0, fl - 0.22) * 11.5;
-    var was = T.dribbled; T.dribbled = false; var s = this.shotInfo(T, close); T.dribbled = was; return s.ev;
+    var was = T.dribbled; T.dribbled = false; var s = this.shotInfo(T, close); T.dribbled = was;
+    if (s.type === 'rim' && this.d && this.d.help === 'help') { var hpT = hoop(this.offTeam), G0 = this.guardOf(T), tag = 0; this.defs().forEach(function (q) { if (q !== G0 && q.stun <= 0.1 && pd(q, hpT) < 9) tag = E.TAG; }); return s.ev - tag; } // a help defender sitting at the rim tags the roller or cutter: the read goes on to the next man
+    return s.ev;
   };
 
   // ---------- driving ----------
@@ -1074,7 +1076,7 @@
     this.defs().slice().sort(function (a, b) { return b.r.reb - a.r.reb; }).forEach(function (q) { var w = h2w(off, LANE.d[j][0], LANE.d[j][1]); j++; q.tx = w.x; q.ty = w.y; q.sp = 0.6; q.stun = 0; q.mode = null; });
     o.beats = null; o.ho = null; o.opt = null; o.late = null; o.defer = null; H.driving = false;
     this.ftSeq = { s: H.i, n: n, i: 0, made: 0, at: this.t + 1.8, lead: lead, inAct: inAct };
-    this.lastShot = { i: H.i, who: H.name, type: inAct ? 'three' : 'ft', pm: H.r.ft, d1: 9, by: G.name, foul: true, fta: n, ftm: 0, pts: 0, xpf: H.r.ft * (n - 1), intent: true };
+    this.lastShot = { i: H.i, who: H.name, type: inAct ? 'three' : 'ft', pm: H.r.ft, d1: 9, by: G.name, foul: true, fta: n, ftm: 0, pts: 0, xpf: H.r.ft * (n - 1), intent: true }; this.ftIntent = this.lastShot; // kept for the result even if a putback follows
   };
   Sim.prototype.updFT = function (dt) {
     var F = this.ftSeq, b = this.ball, S = this.P[F.s], off = this.offTeam, hp = hoop(off);
@@ -1149,7 +1151,7 @@
   };
 
   var E = { Sim: Sim, h2w: h2w, w2h: w2h, hoop: hoop, CW: CW, CL: CL, RIMY: RIMY, BADGE_IDS: BADGE_IDS, BADGE_BASE: 0.025, TO_K: 1.6, ZC: 0.008, ZRIM: 0.014, FREE: 0.05,
-    RIM0: 0.64, RIMC: 0.16, WALL: 0.3, SHORT0: 0.43, MID0: 0.41, THREE0: 0.30, CORNER: 0.02, CONTEST: 0.10, PULLUP: 0.16, FOUL_RIM: 0.2, AND1: 0.4 }; // shot and foul constants, calibrated by tests/balance.js
+    RIM0: 0.64, RIMC: 0.16, WALL: 0.3, TAG: 0.2, SHORT0: 0.43, MID0: 0.41, THREE0: 0.30, CORNER: 0.02, CONTEST: 0.10, PULLUP: 0.16, FOUL_RIM: 0.2, AND1: 0.4 }; // shot and foul constants, calibrated by tests/balance.js
   root.BBEngine = E;
   if (typeof module !== 'undefined') module.exports = E;
 })(typeof window !== 'undefined' ? window : globalThis);
