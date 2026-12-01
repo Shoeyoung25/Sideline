@@ -300,11 +300,25 @@
   C.CASH = 20; C.ROUNDS = 3; C.RNAME = ['Guards', 'Forwards', 'Big men'];
   function groupOf(p) { return p.pos === 'C' || (p.pos === 'PF' && p.r.hgt >= 82) ? 2 : p.pos === 'PG' || p.pos === 'SG' ? 0 : 1; }
   C.groupOf = groupOf;
-  function pools(rand) { // for each group: half strong, half weaker, picked at random from the top and the bottom of that group
-    function take(arr, n) { var a = arr.slice(), out = []; while (out.length < n && a.length) out.push(a.splice(Math.floor(rand() * a.length), 1)[0]); return out; }
+  // Strength bands. The pool grew from 70 to 150 players on Dec 1 2026, but dealt teams and auction blocks keep the same strength as before:
+  // each pick takes a rating drawn from the original pool's band (its top 30 percent, or its bottom half) and then a random player with
+  // that rating (or the nearest one). So the matchups play the same, and the bigger pool shows up as variety. tests/feel.js guards it.
+  var REF = [
+    { hi: [97, 95, 93, 92, 92, 91, 90, 88, 88, 86], lo: [83, 82, 82, 82, 81, 81, 81, 81, 80, 80, 79, 79, 78, 78, 76, 76, 73] },
+    { hi: [92, 91, 89, 89, 87, 87, 85], lo: [83, 83, 82, 82, 82, 81, 80, 78, 78, 78, 75, 73] },
+    { hi: [98, 97, 95, 90], lo: [86, 85, 85, 83, 79, 75], all: [98, 97, 95, 90, 88, 87, 86, 85, 85, 83, 79, 75] }];
+  function band(L, ref, rand, taken) {
+    var t = ref[Math.floor(rand() * ref.length)], best = 1e9, c = [];
+    L.forEach(function (p) { if (taken.indexOf(p) >= 0) return; var dd = Math.abs(p.r.ovr - t); if (dd < best) { best = dd; c = [p]; } else if (dd === best) c.push(p); });
+    var p = c[Math.floor(rand() * c.length)]; taken.push(p); return p;
+  }
+  function group(g) { return BB.players.filter(function (p) { return groupOf(p) === g; }).sort(function (x, y) { return y.r.ovr - x.r.ovr || x.id - y.id; }); }
+  function pools(rand) { // for each group: half strong, half weaker
     return [0, 1, 2].map(function (g) {
-      var L = BB.players.filter(function (p) { return groupOf(p) === g; }).sort(function (x, y) { return y.r.ovr - x.r.ovr || x.id - y.id; }), n = g === 2 ? 1 : 2, cut = Math.max(n, Math.round(L.length * 0.3));
-      return take(L.slice(0, cut), n).concat(take(L.slice(Math.max(cut, Math.round(L.length * 0.5))), n)).sort(function (x, y) { return y.r.ovr - x.r.ovr; });
+      var L = group(g), n = g === 2 ? 1 : 2, taken = [], out = [], k;
+      for (k = 0; k < n; k++) out.push(band(L, REF[g].hi, rand, taken));
+      for (k = 0; k < n; k++) out.push(band(L, REF[g].lo, rand, taken));
+      return out.sort(function (x, y) { return y.r.ovr - x.r.ovr; });
     });
   }
   C.aucNew = function (seed) {
@@ -344,10 +358,15 @@
   // skip the auction: two teams with two guards, two forwards and a big each, matched position by position
   C.deal = function (seed) {
     var rand = mulberry(seed), t = [[], []], sum = [0, 0];
-    [0, 1, 2].forEach(function (g) { // neighbours in the ranking are dealt as a pair, one to each team: a strong pair and a weaker pair of guards and forwards, one pair of bigs
-      var L = BB.players.filter(function (p) { return groupOf(p) === g; }).sort(function (x, y) { return y.r.ovr - x.r.ovr || x.id - y.id; }), cut = Math.max(2, Math.round(L.length * 0.3)), half = Math.round(L.length * 0.5);
-      var starts = g === 2 ? [Math.floor(rand() * (L.length - 1))] : [Math.floor(rand() * (cut - 1)), half + Math.floor(rand() * (L.length - half - 1))];
-      starts.forEach(function (i) { var hi = sum[0] < sum[1] ? 0 : sum[1] < sum[0] ? 1 : (rand() < 0.5 ? 0 : 1); t[hi].push(L[i].id); t[1 - hi].push(L[i + 1].id); sum[hi] += L[i].r.ovr; sum[1 - hi] += L[i + 1].r.ovr; });
+    [0, 1, 2].forEach(function (g) { // a player and his nearest neighbour in the ranking are dealt as a pair, one to each team: a strong pair and a weaker pair of guards and forwards, one pair of bigs
+      var L = group(g), taken = [];
+      (g === 2 ? [REF[2].all] : [REF[g].hi, REF[g].lo]).forEach(function (ref) {
+        var a = band(L, ref, rand, taken), i = L.indexOf(a), up = L[i - 1], dn = L[i + 1];
+        if (up && taken.indexOf(up) >= 0) up = null; if (dn && taken.indexOf(dn) >= 0) dn = null;
+        var b = !up ? dn : !dn ? up : (a.r.ovr - dn.r.ovr <= up.r.ovr - a.r.ovr ? dn : up); taken.push(b);
+        var hi = sum[0] < sum[1] ? 0 : sum[1] < sum[0] ? 1 : (rand() < 0.5 ? 0 : 1), x = a.r.ovr >= b.r.ovr ? a : b, y = x === a ? b : a;
+        t[hi].push(x.id); t[1 - hi].push(y.id); sum[hi] += x.r.ovr; sum[1 - hi] += y.r.ovr;
+      });
     });
     return [C.lineup(t[0]), C.lineup(t[1])];
   };
