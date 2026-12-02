@@ -47,7 +47,7 @@
     this.ball = { h: -1, x: 25, y: 47, z: 0, fly: null, reb: null };
     this.o = null; this.d = null;
     this.box = []; for (var bi = 0; bi < 10; bi++) this.box.push([0, 0, 0, 0, 0, 0, 0, 0]); // pts, reb, ast, fgm, fga, stl, to, blk
-    this.st = { reads: [], shots: [], fts: 0, ftm: 0, trips: 0, and1: 0, oreb: 0, dreb: 0, to: 0, poss: 0, xp: 0 }; // league-style counters for the balance tests
+    this.st = { reads: [], shots: [], fts: 0, ftm: 0, trips: 0, and1: 0, oreb: 0, dreb: 0, to: 0, poss: 0, xp: 0, sw: 0 }; // league-style counters for the balance tests
   }
   Sim.prototype.op = function (s) { return this.P[this.offTeam * 5 + s]; };
   Sim.prototype.dp = function (s) { return this.P[this.defTeam * 5 + s]; };
@@ -176,7 +176,7 @@
   Sim.prototype.shotInfo = function (p, closeBy) {
     var hp = hoop(this.offTeam), h = w2h(this.offTeam, p.x, p.y), d = pd(p, hp), r = p.r, defs = this.defs();
     var isThree = d >= 23.75 || (Math.abs(h.hx) >= 22 && h.hy < 14.2);
-    var near0 = 99, nr = null; for (var k0 = 0; k0 < 5; k0++) { var dk0 = pd(defs[k0], p) - (closeBy || 0); if (dk0 < near0) { near0 = dk0; nr = defs[k0]; } } // the closest body on the court, as you see it
+    var near0 = 99, nr = null; for (var k0 = 0; k0 < 5; k0++) { var dk0 = pd(defs[k0], p) - (closeBy ? (defs[k0] === this.cbG ? this.cbC : closeBy) : 0); if (dk0 < near0) { near0 = dk0; nr = defs[k0]; } } // the closest body on the court, as you see it
     var type = d < 5.5 || (d < 9 && near0 >= 5) ? 'rim' : isThree ? 'three' : d < 11 ? 'short' : 'mid'; // nobody near him eight feet out: he takes a step and lays it in
     // OPENNESS, the first of two separate things: how much the defense bothers this shot. Each defender's pressure comes from how close
     // he is (what you see on the court), how long he is next to the shooter (height and leap), and how good he is at this contest
@@ -185,7 +185,7 @@
     // openness as feet (an average defender of the same height standing d1 feet away), so every label and threshold reads one number.
     var rim0 = type === 'rim', n1 = null, n2 = null, P1 = 0, P2 = 0, k, dd, sk, pr, q, beaten = false;
     for (k = 0; k < 5; k++) {
-      q = defs[k]; dd = pd(q, p); if (closeBy) dd = Math.max(rim0 ? 0.9 : 1.3, dd - closeBy);
+      q = defs[k]; dd = pd(q, p); if (closeBy) dd = Math.max(rim0 ? 0.9 : 1.3, dd - (q === this.cbG ? this.cbC : closeBy));
       var st0 = q.stun > 0.15 ? (rim0 ? 0.6 : 0.3) : q.trailUntil > this.t ? (rim0 ? 0.5 * (1 - 0.5 * bg(q, 'hfd')) : 0.25) : 0;
       if (d > 2.5 && (q.x - p.x) * (hp.x - p.x) + (q.y - p.y) * (hp.y - p.y) < 0) st0 += rim0 ? 1.0 : 0.3; // on the wrong side of the shooter: he can still reach, just not square up
       if (!rim0) st0 = Math.min(st0, 0.45); // a jumper is contested from behind too: the man chasing over the screen gets a hand up from the side or the back, it just bothers it a little less
@@ -465,13 +465,14 @@
     return (type === 'three' ? E.HAB3 : type === 'mid' ? E.HABM : 0) + E.TEND * (type === 'three' ? r.t3 - 0.417 : type === 'rim' ? r.tr - 0.227 : type === 'mid' ? r.tm - 0.153 : (r.tr + r.tm) / 2 - 0.190); // centred on the pool's average player (151 players, Dec 1 2026), so only a lean away from the average shows
   }
   Sim.prototype.catchEV = function (H, T) {
-    var l0 = pd(H, T), fl = l0 / 38 + Math.max(0, l0 - 24) / 70 + 0.42, close = Math.max(0, fl - 0.22 - (this.qk ? E.CLOSE0 * clamp((30 - l0) / 10, 0, 1) : 0)) * 11.5; // qk: the quick swing (extraPass), where the closeout starts a beat late
+    var l0 = pd(H, T), fl = l0 / 38 + Math.max(0, l0 - 24) / 70 + 0.42, close = Math.max(0, fl - 0.22) * 11.5, sw0 = clamp((30 - l0) / 10, 0, 1); /* the man guarding the passer needs a beat to leave him on a quick swing (E.CLOSE0 s, less on a long pass he sees coming): see cbG below */
     // a cutter is judged where the ball will meet him, not where he is now (the lead pass): his man comes along only if he is with him
     var mx = 0, my = 0, G = null, sp = Math.min(26, Math.sqrt(T.vx * T.vx + T.vy * T.vy)), left = dist(T.x, T.y, T.tx, T.ty), zone = this.d && this.d.style === 'zone';
     if (sp > 7 && left > 2 && !T.scrPending) { var u = unit(T.x, T.y, T.tx, T.ty); G = this.guardOf(T); if (G && !zone && (pd(G, T) > 5 || G.reactUntil > this.t || G.stun > 0.2)) G = null; var go = G ? Math.min(left, sp * fl) : left; mx = u.x * go; my = u.y * go; } // a man who has lost his defender is led all the way to his spot (in a zone the next defender is always waiting)
-    if (mx || my) { var l1 = dist(H.x, H.y, T.x + mx, T.y + my); fl = l1 / 38 + Math.max(0, l1 - 24) / 70 + 0.42; close = Math.max(0, fl - 0.22 - (this.qk ? E.CLOSE0 * clamp((30 - l1) / 10, 0, 1) : 0)) * 11.5; } // the ball travels to where he will be
+    if (mx || my) { var l1 = dist(H.x, H.y, T.x + mx, T.y + my); fl = l1 / 38 + Math.max(0, l1 - 24) / 70 + 0.42; close = Math.max(0, fl - 0.22) * 11.5; sw0 = clamp((30 - l1) / 10, 0, 1); } // the ball travels to where he will be
     T.x += mx; T.y += my; if (G) { G.x += mx * 0.85; G.y += my * 0.85; }
-    var was = T.dribbled; T.dribbled = false; var s = this.shotInfo(T, close), s0 = this.shotInfo(T); T.dribbled = was;
+    var HG = this.d && this.d.style !== 'zone' ? this.guardOf(H) : null; if (HG && pd(HG, H) < 6) { this.cbG = HG; this.cbC = Math.max(0, close - E.CLOSE0 * 11.5 * sw0); }
+    var was = T.dribbled; T.dribbled = false; var s = this.shotInfo(T, close), s0 = this.shotInfo(T); T.dribbled = was; this.cbG = null;
     T.x -= mx; T.y -= my; if (G) { G.x -= mx * 0.85; G.y -= my * 0.85; }
     this.cOpen = s0.open; this.cType = s0.type; // how open he is where the ball will meet him, as the passer sees it now (before the closeout): the read that leaves a drawn play
     if (s.type === 'rim' && this.d && this.d.help !== 'none') { var hpT = hoop(this.offTeam), G0 = this.guardOf(T), tag = 0; var tN = this.t; this.defs().forEach(function (q) { if (q !== G0 && q.stun <= 0.1 && pd(q, hpT) < 9) tag = E.TAG; else if (q === G0 && q.mode === 'drop' && q.modeUntil > tN && pd(q, hpT) < pd(T, hpT) + 1) tag = Math.max(tag, E.TAG * 0.8); }); /* the big in a drop is already waiting in front of his roller */ if (G0 && this.d.fam && (this.d.fam.k === 'pnr' || this.d.fam.k === 'cut')) tag = Math.max(tag, E.TAG * 0.9 * this.famQ(G0)); /* they have been beaten at the rim by this kind of action all night: the help is already loaded toward it */ return s.ev - tag + 0.5 * tend(T, 'rim'); } // a help defender sitting at the rim tags the roller or cutter: the read goes on to the next man
@@ -823,17 +824,17 @@
   };
   /* the extra pass: he has a shot, but a teammate a quick swing away is clearly more open. Where that man stands, how open he is
      and whether the pass is clean decide it (not who the passer is): only a man he can see counts, and the lane must be safe.
-     The catch is judged with the quick-swing closeout (qk): the man guarding the passer needs a beat to leave him. One extra pass
+     The catch counts the quick-swing closeout (catchEV): the man guarding the passer needs a beat to leave him. One extra pass
      at a time (xpT), so the ball does not ping-pong. A man a swing away (16 ft) is always in his picture; farther needs vision. */
   Sim.prototype.extraPass = function (H, si) {
     if (this.sc <= 3 || si.d1 >= 4.5 || si.type === 'rim' || this.need3Now() || this.must2Now() || this.o.fr === 0 || this.t - (this.o.xpT || -9) < 1.5) return false;
-    var self = this, best = null, bv = si.ev + E.XPASS; this.qk = true;
+    var self = this, best = null, bv = si.ev + E.XPASS;
     this.offs().forEach(function (T) {
       if (T === H || (pd(H, T) > 16 && !self.sees(H, T))) return; var r = self.passRisk(H, T); if (r > 0.1) return;
       var cv = self.catchEV(H, T), op = self.cOpen, ty = self.cType; if (op < (ty === 'three' ? openNeed(T, ty) : 0.8)) return;
       var v = (1 - r) * cv - r; if (v > bv) { bv = v; best = T; }
     });
-    this.qk = false; if (!best) return false;
+    if (!best) return false;
     this.o.xpT = this.t; if (this.st.xp != null) this.st.xp++;
     return this.audible(H, best, H.name + ' passes up a good look for a better one: ' + best.name + ' ' + this.spotName(best) + '.');
   };
@@ -859,9 +860,24 @@
   // leaving a drawn play for a man takes a good look, not just a good shooter: how open he must be falls with how well he makes that shot
   // (a great shooter needs a step, a poor one needs to be all alone; on the openness scale, judged where the ball meets him: Curry from three 0.78, an average shooter 0.89, Adebayo from deep 0.99)
   function openNeed(T, typ) { var r = T.r, k = typ === 'rim' ? r.ins : r.three; if (typ !== 'three') return -1; return E.OGATE ? clamp(E.OGATE - (k - 75) * E.OSLOPE, E.OFLOOR, 0.99) : -1; } // jumpers judged by his shooting (mid-range ratings run lower on the same shooter)
+  /* the swing: in the middle of a play or between its steps, a teammate a pass away is wide open and his catch is a good shot
+     (E.SWING) better than what the holder has himself. Where he is, how open and how clean the lane is decide it, not the passer's
+     ratings: a man within 16 ft is always seen, one farther away (up to E.SWD) takes vision. The coach's leash still counts:
+     "stick to it" turns it off, "freedom" lowers the bar a little. */
+  Sim.prototype.swing = function (H) {
+    var o = this.o; if (this.sc <= 3 || o.fr === 0 || o.ho || this.t - (o.xpT || -9) < 1.5) return null;
+    var self = this, own = H.driving ? -9 : this.shotInfo(H).ev, best = null, bv = Math.max(E.SWING - (o.fr > 1 ? 0.08 : 0), own + E.XPASS), n3 = this.need3Now(), m2 = this.must2Now();
+    this.offs().forEach(function (T) {
+      var l = pd(H, T); if (T === H || l > E.SWD || (o.late && T.slot === o.late.to) || (l > 16 && !self.sees(H, T))) return; var r = self.passRisk(H, T); if (r > 0.08) return;
+      var cv = self.catchEV(H, T), op = self.cOpen, ty = self.cType; if ((n3 && ty !== 'three') || (m2 && ty === 'three') || op < Math.max(0.8, ty === 'three' ? openNeed(T, ty) : 0)) return;
+      var v = (1 - r) * cv - r; if (v > bv) { bv = v; best = T; }
+    });
+    return best;
+  };
   Sim.prototype.scan = function (H) { // a look around in the middle of a play
     var o = this.o, self = this, iq = Math.min(1, iqQ(H)), dbl = this.doubled(H), base = -0.03 - 0.015 * o.passes, n3 = this.need3Now();
     var bar = E.BREAK - 0.18 * iq + (o.gen ? -0.05 : E.STICK * 2 * (1 - iq) + this.leash(iq)) - (dbl ? 0.12 : 0), best = null, bv = bar; // your drawn play gets the benefit of the doubt (the less he reads, the more he sticks to it): only a clearly better look pulls him off it
+    var sw = this.swing(H); if (sw) { o.xpT = this.t; if (this.st.sw != null) this.st.sw++; return this.audible(H, sw, H.name + ' swings it to ' + sw.name + ', wide open ' + this.spotName(sw) + '.'); }
     this.offs().forEach(function (T) { if (T === H) return; var L = self.passOpt(H, T, base, n3, 0.6); self.noteLook(H, L, bar); if (!L.seen || L.per > 0.2) return; if (!o.gen && L.open < openNeed(T, L.typ)) return; if (L.v > bv) { bv = L.v; best = L; } });
     if (best && o.late && best.T.slot === o.late.to) best = null; // that pass is already the play
     if (best) return this.audible(H, best.T, (dbl ? H.name + ' gets out of the double to ' : H.name + ' spots ') + best.T.name + ' ' + this.spotName(best.T) + '.', best.post);
@@ -1618,7 +1634,7 @@
   };
 
   var E = { Sim: Sim, h2w: h2w, w2h: w2h, hoop: hoop, CW: CW, CL: CL, RIMY: RIMY, BADGE_IDS: BADGE_IDS, BADGE_BASE: 0.025, TO_K: 1.6, ZC: 0.008, ZRIM: 0.014, FREE: 0.05,
-    RIM0: 0.70, RIMC: 0.16, RIMK: 0.30, WALL: 0.3, TAG: 0.35, SHORT0: 0.47, MID0: 0.42, THREE0: 0.344, SKFADE: 0.9, SMOT: 0.04, CORNER: 0.085, CONTEST: 0.155, PULLUP: 0.3, FOUL_RIM: 0.28, DEEP3: 0.016, CLOSE0: 0.18, XPASS: 0.15, AND1: 0.4, TEND: 0.9, HAB3: 0.15, HABM: 0.07, KICK: 0, PLAYB: 0.1, BREAK: 1.18, CONT: 1.1, STICK: 0.25, OGATE: 0.85, OSLOPE: 0.004, OFLOOR: 0.78,
+    RIM0: 0.70, RIMC: 0.16, RIMK: 0.30, WALL: 0.3, TAG: 0.35, SHORT0: 0.47, MID0: 0.42, THREE0: 0.344, SKFADE: 0.9, SMOT: 0.04, CORNER: 0.085, CONTEST: 0.155, PULLUP: 0.3, FOUL_RIM: 0.28, DEEP3: 0.016, CLOSE0: 0.18, XPASS: 0.15, SWING: 1.08, SWD: 22, AND1: 0.4, TEND: 0.9, HAB3: 0.15, HABM: 0.07, KICK: 0, PLAYB: 0.1, BREAK: 1.18, CONT: 1.1, STICK: 0.25, OGATE: 0.85, OSLOPE: 0.004, OFLOOR: 0.78,
     CLOCK: 24, WALK: 3.5, LOWMAN: 1, CHARGE: 0.14, TRAVEL: 0.028, MOVSCR: 0.014, TIP: 0.4, AWAY: 0.25, STRIP: 7, FAM: 0.4, SPOTS: 3, SPOTCOST: 0.005, JUMP: 0.15, DENY: 0.08, DENYD1: 1.5, DENYRIM: 1.0, GAMBLE: 0.75, SCRSEE: 0.35, OVERPLAY: 0.09 }; // shot and foul constants, calibrated by tests/balance.js
   root.BBEngine = E;
   if (typeof module !== 'undefined') module.exports = E;

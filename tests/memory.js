@@ -15,7 +15,7 @@ function run(o) { // o: { def: ids, seen: n, dfree, ofree }
     const po = C.offPlan(play, null, true, { style: 'motion', free: o.ofree }), pd = C.defPlan({ sch: 'man', cover: 'drop', free: o.dfree }, def);
     pd.seen = { n: o.seen || 0, k: 0 };
     sim.startPossession(0, po, pd); let g = 0; while (!sim.done && g++ < 5000) sim.step(1 / 30);
-    pts += sim.score[0]; sim.events.forEach(e => { if (/has seen this one/.test(e.txt)) ev.right++; else if (/guesses wrong/.test(e.txt)) ev.wrong++; else if (/ reads it: | spots | finds | gets out of the double/.test(e.txt)) aud++; });
+    pts += sim.score[0]; sim.events.forEach(e => { if (/has seen this one/.test(e.txt)) ev.right++; else if (/guesses wrong/.test(e.txt)) ev.wrong++; else if (/ reads it: | spots | finds | gets out of the double| swings it to | passes up a good look/.test(e.txt)) aud++; /* swings and extra passes (Dec 2) are reads off the play too */ });
   }
   return { ppp: pts / N, right: ev.right / N, wrong: ev.wrong / N, aud: aud / N };
 }

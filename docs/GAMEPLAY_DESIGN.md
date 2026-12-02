@@ -378,6 +378,20 @@ What changed:
 
 **Measured** (three seeds, 5,000 trips each, main to this): 1.21 points a trip both, threes 45% of shots both, mid-range share 10.7% to 11.3%, turnovers .133 both. Pull-up threes per shot in the feel gate .020 to .014; the ones still taken early are worth about 1.1 points instead of 0.98. Feel baseline holds without a re-save. `tests/realism.js` rebuilds Shu's screenshot: the pass goes to Anunoby 10 of 10 times, also with a 40 IQ, 40 vision passer.
 
+### 27. The swing: open men next to you in the middle of a play (Dec 2)
+
+Shu: after section 26 players found the open man when choosing between a shot and a pass, but not in the middle of a play or at the end of a step, even on the same floor as Shamet and Anunoby.
+
+Why: the mid-play look (`scan`) only left the drawn play for a catch worth `BREAK` 1.18 minus IQ plus the leash, read through the passer's noisy judgment, and the catch was priced as if every defender closed out the moment the ball left. Anunoby open on the wing priced at 0.96, so nobody below a great reader ever swung it.
+
+What changed:
+- **Quick-swing closeout, for the right man only.** `catchEV` now gives the passer's own defender (within 6 ft of him, man defense) `E.CLOSE0` 0.18 s less to close out on a short pass; every other defender is unchanged. In section 26 this applied to every defender and was scoped to the extra pass because it overpriced swings (1.30 predicted, 1.17 real). Now it matches: shots after a swing predicted 1.33, actual 1.26 at release with the closeout. Without the swing the league numbers are identical to main.
+- **`swing(H)`, run first in every `scan`.** A teammate within `E.SWD` 22 ft (always seen inside 16 ft, vision past that), a clean lane (risk 0.08 or less), wide open on the catch (0.8 and the section 22 gate for threes), and a catch worth `E.SWING` 1.08 and at least 0.15 more than the holder's own shot. Then he swings it, play or no play. "Stick to it" turns it off; "freedom" lowers the bar by 0.08. It fires about 0.29 times a trip.
+
+**Measured** (three seeds, 5,000 trips): 1.21 to 1.20 points a trip, threes 45% to 49% of shots (in band, above the NBA's 42%: the swing finds threes), 3P% .375, free throw rate .26 to .22 (fewer forced drives), turnovers .133. Feel gate holds without a re-save.
+
+Tests: `tests/realism.js` checks the Shamet floor mid-play as well, 10 of 10 swings, also by a 40 IQ passer. The spammed pick-and-roll check now runs 12 games and judges expected points too: at 6 games realized points swung by 0.2 from luck alone (40 games on main: expected 1.00 first eight, 0.98 last eight; spam is below league average from the start rather than decaying). `tests/memory.js` counts swings and extra passes as reads off the play.
+
 ## Still wrong (measured, not fixed)
 
 | Problem | Measured | Real | Note |
