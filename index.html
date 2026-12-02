@@ -342,7 +342,7 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
    (bypassing the cache) which build is current, reloads if this page is older, and loads the game files
    under that build's name so a stale copy can never be used. */
 (function () {
-  var BUILD = 'Dec 1 21:30'; window.SIDELINE_BUILD = BUILD;
+  var BUILD = 'Dec 2 12:00'; window.SIDELINE_BUILD = BUILD;
   // Every file downloads at once and still runs in order (async = false), and nothing blocks the first paint.
   // The friend-game library starts first, so it has run before app.js needs it.
   function add(src) { var s = document.createElement('script'); s.src = src; s.async = false; document.body.appendChild(s); }

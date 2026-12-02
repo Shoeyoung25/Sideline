@@ -366,6 +366,18 @@ What changed:
 
 **Measured** (four seeds): 1.23 to 1.21 points a trip, 3P% .377 to .372, threes 43% to 45% of shots, rim shots 45% to 44%, mid-range FG% .48 to .45. All 14 league gates in band, and `tests/memory.js` now passes its offense-freedom check. Feel baseline re-saved because Shu asked for this change (only mid-range FG% moved past tolerance).
 
+### 26. Hunting good looks: the early pull-up three and the extra pass (Dec 2)
+
+Shu: random pull-up threes got harder to make after section 25, but players kept taking them just as often; smart players should hunt a better look. And a screenshot: Shamet shoots a three with a man 3.7 ft in front of him while Anunoby stands wide open about 9 ft away on the wing. Whether to pass should come from where the men are, how open, and whether the pass is clean, not only from the passer's ratings.
+
+Audit (computer games, seeds 99, 7 and 123): pull-up threes were 0.7% of shots after section 25, and 70% of them went up with more than 12 seconds left at about 0.98 expected points, below the league's 1.2 a shot. The bar a pull-up three had to clear early was 0.1 above the late one for everyone, and the shooter's habit and tendency bonuses carried it over. Shu was right.
+
+What changed:
+- **Early pull-up threes must be worth a good possession.** With more than 12.5 seconds left the bar rises by 0.08 plus 0.14 times his IQ (half that from 8 to 12.5), and his pull-up habit and three-point tendency count half. A smart shooter waits for a better look; a poor decision maker still jacks a few. Coming off a ball screen with his man under it, the early bar rises by 0.06 times IQ. Mid-range pull-ups are unchanged, so a drop still gives the handler his pull-up jumper.
+- **The extra pass (`extraPass`).** Before any jumper that is not wide open (d1 under 4.5), the shooter checks his teammates. A man counts when the lane is clean (pass risk 0.1 or less), he is open enough on the catch (the section 22 gate for threes, 0.8 for twos), and his catch is worth at least `E.XPASS` 0.15 more than the shot in hand. A teammate within 16 ft is always seen; farther needs vision. His catch is judged with the quick-swing closeout (`E.CLOSE0` 0.18 s: the man guarding the passer needs a beat to leave him), which matched what such catches actually score (1.07 predicted, 1.07 real for 15 to 25 ft threes; the old read said 0.97). One extra pass per 1.5 s, so the ball does not ping-pong. It covers drawn shots, catch-and-shoots, pull-ups and the handler's own read. It fires about once every 250 trips: only when the better look is plain.
+
+**Measured** (three seeds, 5,000 trips each, main to this): 1.21 points a trip both, threes 45% of shots both, mid-range share 10.7% to 11.3%, turnovers .133 both. Pull-up threes per shot in the feel gate .020 to .014; the ones still taken early are worth about 1.1 points instead of 0.98. Feel baseline holds without a re-save. `tests/realism.js` rebuilds Shu's screenshot: the pass goes to Anunoby 10 of 10 times, also with a 40 IQ, 40 vision passer.
+
 ## Still wrong (measured, not fixed)
 
 | Problem | Measured | Real | Note |

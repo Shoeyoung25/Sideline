@@ -103,4 +103,23 @@ check(cov.stay.handRim > cov.drop.handRim + 0.04 && cov.stay.handRim > cov.hedge
   check(av(pts[1]) < av(pts[0]) - 0.12 && av(pts[1]) < 1.25, 'running the same pick and roll all game stops working: below the league average by the end');
 })();
 
+// 8. (Dec 2 2026, Shu's screenshot) Shamet has a three with a man 3.7 ft in front of him and Anunoby wide open a swing away on the wing:
+//    he makes the extra pass, and the pass is decided by where the men are and how open, not by who the passer is.
+(function () {
+  const nyk = C.starters('NYK'), gsw = C.starters('GSW'); let passed = 0, lowPassed = 0;
+  for (let k = 0; k < 2; k++) for (let sd = 1; sd <= 10; sd++) {
+    const ps = nyk.map(C.P); if (k) ps.forEach(p => { p.r.oiq = 40; p.r.pas = 40; p.r.vis = 40; });
+    const sim = new E.Sim([ps, gsw.map(C.P)], sd); sim.begin(0);
+    sim.startPossession(0, C.offPlan(C.PLAYS[0], null, true, { style: 'motion' }), C.defPlan({ sch: 'man' }, gsw)); let g = 0; while (sim.o.phase === 'adv' && g++ < 600) sim.step(1 / 30);
+    const at = (p, hx, hy) => { const w = E.h2w(0, hx, hy); p.x = w.x; p.y = w.y; p.tx = p.x; p.ty = p.y; p.vx = 0; p.vy = 0; };
+    const O = sim.offs(), f = re => O.find(p => re.test(p.name)), sh = f(/Shamet/), og = f(/Anunoby/), gd = p => sim.guardOf(p);
+    at(f(/Brunson/), 3, 10.5); at(sh, -11, 28.05); at(og, -18.5, 22.05); at(f(/Bridges/), 0, 30); at(f(/Towns/), -22.5, 6.5);
+    at(gd(sh), -9.3, 24.65); at(gd(f(/Bridges/)), 0, 26.3); at(gd(f(/Brunson/)), 4, 11.5); at(gd(og), -2.4, 12.7); at(gd(f(/Towns/)), -16.3, 7.4);
+    sim.ball.h = sh.i; sh.dribbled = false;
+    if (sim.extraPass(sh, sim.shotInfo(sh)) && sim.ball.fly) { if (k) lowPassed++; else passed++; }
+  }
+  console.log('     Shamet contested, Anunoby open on the wing: extra pass ' + passed + ' of 10 (and ' + lowPassed + ' of 10 with a 40 IQ, 40 vision passer)');
+  check(passed === 10 && lowPassed === 10, 'the extra pass to a wide open man a swing away does not depend on the passer\'s ratings');
+})();
+
 console.log(bad ? '\n' + bad + ' realism check(s) failed.' : '\nAll realism checks pass.'); process.exitCode = bad ? 1 : 0;
