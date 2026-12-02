@@ -1,11 +1,13 @@
 // Realism gate (Dec 2 2026): the things a coach or a knowledgeable fan notices first.
 // 1. A 24 second clock: the half court starts with about 19 on it (the ball came up the floor), an offensive board resets to 14.
 // 2. Ball-screen coverages play like the real ones: drop gives the handler pull-ups, a trap takes the ball out of his hands,
-//    a switch leaves the screener sealing a smaller man.
+//    a switch leaves the screener sealing a smaller man, stay keeps the shooters covered and gives the handler a step.
 // 3. A real turnover mix: steals are most of it, but charges, moving screens and travels happen too, and a tipped pass is not always lost.
 // 4. A family of actions the offense keeps going to (any ball screen, not only the same play) gets read by a smart defense.
 // 5. The computer coach picks its coverage by personnel: it drops less against a handler who can pull up.
 // 6. Each trip reports its four factors.
+// 7. (Dec 2 2026, Shu spammed one ball screen) a man chasing over a screen still contests the jumper, the help on a drive never
+//    comes from the strong side corner, and running the same pick and roll all game against a hard computer coach stops working.
 // node tests/realism.js [possessions per case]
 const path = require('path'), root = path.join(__dirname, '..');
 const BB = require(path.join(root, 'data.js')), E = require(path.join(root, 'engine.js')), C = require(path.join(root, 'coach.js')), T = require('./test.js'), B = require('./balance.js');
@@ -21,20 +23,22 @@ let bad = 0; const check = (ok, msg) => { console.log((ok ? 'ok   ' : 'OUT  ') +
 
 // 2. coverages
 const P = E.Sim.prototype, sh0 = P.shoot; let rows = [];
-P.shoot = function (p) { const s = this.shotInfo(p); rows.push({ who: p.slot === 0 ? 'hand' : p.slot === 4 ? 'scr' : 'oth', type: s.type, pu: !!p.dribbled }); return sh0.call(this, p); };
+P.shoot = function (p) { const s = this.shotInfo(p); rows.push({ who: p.slot === 0 ? 'hand' : p.slot === 4 ? 'scr' : 'oth', type: s.type, pu: !!p.dribbled, d1: s.d1 }); return sh0.call(this, p); };
 const cov = {};
-for (const cv of ['drop', 'hedge', 'trap', 'switch']) {
+for (const cv of ['drop', 'hedge', 'trap', 'switch', 'stay']) {
   rows = []; let to = 0;
   for (const id of ['hpnr', 'ppop']) { const r = T.run({ style: 'motion', plays: [C.PLAYS.find(p => p.id === id)] }, { style: 'man', match: [0, 1, 2, 3, 4], cover: cv, press: 'normal', help: 'help' }, N); to += +r.to / 2; }
   const n = rows.length || 1, sh = f => rows.filter(f).length / n;
-  cov[cv] = { hand: sh(x => x.who === 'hand'), handMid: sh(x => x.who === 'hand' && (x.type === 'mid' || x.type === 'short')), scrRim: sh(x => x.who === 'scr' && x.type === 'rim'), oth3: sh(x => x.who === 'oth' && x.type === 'three'), to };
+  cov[cv] = { handRim: sh(x => x.who === 'hand' && x.type === 'rim'), oth3w: sh(x => x.who === 'oth' && x.type === 'three' && x.d1 >= 5.3), hand: sh(x => x.who === 'hand'), handMid: sh(x => x.who === 'hand' && (x.type === 'mid' || x.type === 'short')), scrRim: sh(x => x.who === 'scr' && x.type === 'rim'), oth3: sh(x => x.who === 'oth' && x.type === 'three'), to };
   console.log('     ' + cv.padEnd(7) + ' handler shots ' + cov[cv].hand.toFixed(2) + '  handler mid ' + cov[cv].handMid.toFixed(2) + '  screener at rim ' + cov[cv].scrRim.toFixed(2) + '  others from three ' + cov[cv].oth3.toFixed(2) + '  turnovers ' + to.toFixed(3));
 }
 P.shoot = sh0;
 check(cov.drop.handMid > cov.hedge.handMid + 0.05 && cov.drop.handMid > cov.trap.handMid + 0.1, 'drop gives the handler the pull-up jumper');
 check(cov.trap.hand < cov.drop.hand - 0.1, 'a trap gets the ball out of the handler\'s hands');
-check(cov.trap.oth3 > cov.drop.oth3 + 0.1 && cov.hedge.oth3 > cov.drop.oth3 + 0.05, 'show and trap leave the weak side open behind them');
+check(cov.trap.oth3 > cov.drop.oth3 + 0.1 && cov.hedge.oth3 > cov.drop.oth3 + 0.05, 'hedge and trap leave the weak side open behind them');
 check(cov.switch.scrRim > cov.hedge.scrRim + 0.05, 'a switch leaves the screener sealing a smaller man at the rim');
+check(cov.stay.oth3w < cov.hedge.oth3w - 0.03 && cov.stay.oth3w < cov.trap.oth3w - 0.05, 'stay keeps the shooters covered: fewer wide open threes than a hedge or a trap');
+check(cov.stay.handRim > cov.drop.handRim + 0.04 && cov.stay.handRim > cov.hedge.handRim + 0.04, 'stay gives the handler a step on the man chasing him: more of his own shots at the rim');
 
 // 3. turnovers, from the league sweep
 (function () {
@@ -78,6 +82,25 @@ check(cov.switch.scrRim > cov.hedge.scrRim + 0.05, 'a switch leaves the screener
   const teams = C.deal(5), G = { teams, off: 0, score: [0, 0], hist: [], hot: {}, calls: [[], []], pos: 0, total: 14 };
   const r = C.run(G, C.offPlan(C.PLAYS[0], G, true, { style: 'motion' }), C.defPlan({ sch: 'man' }, teams[1]), 77);
   check(Array.isArray(r.ff) && r.ff.length === 7 && r.ff[1] <= r.ff[0] && r.ff[2] <= r.ff[1], 'each trip reports FGA, FGM, 3PM, FTA, boards and turnovers');
+})();
+
+// 7. the spammed ball screen
+(function () {
+  const sim = new E.Sim([C.deal(3)[0].map(C.P), C.deal(3)[1].map(C.P)], 5); sim.begin(0); sim.startPossession(0, C.offPlan(C.PLAYS[0], null, true, { style: 'motion' }), C.defPlan({ sch: 'man' }, C.deal(3)[1]));
+  const S = sim.op(0), D = sim.guardOf(S), hp = { x: 25, y: 88.75 }; sim.ball.h = S.i; S.x = 25; S.y = hp.y - 25; S.dribbled = true; sim.defs().forEach((q, j) => { q.x = 2 + j * 3; q.y = 40; }); D.x = 25; D.y = S.y - 3; D.stun = 0.4; D.trailUntil = sim.t + 1; // three feet behind him, still caught on the screen
+  const s = sim.shotInfo(S); check((s.d1 - 1.5) / 4.5 < 0.55, 'a man three feet behind the shooter, chasing over the screen, still contests it (d1 ' + s.d1.toFixed(2) + ' ft)');
+  const nyk = C.starters('NYK'), den = C.starters('DEN'), P0 = E.Sim.prototype, s0 = P0.shoot; let sh = 0, w3 = 0;
+  P0.shoot = function (p) { const i = this.shotInfo(p); sh++; if (p.slot !== 0 && p.slot !== 4 && i.type === 'three' && i.d1 >= 5.3) w3++; return s0.call(this, p); };
+  for (let i = 0; i < N * 2; i++) { const G = { teams: [nyk, den], off: 0, score: [0, 0], hist: [], hot: {}, calls: [[], []], pos: 0, total: 14 }; C.run(G, C.offPlan(C.PLAYS[0], G, true, { style: 'motion' }), C.defPlan({ sch: 'man', cover: 'drop' }, den), 7000 + i); }
+  P0.shoot = s0; const tr = N * 2; console.log('     Brunson and Towns high pick and roll against Denver in a drop: wide open kick-out threes ' + (w3 / tr).toFixed(2) + ' a trip');
+  check(w3 / tr < 0.1, 'the corner shooter\'s man does not leave him to help on the drive (it was about 0.9 a trip before)');
+  const pts = [[], []];
+  for (let g = 0; g < 6; g++) { const G = { teams: [nyk, den], off: 0, score: [0, 0], hist: [], hot: {}, calls: [[], []], pos: 0, total: 48, lvl: 2 }, rnd = C.rng(100 + g);
+    for (let t = 0; t < 24; t++) { const call = C.aiDef(G, 1, 2, rnd); G.calls[1].push(call); const play = C.PLAYS[0], res = C.run(G, C.offPlan(play, G, false, { style: 'motion' }), C.defPlan(call, den), 1000 * g + t), sg = C.sig(play);
+      G.hist.push({ at: res.shot && res.shot.at ? res.shot.at : null, sig: C.sigText(sg), keys: sg.keys, off: 0, pid: play.id, kind: C.kindOf(play), pts: res.pts, xp: res.xp || 0, whoSlot: res.who >= 0 ? res.who % 5 : -1, look: C.lookOf(call) });
+      G.score = res.score; G.pos += 2; if (t < 8) pts[0].push(res.pts); else if (t >= 16) pts[1].push(res.pts); } }
+  const av = a => a.reduce((x, y) => x + y, 0) / a.length; console.log('     the same pick and roll every trip against a hard computer coach: ' + av(pts[0]).toFixed(2) + ' points a trip in the first eight, ' + av(pts[1]).toFixed(2) + ' in the last eight');
+  check(av(pts[1]) < av(pts[0]) - 0.12 && av(pts[1]) < 1.25, 'running the same pick and roll all game stops working: below the league average by the end');
 })();
 
 console.log(bad ? '\n' + bad + ' realism check(s) failed.' : '\nAll realism checks pass.'); process.exitCode = bad ? 1 : 0;

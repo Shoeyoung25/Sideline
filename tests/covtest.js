@@ -6,4 +6,4 @@ const all=C.PLAYS.map(p=>p.id);console.log(''.padEnd(10)+all.map(x=>x.padStart(7
 row('man',{style:'man',match:[0,1,2,3,4],cover:'drop',press:'normal',help:'help'},all);
 for(const k in Z)row(k,{style:'zone',match:[0,1,2,3,4],press:'normal',help:'help',zone:{spots:Z[k]}},all);
 const pn=['hpnr','ppop','horns','dho'];console.log(''.padEnd(10)+pn.map(x=>x.padStart(7)).join('')+'     avg');
-for(const c of ['drop','hedge','switch','trap'])row(c,{style:'man',match:[0,1,2,3,4],cover:c,press:'normal',help:'help'},pn);
+for(const c of ['drop','hedge','switch','trap','stay'])row(c,{style:'man',match:[0,1,2,3,4],cover:c,press:'normal',help:'help'},pn);

@@ -73,10 +73,12 @@ function summarize(a) {
 
 if (require.main === module) {
   const N = +process.argv[2] || 3000, json = process.argv.indexOf('--json') >= 0, t0 = Date.now();
-  const r = summarize(run(N, 99));
+  // three seeds, merged: one seed of 3000 possessions swings mid-range FG% by 0.04 and 3P% by 0.03 on the teams it happens to deal
+  const merge = (A, B) => { for (const k in B) { if (Array.isArray(B[k])) A[k] = A[k].concat(B[k]); else if (typeof B[k] === 'number') A[k] += B[k]; else for (const j in B[k]) { A[k][j] = A[k][j] || [0, 0]; A[k][j][0] += B[k][j][0]; A[k][j][1] += B[k][j][1]; } } return A; };
+  const r = summarize([7, 123].reduce((a, s) => merge(a, run(N, s)), run(N, 99)));
   if (json) { console.log(JSON.stringify(r)); return; }
   let bad = 0;
-  console.log('Sideline balance sweep: ' + N + ' possessions, computer vs computer, dealt teams (' + ((Date.now() - t0) / 1000).toFixed(1) + 's)\n');
+  console.log('Sideline balance sweep: ' + N + ' possessions on each of three seeds, computer vs computer, dealt teams (' + ((Date.now() - t0) / 1000).toFixed(1) + 's)\n');
   TARGETS.forEach(([k, name, lo, hi, watch]) => { const v = r[k], ok = v >= lo && v <= hi; if (!ok && !watch) bad++; console.log((ok ? '  ok  ' : watch ? ' WATCH' : ' OUT  ') + name.padEnd(40) + v.toFixed(3).padStart(7) + '   band ' + lo + ' to ' + hi); });
   console.log('\n  extra: ' + Object.entries(r.extra).map(([k, v]) => k + ' ' + (+v).toFixed(3)).join(', '));
   console.log('  by look (n, ppp): ' + r.byLook.map(x => x[0] + ' ' + x[1] + ' ' + x[2].toFixed(2)).join(' | '));
