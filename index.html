@@ -111,7 +111,8 @@ p { margin: 6px 0; } .muted { color: var(--ink2); } .small { font-size: 12.5px; 
 .boxsc { padding: 8px 12px; } .bxr { display: flex; align-items: center; gap: 2px; padding: 8px 0; border-bottom: 1.5px solid var(--line); font: 800 15px/1 var(--f); font-variant-numeric: tabular-nums; } .bxr:last-child { border-bottom: 0; }
 .bxr .bn { flex: 1; min-width: 0; font: 900 14px/1.05 var(--f); font-stretch: 84%; text-transform: uppercase; overflow-wrap: anywhere; hyphens: auto; } .bxr > span:not(.bn) { width: 36px; text-align: center; flex: none; }
 .bxr .pts { font-weight: 900; } .bxr .z { color: var(--ink3); } .bxh { padding: 4px 0 6px; font: 800 10.5px/1 var(--f); letter-spacing: .06em; color: var(--ink2); } /* box score: name, then five numbers in fixed columns */
-@media (max-width: 340px) { .bxr > span:not(.bn) { width: 29px; } .bxr:not(.bxh) > span:not(.bn) { font-size: 14px; } .bxh > span { font-size: 9.5px; letter-spacing: .02em; } .bxr .bn { font-size: 12.5px; } }
+.ff { padding: 8px 12px; } .ff .bxr > span:not(.bn) { width: 56px; } /* four factors: four wider columns */
+@media (max-width: 340px) { .bxr > span:not(.bn) { width: 29px; } .ff .bxr > span:not(.bn) { width: 48px; } .bxr:not(.bxh) > span:not(.bn) { font-size: 14px; } .bxh > span { font-size: 9.5px; letter-spacing: .02em; } .bxr .bn { font-size: 12.5px; } }
 .pl .ov { font: 900 21px/1 var(--f); font-stretch: 78%; min-width: 40px; height: 36px; border-radius: 10px; background: var(--card); display: flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; } .pl .ov.top { background: var(--ink); color: var(--white); } .sheet .pl .ov, .box.lot .pl .ov { background: var(--line); } .sheet .pl .ov.top { background: var(--ink); }
 .spark { display: flex; align-items: flex-end; gap: 3px; height: 26px; margin-top: 8px; } .spark i { flex: 1; background: #c4beae; border-radius: 3px 3px 0 0; display: block; min-height: 3px; } .spark i.hi { background: var(--ink); } .spark i.lo { background: none; box-shadow: inset 0 0 0 1.5px var(--lip); }
 .sparkl { display: flex; gap: 3px; margin-top: 3px; } .sparkl span { flex: 1; font: 700 9.5px/1 var(--f); font-stretch: 80%; color: var(--ink2); text-align: center; }
@@ -341,7 +342,7 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
    (bypassing the cache) which build is current, reloads if this page is older, and loads the game files
    under that build's name so a stale copy can never be used. */
 (function () {
-  var BUILD = 'Dec 1 16:23'; window.SIDELINE_BUILD = BUILD;
+  var BUILD = 'Dec 1 18:55'; window.SIDELINE_BUILD = BUILD;
   // Every file downloads at once and still runs in order (async = false), and nothing blocks the first paint.
   // The friend-game library starts first, so it has run before app.js needs it.
   function add(src) { var s = document.createElement('script'); s.src = src; s.async = false; document.body.appendChild(s); }

@@ -32,6 +32,13 @@ description: Movement, screens, closeouts, contests, passing lanes and ball flig
 
 Check movement changes with screenshots (`tests/browser.js`) and the numbers with `tests/balance.js`.
 
+## Coverages and the low man (Dec 2)
+
+- Drop: the screener's man sits 6.5 to 9.5 ft from the rim toward the ball for 2.4 s, sliding in front of his roller. The handler gets pull-ups; a roller catch in front of him counts as tagged.
+- Show (hedge): 0.9 s up at the ball, then back. Trap: a double for 2.6 s. Switch: swap. Each says itself once a trip in the play by play.
+- `tests/realism.js` checks the signatures: drop gives the handler mid-range, a trap takes the ball out of his hands, show and trap open the weak side, a switch seals the screener at the rim.
+- Low man (`E.LOWMAN`): a cutter or roller who lost his man on the way to the rim is an abandoned man, so the rotation logic sends the nearest free defender to tag him. `E.TAG` (0.35) is how much a waiting help defender takes off the read of a rim catch.
+
 ## Help and kick-outs (Nov 30)
 
 - Off-ball man defenders sag toward a help spot 6 ft from the rim. The help factor is 0.62 times distance from the ball (capped at 1.3). Good shooters reduce it. This is the main lever on the rim-versus-three shot mix.

@@ -8,12 +8,14 @@ description: How Sideline runs one possession in engine.js: shot clock, shot and
 One `Sim` runs one possession at a time on a full court (world feet: x 0..50, y 0..94). Plays use half-court feet (`h2w`, `w2h`; hoop at (0, 5.25)).
 
 ## Flow of a possession
-1. `startPossession(off, po, pd)`: sideline inbound, setup spots, defense assignments. The shot clock starts at 30 s (the ball is already in the half court).
+1. `startPossession(off, po, pd)`: sideline inbound, setup spots, defense assignments. The shot clock is 24 s; the half court starts with `E.CLOCK - E.WALK` on it (about 19, 20.5 on a quick pace, 18 patient) because the ball already came up the floor.
 2. `step(dt)` each tick: `updBall`, then `updOffense` (plays as beats, then reads in `decide`), then `updDefense`, then `move`.
 3. It ends in `finish(type)`: `make`, `ft`, `dreb`, `to`.
 
 ## Rules that are modeled
-- **Shot clock.** 30 s on a new possession. An offensive rebound resets it to 14 (NBA rule), or 2.4 s after an intentional free throw miss late. At 4.2 s the offense is forced to shoot.
+- **Shot clock.** 24 s, about 19 left when the half court starts. An offensive rebound resets it to 14 (NBA rule), or 2.4 s after an intentional free throw miss late. Patience windows: early above 12.5, then 8.5, 5.5; at 3.6 s the offense is forced to shoot.
+- **Whistles on the offense** (`this.whistle`, `offFoul`, Dec 2): charges (a help defender who walls off a drive outside the restricted area, `E.CHARGE`), moving screens on ball screens (`E.MOVSCR`), travels on drives and post-ups (`E.TRAVEL`). A failed pass is sometimes only tipped and tracked down (`E.TIP`); strips on drives are `E.STRIP`. `tests/realism.js` checks the mix.
+- **Family memory** (`d.fam`, `famQ`): `C.memory` passes how much of the night has been this kind of action (`seen.fk`, `seen.fam`). Smart defenders get over screens, rotate and tag sooner, jump cuts, wall drives and front posts a little earlier. A defense leaning for screens is a touch late on a cut.
 - **Shooting fouls** (`shotInfo` gives `pf`). Common at the rim, rarer on floaters and jump shots. The result is two shots, three on a three, or an and-one (`E.AND1`).
 - **Last-trip free throws** (`sim.lastOwn`, set by `C.run` for each team's last possession): a shooting foul while still 2+ behind goes to `startFT` then `updFT`, a state machine with the shot clock stopped. The shooter misses the last one on purpose when making it cannot tie. `ftShot` keeps the first trip for the result card. There is no defensive foul-up-3 call (removed on Shu's request).
 - **Reads** (`iqQ`, `seeQ`, `pasQ`, `passOpt`, `sees`, `readBonus`, `readNoise`): three skills from data.js (`r.oiq`, `r.vis`, `r.pas`). Vision decides who he notices and how often he rescans. IQ sets judgment error (worse under pressure), the weight on matchups and when he leaves a drawn play (`drawnRead`, `scan`, `E.PLAYB`, `E.BREAK`, `E.CONT`, `E.STICK` scaled by 1 - IQ). Passing sets pass risk. Low IQ adds hero-ball bias and the odd forgotten play. Every `decide` logs regret to `st.reads` (`tests/reads.js`); `tests/openman.js` checks open men get found and missed ones get a reason (`watchOpen` tracks who is open, `commitWhy` explains at the shot, pass or drive via `whyNot`, event kind `why`).

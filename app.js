@@ -683,7 +683,7 @@
     var res = C.run(g, C.offPlan(pick.play, g, opt.noRead, pick.fb), opt.pd || C.defPlan(call, g.teams[1 - g.off]), seed, opt), dtxt = call ? C.callText(call, g.teams[g.off]) : '';
     var rep = { id: g.pos + ':' + seed, off: g.off, pos: g.pos, pre: g.score.slice(), res: res, pname: pick.name, dtxt: dtxt, dpts: call ? C.cleanSpots(call.pts) : [] };
     var sg0 = pick.play ? C.sig(pick.play) : null;
-    g.hist.push({ at: res.shot && res.shot.at ? res.shot.at : null, sig: sg0 ? C.sigText(sg0) : '', keys: sg0 ? sg0.keys : [], bx: res.bx || [], off: g.off, pid: pick.pid, kind: pick.kind, name: pick.name, dtxt: dtxt, pts: res.pts, xp: res.xp || 0, st: res.type === 'to' ? 'to' : res.shot ? (res.shot.foul ? 'ft' : res.shot.type) : '', whoSlot: res.who >= 0 ? res.who % 5 : -1, sch: call ? call.sch : '', look: call ? C.lookOf(call) : -1, lkn: call ? (call.late === 'no3' ? 'No threes' : call.sch === 'zone' && call.zone === 'box1' ? 'Box and 1' : '') : '' }); if (g.hist.length > 40) g.hist.shift();
+    g.hist.push({ at: res.shot && res.shot.at ? res.shot.at : null, sig: sg0 ? C.sigText(sg0) : '', keys: sg0 ? sg0.keys : [], bx: res.bx || [], ff: res.ff || null, off: g.off, pid: pick.pid, kind: pick.kind, name: pick.name, dtxt: dtxt, pts: res.pts, xp: res.xp || 0, st: res.type === 'to' ? 'to' : res.shot ? (res.shot.foul ? 'ft' : res.shot.type) : '', whoSlot: res.who >= 0 ? res.who % 5 : -1, sch: call ? call.sch : '', look: call ? C.lookOf(call) : -1, lkn: call ? (call.late === 'no3' ? 'No threes' : call.sch === 'zone' && call.zone === 'box1' ? 'Box and 1' : '') : '' }); if (g.hist.length > 40) g.hist.shift();
     if (opt.keep) return rep;
     g.score = res.score; g.hot = res.hot;
     if (call) { g.calls = g.calls || [[], []]; g.calls[1 - g.off].push(call); if (g.calls[1 - g.off].length > 4) g.calls[1 - g.off].shift(); }
@@ -788,12 +788,21 @@
     var looks = {}; op.L.forEach(function (x) { if (x.look == null || x.look < 0) return; var k = x.lkn || LOOKN[x.look]; looks[k] = looks[k] || [0, 0]; looks[k][0]++; looks[k][1] += x.pts; });
     function rank(o) { return Object.keys(o).sort(function (a, b) { return o[b][1] / o[b][0] - o[a][1] / o[a][0] || o[b][0] - o[a][0]; }); }
     var cr = rank(calls).filter(function (k) { return calls[k][0] >= 2; }), lr = rank(looks).reverse().filter(function (k) { return looks[k][0] >= 2; }); // one run proves nothing: only a call used twice or more can be the best
+    // the four factors (Dean Oliver): how every coach reads a box score. Shooting, turnovers, offensive boards, getting to the line
+    function ff(t) { var L = G.hist.filter(function (x) { return x.off === t; }), s = [0, 0, 0, 0, 0, 0, 0]; if (!L.length || L.some(function (x) { return !x.ff; })) return null; L.forEach(function (x) { x.ff.forEach(function (v, i) { s[i] += v; }); }); return { n: L.length, fga: s[0], efg: s[0] ? (s[1] + 0.5 * s[2]) / s[0] : 0, tov: s[6] / L.length, orb: s[4], drb: s[5], ftr: s[0] ? s[3] / s[0] : 0 }; }
+    var fA = ff(ME), fB = ff(1 - ME), pc = function (v) { return Math.round(v * 100) + '%'; };
+    var fTab = fA && fB ? h('.box.boxsc.ff', h('.bxr.bxh', { 'aria-hidden': 'true' }, h('span.bn', { text: '' }), ['eFG', 'TOV', 'OREB', 'FT rate'].map(function (c) { return h('span', { text: c }); })),
+      [[fA, 'You'], [fB, who(1 - ME)]].map(function (q) { var x = q[0], ob = x.orb + x.drb; return h('.bxr', { 'aria-label': q[1] + ': effective field goal ' + pc(x.efg) + ', turnovers ' + pc(x.tov) + ' of trips, offensive rebounds ' + (ob ? pc(x.orb / ob) : 'none') + ', free throw rate ' + x.ftr.toFixed(2) }, h('span.bn', { text: q[1] }), h('span', { text: x.fga ? pc(x.efg) : '-' }), h('span', { text: pc(x.tov) }), h('span', { text: ob ? pc(x.orb / ob) : '-' }), h('span', { text: x.fga ? x.ftr.toFixed(2) : '-' })); })) : null;
+    var KN = { pnr: 'Pick and roll', screen: 'Off-ball screens', cut: 'Cuts', post: 'Post-ups', drive: 'Drives and isos' }, acts = {}; me.L.forEach(function (x) { var k = KN[x.kind]; if (!k) return; acts[k] = acts[k] || [0, 0]; acts[k][0]++; acts[k][1] += x.pts; });
+    var actTxt = Object.keys(acts).sort(function (a, b) { return acts[b][0] - acts[a][0]; }).map(function (k) { return k + ' ' + (acts[k][1] / acts[k][0]).toFixed(2) + ' (' + acts[k][0] + ')'; }).join(' · ');
     return h('.sec', h('h3', { text: 'Coach\'s report' }),
       h('.box', row('Your offense', f2(me.pts / me.n) + ' a trip. Looks worth ' + me.xp.toFixed(1) + ', shot making ' + sm(luck), me.pts),
         row('Your defense', f2(op.pts / op.n) + ' a trip. Looks given up worth ' + op.xp.toFixed(1) + ', their shot making ' + sm(dluck), op.pts),
         cr.length ? row(cr[0], 'Best call · ' + calls[cr[0]][0] + ' run' + (calls[cr[0]][0] > 1 ? 's' : ''), calls[cr[0]][1]) : null,
         lr.length ? row(lr[0], 'Best defense · ' + looks[lr[0]][0] + ' trip' + (looks[lr[0]][0] > 1 ? 's' : ''), looks[lr[0]][1]) : null),
-      h('p.small.muted', { style: 'margin:8px 2px 0', text: Math.abs(luck) < 2 && Math.abs(dluck) < 2 ? 'The shots went in about as often as they should have: this one was decided by the calls.' : (me.xp - op.xp > 0) === (me.pts > op.pts) ? 'You ' + (me.pts > op.pts ? 'won' : 'lost') + ' the shot quality battle too: the calls and the scoreboard agree.' : 'The scoreboard and the shot quality disagree: ' + (me.xp > op.xp ? 'your calls made better looks, the shots just did not fall.' : 'their calls made better looks, but the shots went your way.') }));
+      h('p.small.muted', { style: 'margin:8px 2px 0', text: Math.abs(luck) < 2 && Math.abs(dluck) < 2 ? 'The shots went in about as often as they should have: this one was decided by the calls.' : (me.xp - op.xp > 0) === (me.pts > op.pts) ? 'You ' + (me.pts > op.pts ? 'won' : 'lost') + ' the shot quality battle too: the calls and the scoreboard agree.' : 'The scoreboard and the shot quality disagree: ' + (me.xp > op.xp ? 'your calls made better looks, the shots just did not fall.' : 'their calls made better looks, but the shots went your way.') }),
+      fTab ? h('h3', { text: 'Four factors', style: 'margin-top:14px' }) : null, fTab,
+      actTxt ? h('p.small.muted', { style: 'margin:8px 2px 0', text: 'Your points a trip by action: ' + actTxt + '.' }) : null);
   }
 
   // ---------- a game with a friend: one shared record, each coach adds his call to it ----------
