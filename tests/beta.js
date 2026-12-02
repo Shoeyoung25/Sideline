@@ -8,7 +8,7 @@ let fails = 0; function ok(c, msg) { console.log((c ? 'ok   ' : 'FAIL ') + msg);
   async function page(opt) {
     opt = opt || {}; const ctx = await b.newContext(Object.assign({ viewport: { width: 390, height: 800 }, reducedMotion: 'reduce' }, opt.ctx || {})), pg = await ctx.newPage(), errs = [];
     pg.on('pageerror', e => errs.push(String(e)));
-    if (!opt.keepFb) await pg.route('**/*gstatic.com/firebasejs/**', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
+    if (!opt.keepFb) await pg.route('**/vendor/firebase-*', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
     await pg.goto(URL); await pg.waitForFunction('window.__sl'); if (!opt.keepLs) await pg.evaluate('localStorage.clear()');
     return { pg, errs, ctx };
   }
@@ -60,7 +60,7 @@ let fails = 0; function ok(c, msg) { console.log((c ? 'ok   ' : 'FAIL ') + msg);
   {
     const ctx = await b.newContext({ viewport: { width: 390, height: 800 } }), pg = await ctx.newPage(), errs = [];
     pg.on('pageerror', e => errs.push(String(e)));
-    await pg.route('**/*gstatic.com/**', r => r.abort()); await pg.route('**/fonts.googleapis.com/**', r => r.abort());
+    await pg.route(/firebaseio\.com|gstatic\.com/, r => r.abort()); await pg.route('**/fonts.googleapis.com/**', r => r.abort());
     await pg.route('**/version.json*', () => { /* never answers */ });
     const t0 = Date.now(); await pg.goto(URL); await pg.waitForFunction('window.__sl', null, { timeout: 8000 }).catch(() => {});
     const up = await pg.evaluate('!!window.__sl'), ms = Date.now() - t0;

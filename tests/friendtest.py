@@ -15,7 +15,7 @@ with sync_playwright() as pw:
         ctx = b.new_context(viewport={'width': 390, 'height': 800}, reduced_motion='reduce'); pg = ctx.new_page()
         pg.expose_function('__fbGet', lambda p: store.get(p)); pg.expose_function('__fbSet', lambda p, v: store.__setitem__(p, v))
         pg.on('pageerror', lambda e, i=i: errs.append('P%d %s' % (i, e)))
-        pg.route('**/*gstatic.com/firebasejs/**', lambda r: r.fulfill(status=200, content_type='application/javascript', body=FAKE if 'app-compat' in r.request.url else ''))
+        pg.route('**/vendor/firebase-*', lambda r: r.fulfill(status=200, content_type='application/javascript', body=FAKE if 'app-compat' in r.request.url else ''))
         pg.goto('http://localhost:8765/index.html'); pg.wait_for_function('window.__sl'); pages.append(pg)
     A, B = pages
     A.locator('.menu .dk').nth(2).click(); A.get_by_text('Start a game and get a code').click(); A.wait_for_timeout(700)

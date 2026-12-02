@@ -6,13 +6,15 @@
 |---|---|---|
 | The game (static files) | Cloudflare Pages, project `sideline` | https://sideline-dys.pages.dev/ |
 | Source | GitHub, `Shoeyoung25/Sideline`, branch `main` | Every push redeploys the site in under a minute |
-| Friend games | Firebase Realtime Database, project `sideline-ba3b3` | One record per game at `rooms/t-<code>/g` |
+| Friend games | Firebase Realtime Database, project `sideline-ba3b3` | One record per game at `rooms/t-<code>/g`, its last-active time at `rooms/t-<code>/t` |
+| iPhone app | `native/`, built and sent to TestFlight by GitHub Actions | See APP.md |
 
 No build step. Build command empty, output directory `/`.
 
-## One thing still to do: lock the database
+## Database rules
 
-Until this is done anyone can read or write anything in the database.
+`database.rules.json` is the source of truth. If the `FIREBASE_SERVICE_ACCOUNT` secret is set (APP.md, "Database upkeep"),
+GitHub publishes it on every change. Otherwise publish it by hand whenever it changes:
 
 1. Open https://console.firebase.google.com and pick the project `sideline-ba3b3`.
 2. Left menu: **Build**, then **Realtime Database**.
@@ -20,7 +22,8 @@ Until this is done anyone can read or write anything in the database.
 4. Replace everything in the editor with the contents of `database.rules.json` from this repo.
 5. Click **Publish**.
 
-After that, only `rooms/t-<code>/g` can be read or written, and only as text.
+With these rules, only `rooms/t-<code>/g` (a Sideline game, as text) and `rooms/t-<code>/t` (its last-active time) can be
+written, nobody can list the games or delete one, and nothing else can be stored.
 
 ## Files
 
@@ -33,5 +36,8 @@ After that, only `rooms/t-<code>/g` can be read or written, and only as text.
 | `coach.js` | Turns calls into engine plans, the computer coach, the auction. No screen code. |
 | `board.js` | Everything drawn on a canvas: court, magnets, notation, playback, the drawing tool. |
 | `app.js` | Screens and game flow, and the friend-game sync. |
+| `vendor/` | The Firebase SDK for friend games, bundled so no code loads from other sites. |
+| `native/` | The iPhone app (Capacitor). See APP.md. |
+| `scripts/firebase-maint.mjs` | Database upkeep: publishes the rules, clears games untouched for 60 days. |
 | `fonts/` | Archivo (SIL Open Font License), Latin and Latin Extended, so the type is right offline and in the native app. |
-| `tests/` | Balance and play tests. See the top line of each file. `beta.js` guards every bug from the Dec 1 beta review; `fuzz.js` fuzzes the game loop. |
+| `tests/` | Balance and play tests. See the top line of each file. `beta.js` guards every bug from the Dec 1 beta review; `fuzz.js` fuzzes the game loop. `dbrules.js` checks the database rules on the Firebase emulator. |

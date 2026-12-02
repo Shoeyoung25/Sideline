@@ -1,0 +1,25 @@
+{
+  "name": "sideline",
+  "private": true,
+  "version": "1.0.0",
+  "description": "The Sideline iPhone app: the web game in a Capacitor shell. See APP.md.",
+  "scripts": {
+    "build": "node scripts/build-www.mjs",
+    "ios:sync": "node scripts/build-www.mjs && cap sync ios",
+    "art": "node scripts/app-art.js"
+  },
+  "dependencies": {
+    "@capacitor/app": "9.0.2",
+    "@capacitor/core": "9.0.0",
+    "@capacitor/haptics": "9.0.0",
+    "@capacitor/ios": "9.0.0",
+    "@capacitor/keyboard": "9.0.0",
+    "@capacitor/preferences": "9.0.2",
+    "@capacitor/share": "9.0.2",
+    "@capacitor/splash-screen": "9.0.2",
+    "@capacitor/status-bar": "9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.0.0"
+  }
+}

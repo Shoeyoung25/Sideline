@@ -6,7 +6,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
 async function page(b, reduce, vp) {
   const ctx = await b.newContext({ viewport: vp || { width: 390, height: 844 }, hasTouch: true, reducedMotion: reduce ? 'reduce' : 'no-preference' }), pg = await ctx.newPage(), errs = [];
   pg.on('pageerror', e => errs.push(String(e)));
-  await pg.route('**/*gstatic.com/firebasejs/**', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
+  await pg.route('**/vendor/firebase-*', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
   await pg.goto('http://localhost:8765/index.html'); await pg.waitForFunction('window.__sl');
   await pg.evaluate('localStorage.clear(); localStorage.setItem("sideline.sound","false")'); await pg.reload(); await pg.waitForFunction('window.__sl');
   return { pg, errs, ctx };

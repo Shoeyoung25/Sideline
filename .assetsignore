@@ -8,3 +8,9 @@ README.md
 SETUP.md
 database.rules.json
 node_modules
+
+# the iPhone app (its own project and the copy of the game it is built from), and database upkeep
+native
+scripts
+APP.md
+.gitignore

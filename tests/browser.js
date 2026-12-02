@@ -5,7 +5,7 @@ const { chromium } = require('playwright'), fs = require('fs');
 const OUT = process.argv[2] || '/tmp/shots'; fs.mkdirSync(OUT, { recursive: true });
 (async () => {
   const b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 390, height: 800 }, deviceScaleFactor: 2, reducedMotion: 'reduce' }), pg = await ctx.newPage(), errs = [];
-  pg.on('pageerror', e => errs.push(String(e))); await pg.route('**/*gstatic.com/firebasejs/**', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
+  pg.on('pageerror', e => errs.push(String(e))); await pg.route('**/vendor/firebase-*', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
   await pg.goto('http://localhost:8765/index.html'); await pg.waitForFunction('window.__sl'); await pg.evaluate('localStorage.clear()');
   const V = () => pg.evaluate('__sl.state().V'), wait = ms => pg.waitForTimeout(ms), shot = n => pg.screenshot({ path: OUT + '/' + n + '.png' });
   const plays = ['hpnr', 'pin', 'dnk', 'gng', 'post', 'iso', 'flare', 'horns'];

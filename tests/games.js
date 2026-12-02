@@ -18,7 +18,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, reducedMotion: 'reduce' }), pg = await ctx.newPage();
     await pg.exposeFunction('__fbGet', p => store[p] == null ? null : store[p]); await pg.exposeFunction('__fbSet', (p, v) => { store[p] = v; });
     pg.on('pageerror', e => errs.push(String(e)));
-    await pg.route('**/*gstatic.com/firebasejs/**', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: r.request().url().indexOf('app-compat') >= 0 ? FAKE : '' }));
+    await pg.route('**/vendor/firebase-*', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: r.request().url().indexOf('app-compat') >= 0 ? FAKE : '' }));
     await pg.goto('http://localhost:8765/index.html'); await pg.waitForFunction('window.__sl'); return pg;
   }
   const A = await page(), wait = (ms, pg) => (pg || A).waitForTimeout(ms), V = pg => (pg || A).evaluate('__sl.state().V'), J = (k, pg) => (pg || A).evaluate(k => JSON.parse(localStorage.getItem(k)), k);
