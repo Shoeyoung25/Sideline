@@ -221,6 +221,9 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
 .icons { display: flex; justify-content: center; gap: 2px; flex-wrap: wrap; } .home .btn.plain { color: rgba(255,253,248,.78); }
 /* the big moments */
 .fin { text-align: center; padding: 34px 0 6px; } .fin p { color: rgba(255,253,248,.85); margin: 14px auto 0; max-width: 300px; }
+.sheet .sec a { color: var(--ink); font-weight: 800; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+html.kb #overlay { padding-bottom: var(--kb, 0px); } /* the iPhone app's keyboard: a sheet rides above it (native.js) */
+.shareres { margin-top: 16px; } .shareres .btn.plain.sm { color: var(--white); min-height: 44px; padding: 8px 18px; gap: 7px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px rgba(255,253,248,.34); } .shareres .btn.plain.sm svg { width: 16px; height: 16px; } .fin p.sharemsg { margin-top: 8px; font-size: 12.5px; }
 .stamp { display: inline-block; max-width: 100%; font: 900 min(46px, 11vw)/1 var(--f); font-stretch: 122%; color: var(--white); -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; text-shadow: 0 6px 0 var(--ink); transform: rotate(-4deg); animation: slam 520ms var(--spring) backwards; padding: 0 8px; }
 .stamp.win { color: var(--go); font-size: min(58px, 13.6vw); } @keyframes slam { from { transform: rotate(-16deg) scale(2.4); opacity: 0; } }
 .bigsb { display: inline-flex; gap: 6px; background: var(--ink); border-radius: 22px; padding: 7px; margin-top: 20px; box-shadow: 0 6px 0 rgba(0,0,0,.3); } .bigsb div { min-width: 104px; border-radius: 16px; padding: 10px 8px 8px; color: var(--white); } .bigsb div.me { background: var(--white); color: var(--ink); }
@@ -367,7 +370,7 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
    (bypassing the cache) which build is current, reloads if this page is older, and loads the game files
    under that build's name so a stale copy can never be used. */
 (function () {
-  var BUILD = 'Dec 2 17:55'; window.SIDELINE_BUILD = BUILD;
+  var BUILD = 'Dec 2 18:20'; window.SIDELINE_BUILD = BUILD;
   // Every file downloads at once and still runs in order (async = false), and nothing blocks the first paint.
   // The friend-game library starts first, so it has run before app.js needs it.
   function add(src) { var s = document.createElement('script'); s.src = src; s.async = false; document.body.appendChild(s); }
@@ -385,7 +388,7 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
   // store.js runs first: in the iPhone app it copies back saved games iOS may have cleared, and the game waits for that.
   function load(v) {
     var q = '?v=' + encodeURIComponent(v), s = document.createElement('script'), go = false;
-    function rest() { if (go) return; go = true; ['data.js', 'engine.js', 'coach.js', 'board.js', 'learn.js', 'app.js'].forEach(function (f) { add(f + q); }); }
+    function rest() { if (go) return; go = true; ['native.js', 'data.js', 'engine.js', 'coach.js', 'board.js', 'learn.js', 'app.js'].forEach(function (f) { add(f + q); }); }
     s.src = 'store.js' + q; s.onload = function () { (window.SLStore ? window.SLStore.ready : Promise.resolve()).then(rest, rest); }; s.onerror = rest; document.body.appendChild(s);
   }
   window.sidelineLatest = function () { return Promise.race([fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { return String(j.v); }), new Promise(function (ok, no) { setTimeout(function () { no(new Error('slow')); }, 2500); })]); }; // a slow network never holds up the first screen

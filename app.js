@@ -38,7 +38,7 @@
   function sfx(kind, v) {
     if (!ls('sideline.sound', true)) return;
     try {
-      actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume();
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state !== 'running') actx.resume(); // iPhones leave it 'interrupted', not 'suspended', after a call or the app going to the background
       var t = actx.currentTime, out = actx.destination;
       var tone = function (f, at, dur, type, vol, f2) { var o = actx.createOscillator(), g = actx.createGain(); o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t + at); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + at + dur); g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(vol || 0.1, t + at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + at + dur); o.connect(g); g.connect(out); o.start(t + at); o.stop(t + at + dur + 0.03); };
       var hiss = function (at, dur, type, freq, vol, q) { var n = Math.floor(actx.sampleRate * dur), buf = actx.createBuffer(1, n, actx.sampleRate), d = buf.getChannelData(0); for (var i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; var src = actx.createBufferSource(), fl = actx.createBiquadFilter(), g = actx.createGain(); src.buffer = buf; fl.type = type; fl.frequency.value = freq; fl.Q.value = q || 0.8; g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(vol, t + at + dur * 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t + at + dur); src.connect(fl); fl.connect(g); g.connect(out); src.start(t + at); };
@@ -147,6 +147,7 @@
     people: SV + '<circle cx="8.5" cy="8" r="3"/><path d="M2.5 19c.6-3.4 3-5 6-5s5.400 1.600 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.200c3 .1 4.900 1.500 5.500 4.300"/></svg>',
     book: SV + '<rect x="3" y="5" width="7" height="10" rx="1.500"/><rect x="8.500" y="7" width="7" height="10" rx="1.500" fill="#151b2b"/><rect x="14" y="9" width="7" height="10" rx="1.500" fill="#151b2b"/></svg>', swap: SV + '<path d="M4 9h13l-3.500-3.500M20 15H7l3.500 3.500"/></svg>', shield: SV + '<path d="M12 3l8 3v6c0 4.500-3.200 7.800-8 9-4.800-1.200-8-4.500-8-9V6z"/></svg>', ff: SV + '<path d="M4 6l8 6-8 6zM13 6l8 6-8 6z" fill="currentColor"/></svg>', skip: SV + '<path d="M5 5l10 7-10 7z" fill="currentColor"/><path d="M19 5v14"/></svg>', again: SV + '<path d="M4 12a8 8 0 108-8H6"/><path d="M9 1L6 4l3 3"/></svg>',
     pencil: SV + '<path d="M4 20l1-4.500L16.500 4a2.100 2.100 0 013 3L8 18.500z"/><path d="M14.500 6l3 3"/></svg>', flag: SV + '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5" fill="currentColor" fill-opacity=".25"/></svg>', hoop: SV + '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3 3 3 9.800 0 12.800M18.400 5.600c-3 3-3 9.800 0 12.800"/></svg>', plus: SV + '<path d="M12 5v14M5 12h14"/></svg>', dots: SV + '<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg>',
+    share: SV + '<path d="M12 15V3"/><path d="M7.5 7.5L12 3l4.5 4.5"/><path d="M8 10H6a2 2 0 00-2 2v7a2 2 0 002 2h12a2 2 0 002-2v-7a2 2 0 00-2-2h-2"/></svg>',
     list: SV + '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/></svg>' };
   var NOTE = { cut: '<svg viewBox="0 0 44 20" fill="none" stroke="#151b2b" stroke-width="2.4" stroke-linecap="round"><path d="M3 10h30"/><path d="M41 10l-9-5v10z" fill="#151b2b" stroke="none"/></svg>',
     scr: '<svg viewBox="0 0 44 20" fill="none" stroke="#151b2b" stroke-width="2.4" stroke-linecap="round"><path d="M3 10h34"/><path d="M38 3v14" stroke-width="3"/></svg>',
@@ -229,6 +230,7 @@
       h('p', { text: 'Then both calls play out on the board. You watch, you learn what they do, you adjust.' }),
       h('.sec', h('h3', { text: 'Reading the board' }), ln('cut', 'Solid line: a player cuts.'), ln('pass', 'Dashed line: a pass.'), ln('drv', 'Zigzag: he dribbles.'), ln('scr', 'Flat end: he sets a screen.')),
       h('.sec', h('h3', { text: 'Defenses' }), C.SCHEMES.map(function (s) { return h('p', h('b', { text: s.name + '. ' }), s.note); })),
+      h('.sec', h('h3', { text: 'Privacy' }), h('p', 'No accounts, no ads, no tracking. Your games stay on this phone; a game with a friend is kept on the game server under its code. ', h('a', { href: HOME_URL + 'privacy.html', target: '_blank', rel: 'noopener', text: 'Privacy policy' }))),
       h('.row', { style: 'margin-top:14px' }, btn('Lessons', function () { closeSheet(true); go('learn'); }), btn('Got it', function () { closeSheet(); })));
   }
   function strokeOn(c, pts, kind) { // small sample of each notation mark
@@ -781,7 +783,8 @@
     var a = G.score[ME], b = G.score[1 - ME], won = a > b && !G.ended; hudGame(hud, G.ended ? 'Ended early' : 'Final', null, G.ended ? (G.mode === 'friend' ? 'Game ' + net.code : 'vs CPU') : null);
     if (!ui.finalSfx) { ui.finalSfx = 1; sfx('buzzer'); if (!G.ended) { setTimeout(function () { sfx(won ? 'win' : a === b ? 'good' : 'bad'); }, 650); if (won) confetti(); } say((G.ended ? 'Game ended. ' : won ? 'You win. ' : a === b ? 'Tied. ' : 'You lose. ') + 'You ' + a + ', ' + who(1 - ME) + ' ' + b + '.'); }
     add(sc, h('.fin', h('h1.stamp' + (won ? '.win' : ''), { text: G.ended ? 'Ended early' : won ? 'You win' : a === b ? 'Tied' : 'You lose' }), h('.bigsb', h('div.me', h('small', { text: 'You' }), h('b', { text: a })), h('div', h('small', { text: who(1 - ME) }), h('b', { text: b }))),
-      G.ended ? h('p', { text: (G.ended.by === ME ? 'You ended this game' : 'The other coach ended this game') + (G.hist.length ? ' after ' + G.hist.length + ' trip' + (G.hist.length === 1 ? '' : 's') + '.' : ' before tip-off.') }) : null, tripStrip(tripsOf(G, ME), who(1 - ME))));
+      G.ended ? h('p', { text: (G.ended.by === ME ? 'You ended this game' : 'The other coach ended this game') + (G.hist.length ? ' after ' + G.hist.length + ' trip' + (G.hist.length === 1 ? '' : 's') + '.' : ' before tip-off.') }) : null, tripStrip(tripsOf(G, ME), who(1 - ME)),
+      G.ended || G.mode === 'learn' ? null : h('div.shareres', (function () { var sb = btn('Share result', function () { buzz(); shareResult(a, b); }, '.plain.sm'); sb.insertBefore(svg(ICON.share), sb.firstChild); return sb; })(), ui.shareMsg ? h('p.sharemsg', { text: ui.shareMsg, role: 'status' }) : null)));
     // the box score
     if (G.teams && G.hist.length) [ME, 1 - ME].forEach(function (t) { add(sc, h('.sec', h('h3', { text: t === ME ? 'Your box score' : who(1 - ME) + ' box score' }), boxTable(boxRows(G, t)))); });
     add(sc, coachReport());
@@ -789,6 +792,11 @@
     foot(btn('Home', function () { ui.finalSfx = 0; if (G.mode === 'learn') { G = null; go('home'); } else leave(); }, '.side'), G.mode === 'cpu' ? btn('New game', function () { ui.finalSfx = 0; G = null; go('setup'); }, '.go') : G.mode === 'friend' ? btn('New game', function () { ui.finalSfx = 0; leave(); go('friend'); }, '.go') : btn('Lessons', function () { ui.finalSfx = 0; G = null; go('learn'); }, '.go'));
   };
 
+  function shareResult(a, b) { // the final score as a line of text for a message: no names, no game code
+    var opp = G.mode === 'friend' ? 'a friend' : G.real ? 'the ' + C.TEAMNAME[G.real[1 - ME]] : 'the computer', mine = G.real ? ' with the ' + C.TEAMNAME[G.real[ME]] : '';
+    var txt = (a > b ? 'I beat ' + opp + ' ' + a + '-' + b : a === b ? 'I tied ' + opp + ' ' + a + '-' + b : opp.charAt(0).toUpperCase() + opp.slice(1) + ' beat me ' + b + '-' + a) + mine + ' in Sideline. Draw the play, beat the defense.';
+    shareOut(txt, HOME_URL, function (m) { ui.shareMsg = m; render(); setTimeout(function () { if (ui.shareMsg === m) { ui.shareMsg = ''; if (V === 'final') render(); } }, 4000); });
+  }
   // the box score: points, rebounds, assists, steals and blocks for each player, added up from every trip's own box
   function boxRows(g, t) {
     var tot = [0, 1, 2, 3, 4].map(function () { return [0, 0, 0, 0, 0]; });
@@ -940,8 +948,12 @@
   }
   function share(txt) {
     var url = (/^https?:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname) ? location.origin + location.pathname : HOME_URL) + '?g=' + net.code; // inside the native app the page lives at capacitor://localhost, which a friend cannot open
-    if (navigator.share) { navigator.share({ title: 'Sideline', text: txt, url: url }).catch(function () { /* closed */ }); return; }
-    try { navigator.clipboard.writeText(txt + ' ' + url); ui.err = 'Link copied. Paste it into a message.'; } catch (e) { ui.err = 'Send them this link: ' + url; } render();
+    shareOut(txt, url, function (m) { ui.err = m; render(); });
+  }
+  // the phone's own share sheet (the app's, or the browser's); with neither, the link is copied
+  function shareOut(txt, url, tell) {
+    var nt = window.SLNative, p = nt ? nt.share({ title: 'Sideline', text: txt, url: url }) : navigator.share ? navigator.share({ title: 'Sideline', text: txt, url: url }).then(function () { return true; }, function (e) { return !(e && e.name !== 'AbortError'); }) : Promise.resolve(false);
+    p.then(function (ok) { if (ok) return; var all = txt + ' ' + url; try { navigator.clipboard.writeText(all).then(function () { tell('Copied. Paste it into a message.'); }, function () { tell('Send this: ' + all); }); } catch (e) { tell('Send this: ' + all); } });
   }
   VIEWS.lobby = function (sc, hud) {
     add(hud, backBtn(function () { leave(); }), h('.ttl', { text: 'Game with a friend' }));
@@ -1054,4 +1066,17 @@
   var gq = (location.search.match(/[?&]g=([A-Za-z]{4,6})/) || [])[1];
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (V !== 'watch' && V !== 'draw') render(); });
   if (gq) netOpen(gq, false); else { render(true); if (window.sidelineFb) setTimeout(function () { window.sidelineFb(); }, 1200); }
+
+  // ---------- the native app: launch screen, coming back to the app, links into a game (native.js; all no-ops on the website) ----------
+  var NT = window.SLNative;
+  if (NT) {
+    requestAnimationFrame(function () { requestAnimationFrame(NT.hideSplash); }); // after the first screen has painted
+    NT.onResume(function (away) {
+      if (actx && actx.state !== 'running') { try { actx.close(); } catch (e) { /* gone */ } actx = null; } // a context the phone interrupted can stay silent for good: start a fresh one on the next sound
+      if (away < 4000) return;
+      if (net.ref) { var d0 = db(); if (d0) { try { d0.goOffline(); d0.goOnline(); } catch (e) { /* it reconnects on its own */ } } } // the phone dropped the socket while away: reconnect now, not after the library's back-off
+      if (V === 'home' || V === 'games' || V === 'friend') { ui.peekAt = 0; peek(); } // whose move it is may have changed while away
+    });
+    NT.onGameLink(function (code) { if (net.code === code && net.ref) return; if (G && G.mode === 'cpu' && G.phase !== 'final') saveCpu(); if (net.ref) netClose(); G = null; ui.err = ''; netOpen(code, false); });
+  }
 })();

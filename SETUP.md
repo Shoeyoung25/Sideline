@@ -40,4 +40,6 @@ written, nobody can list the games or delete one, and nothing else can be stored
 | `native/` | The iPhone app (Capacitor). See APP.md. |
 | `scripts/firebase-maint.mjs` | Database upkeep: publishes the rules, clears games untouched for 60 days. |
 | `fonts/` | Archivo (SIL Open Font License), Latin and Latin Extended, so the type is right offline and in the native app. |
+| `native.js` | The iPhone app's native touches through Capacitor plugins: launch screen, status bar, haptics, share sheet, coming back to the app, the keyboard, `sideline://` links. Every call falls back to the web, so the website runs it unchanged. `tests/native.js` checks it. |
+| `privacy.html` | The privacy policy, for App Store Connect and linked from How it works: https://sideline-dys.pages.dev/privacy.html |
 | `tests/` | Balance and play tests. See the top line of each file. `beta.js` guards every bug from the Dec 1 beta review; `fuzz.js` fuzzes the game loop. `dbrules.js` checks the database rules on the Firebase emulator. |
