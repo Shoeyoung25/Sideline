@@ -284,6 +284,7 @@ html.kb #overlay { padding-bottom: var(--kb, 0px); } /* the iPhone app's keyboar
   #screen.scene > .dock > .seg, #screen.scene > .dock > .hint, #screen.scene > .dock > .dkrow { flex-shrink: 0; } /* the play cards give way; the calls and their words never squash into each other */
   #screen.scene > .dock { flex: 0 0 min(380px, 46%); max-width: 400px; margin: 0; border-radius: 24px 0 0 0; overflow-y: auto; justify-content: flex-start; box-shadow: -5px 0 0 rgba(0,0,0,.2); }
   #screen.scene.enter > .dock { animation: fade var(--slow) var(--ease) backwards; }
+  #screen.scene > .dock > .btn.go { position: sticky; bottom: 6px; z-index: 1; flex-shrink: 0; min-height: 50px; } /* a short phone held sideways: the main button stays in view while the tray scrolls under it */
   body:has(#screen.scene) .foot > div { max-width: 980px; }
   body:has(#screen.scene .dock.scroll) .foot > div { margin-right: 0; width: min(400px, 46%); border-radius: 24px 0 0 0; }
   /* home: the wordmark and its court on the left, the menu on the right */
@@ -370,7 +371,7 @@ html.kb #overlay { padding-bottom: var(--kb, 0px); } /* the iPhone app's keyboar
    (bypassing the cache) which build is current, reloads if this page is older, and loads the game files
    under that build's name so a stale copy can never be used. */
 (function () {
-  var BUILD = 'Dec 2 18:20'; window.SIDELINE_BUILD = BUILD;
+  var BUILD = 'Dec 2 18:40'; window.SIDELINE_BUILD = BUILD;
   // Every file downloads at once and still runs in order (async = false), and nothing blocks the first paint.
   // The friend-game library starts first, so it has run before app.js needs it.
   function add(src) { var s = document.createElement('script'); s.src = src; s.async = false; document.body.appendChild(s); }
