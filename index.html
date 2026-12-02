@@ -367,7 +367,7 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
    (bypassing the cache) which build is current, reloads if this page is older, and loads the game files
    under that build's name so a stale copy can never be used. */
 (function () {
-  var BUILD = 'Dec 2 00:43'; window.SIDELINE_BUILD = BUILD;
+  var BUILD = 'Dec 2 17:50'; window.SIDELINE_BUILD = BUILD;
   // Every file downloads at once and still runs in order (async = false), and nothing blocks the first paint.
   // The friend-game library starts first, so it has run before app.js needs it.
   function add(src) { var s = document.createElement('script'); s.src = src; s.async = false; document.body.appendChild(s); }
@@ -382,7 +382,12 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
       new Promise(function (ok) { setTimeout(function () { ok(false); }, 12000); })]).catch(function () { return false; }).then(function (ok) { if (!ok) fbP = null; return ok; });
     return fbP;
   };
-  function load(v) { ['data.js', 'engine.js', 'coach.js', 'board.js', 'learn.js', 'app.js'].forEach(function (f) { add(f + '?v=' + encodeURIComponent(v)); }); }
+  // store.js runs first: in the iPhone app it copies back saved games iOS may have cleared, and the game waits for that.
+  function load(v) {
+    var q = '?v=' + encodeURIComponent(v), s = document.createElement('script'), go = false;
+    function rest() { if (go) return; go = true; ['data.js', 'engine.js', 'coach.js', 'board.js', 'learn.js', 'app.js'].forEach(function (f) { add(f + q); }); }
+    s.src = 'store.js' + q; s.onload = function () { (window.SLStore ? window.SLStore.ready : Promise.resolve()).then(rest, rest); }; s.onerror = rest; document.body.appendChild(s);
+  }
   window.sidelineLatest = function () { return Promise.race([fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { return String(j.v); }), new Promise(function (ok, no) { setTimeout(function () { no(new Error('slow')); }, 2500); })]); }; // a slow network never holds up the first screen
   window.sidelineReload = function (v) { var g = (location.search.match(/[?&]g=([A-Za-z0-9]{4,8})/) || [])[1]; location.replace(location.pathname + '?v=' + encodeURIComponent(v) + (g ? '&g=' + g : '')); };
   var asked = (location.search.match(/[?&]v=([^&]+)/) || [])[1];

@@ -126,10 +126,11 @@
   // ---------- the coach's note: one bubble and one ring, outside the app so a sheet never hides or blocks them ----------
   BB.Learn = function (api) {
     var cur = null, box = null, ring = null, voice = null, timer = 0, queued = 0, KEEP = ['sl2.ofree', 'sl2.fb'];
-    function ls(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
-    function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage off: the lesson still runs */ } }
-    function raw(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
-    function rawSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* off */ } }
+    var ST = window.SLStore; // store.js: storage off or full never stops a lesson
+    function ls(k, d) { return ST.get(k, d); }
+    function lsSet(k, v) { ST.set(k, v); }
+    function raw(k) { return ST.raw(k); }
+    function rawSet(k, v) { ST.rawSet(k, v); }
     function doneMap() { var o = ls('sl2.learn', {}); return o && typeof o === 'object' ? o : {}; }
     var q = {
       V: function () { return api.V(); },

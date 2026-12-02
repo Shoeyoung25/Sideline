@@ -28,6 +28,7 @@ After that, only `rooms/t-<code>/g` can be read or written, and only as text.
 |---|---|
 | `data.js` | Players: season stats and 2K27 attributes, reduced to nine ratings and up to two traits each. Playbook. |
 | `learn.js` | The lessons: each step of each walk-through, and the coach's note that points at the real screen. |
+| `store.js` | Everything kept on the phone: one place reads and writes saved games, plays and settings. It upgrades saves from older versions at launch, drops damaged ones, matches saved games to a changed player list by name, and in the iPhone app copies every write to the app's own storage. `tests/store.js` guards it. |
 | `engine.js` | Plays one possession on a court. No screen code. |
 | `coach.js` | Turns calls into engine plans, the computer coach, the auction. No screen code. |
 | `board.js` | Everything drawn on a canvas: court, magnets, notation, playback, the drawing tool. |

@@ -24,8 +24,10 @@
   function say(t) { var el = document.getElementById('say'); if (!el) return; el.textContent = ''; setTimeout(function () { el.textContent = t; }, 60); }
   function add1(el, c) { if (c == null || c === false) return; if (Array.isArray(c)) { c.forEach(function (x) { add1(el, x); }); return; } el.appendChild(c.nodeType ? c : document.createTextNode(String(c))); }
   function add(el) { for (var i = 1; i < arguments.length; i++) add1(el, arguments[i]); }
-  function ls(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
-  function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage full or off: the game still runs */ } }
+  // everything kept on this phone goes through store.js: it upgrades old saves and drops damaged ones before the first screen
+  var ST = window.SLStore; ST.migrate(BB);
+  function ls(k, d) { return ST.get(k, d); }
+  function lsSet(k, v) { return ST.set(k, v); } // false when storage is full or off: the game still runs
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function tag(id) { return C.P(id).tag; }
 
@@ -304,11 +306,7 @@
   // ---------- your games: computer games still going (several at once) and the history of finished ones, all on this phone ----------
   var MAXCPU = 10, MAXLOG = 60, MAXTURNS = 20;
   function cpuGames() {
-    var L = ls('sl2.games', null);
-    if (!Array.isArray(L)) { // first open after the update: the one game the old version kept carries over
-      L = []; var old = ls('sl2.game', null); if (old && old.phase && old.phase !== 'final') { old.gid = old.gid || 'c' + Date.now().toString(36); old.at = old.at || Date.now(); old.mode = 'cpu'; L.push(old); }
-      lsSet('sl2.games', L); lsSet('sl2.game', null);
-    }
+    var L = ls('sl2.games', []); if (!Array.isArray(L)) L = []; // (saves from older versions were upgraded by store.js at launch)
     return L.filter(function (g) { return g && g.gid && g.phase; }).sort(function (a, b) { return (b.up || b.at || 0) - (a.up || a.at || 0); });
   }
   function saveCpu() {
@@ -316,7 +314,11 @@
     var L = cpuGames().filter(function (g) { return g.gid !== G.gid; });
     if (G.phase === 'final') logGame(G, 0); else L.unshift(G); // (logGame keeps only the summary, never the replay)
     while (L.length > MAXCPU) logGame(endIt(L.pop()), 0); // too many going at once: the oldest is ended and kept in the history, never lost
-    lsSet('sl2.games', L);
+    ST.stamp(G, BB); // the names behind the player ids, so a later version with a different player list can still open it
+    if (lsSet('sl2.games', L)) return;
+    // storage full: unwatched replays of the other games go first (they open at the call instead), then old box scores
+    L.forEach(function (g) { if (g !== G) delete g.unseen; }); if (lsSet('sl2.games', L)) return;
+    lsSet('sl2.log', history().slice(0, 20)); lsSet('sl2.games', L);
   }
   function endIt(g) { g.phase = 'final'; g.ended = g.ended || { by: 0 }; return g; }
   function dropCpu(gid) { lsSet('sl2.games', cpuGames().filter(function (g) { return g.gid !== gid; })); }
@@ -837,6 +839,8 @@
   // ---------- a game with a friend: one shared record, each coach adds his call to it ----------
   var FB = { apiKey: 'AIzaSyASIwaxJLMKH_OrkbPwFTeAykEgccJzNZ8', authDomain: 'sideline-ba3b3.firebaseapp.com', databaseURL: 'https://sideline-ba3b3-default-rtdb.firebaseio.com', projectId: 'sideline-ba3b3', storageBucket: 'sideline-ba3b3.firebasestorage.app', messagingSenderId: '124150828119', appId: '1:124150828119:web:7baa6af5b83980fe492712' };
   var DOCV = 3, HOME_URL = 'https://sideline-dys.pages.dev/';
+  // a friend game can only be played on the same player list: ids are positions in it (games from before the signature are let in)
+  function docOk(d) { return !!d && d.v === DOCV && (!d.rs || d.rs === ST.sig(BB)); }
   function db() { var fb = window.firebase; if (!fb || typeof fb.database !== 'function') return null; try { if (!(fb.apps && fb.apps.length)) fb.initializeApp(FB); return fb.database(); } catch (e) { return null; } }
   // the friend-game library loads after the game is up: anything that needs the server waits for it once, then goes on
   function needDb(tried, retry) { if (tried || db() || !window.sidelineFb) return false; window.sidelineFb().then(function () { retry(); }); return true; }
@@ -847,7 +851,7 @@
   function seen() { return ls('sl2.seen.' + net.code, {}); }
   function markSeen(k, v) { var s = seen(); s[k] = v; lsSet('sl2.seen.' + net.code, s); }
   function docStatus(d, me) {
-    if (!d || d.v !== DOCV) return { txt: 'Made on an older version', go: false, dead: true }; var g = d.G, sc = g.teams ? [g.score[me], g.score[1 - me]] : null;
+    if (!docOk(d)) return { txt: 'Made on an older version', go: false, dead: true }; var g = d.G, sc = g.teams ? [g.score[me], g.score[1 - me]] : null;
     if (g.ended) return { txt: g.ended.by === me ? 'You ended it' : 'They ended it', go: false, fin: true, sc: sc };
     if (!g.joined) return { txt: 'Waiting for them to join', go: false, lobby: true };
     if (g.phase === 'final') return { txt: 'Final: watch the end', go: false, fin: true, sc: sc };
@@ -881,7 +885,7 @@
     var ref = refOf(code); if (!ref) { ui.err = 'Could not reach the game server. Check your connection.'; render(); return; }
     var seed = Math.floor(Math.random() * 1e9) + 1, g = newGame('friend', n, 0, seed); g.joined = false;
     if (teams === 'deal') { g.deal = true; g.teams = C.deal(seed); g.phase = 'play'; } else g.auc = C.aucNew(seed); // dealt teams skip the auction: The teams comes up as soon as the other coach joins
-    var doc = JSON.stringify({ v: DOCV, rev: 1, G: g, pend: [null, null], rep: null });
+    var doc = JSON.stringify({ v: DOCV, rs: ST.sig(BB), rev: 1, G: g, pend: [null, null], rep: null });
     ref.transaction(function (cur) { if (cur == null) return doc; return; }, function (err, ok) {
       if (err) { ui.err = 'Could not reach the game server. Check your connection.'; render(); return; }
       if (!ok) { if ((tries || 0) < 4) netCreate(n, teams, (tries || 0) + 1, true); return; }
@@ -913,7 +917,7 @@
   // the shared record changed (or we finished watching something): work out which screen this coach belongs on
   function onDoc(d, force) {
     if (!d) return;
-    if (d.v !== DOCV) { ui.err = 'This game was started on a different version of Sideline.'; netClose(); go('friend'); return; }
+    if (!docOk(d)) { ui.err = 'This game was started on a different version of Sideline.'; netClose(); go('friend'); return; }
     if (!force && (V === 'watch' || V === 'draw' || V === 'reveal' || V === 'teams' || $('#overlay').classList.contains('show'))) { net.hold = d; net.doc = d; return; }
     net.doc = d; net.pend = d.pend || [null, null]; net.rep = d.rep; net.busy = false; net.hold = null;
     var g = d.G, s = seen(), was = G; G = g; G.mode = 'friend';
@@ -1032,7 +1036,7 @@
     lock: function () { lockBids(); }, pick: function (pid) { ui.pid = pid; render(); }, run: function () { submitOff(); }, setDef: function (c) { ui.call = c; submitDef(); }, next: function () { var a = ui.after; ui.after = null; if (a) a(); }, open: netOpen, create: netCreate };
   var tut = BB.Learn({ V: function () { return V; }, G: function () { return G; }, ui: ui, go: go, render: function () { render(); }, $: $, setup: practice, begin: function (id) { tut.start(id); },
     sheetOpen: function () { return $('#overlay').classList.contains('show'); }, cleanup: function () { dropTmpPlays(); if (ui.pid && !myPlays().concat(C.PLAYS).some(function (p) { return p.id === ui.pid; })) ui.pid = null; } });
-  dropTmpPlays(); lsSet('sideline.prog', null); // a lesson cut short by closing the app, and the old tour's stars
+  dropTmpPlays(); // a lesson cut short by closing the app
   // Back (the browser's, or Android's inside the native app) works like the in-app Back: it closes a sheet, or goes up one screen.
   // One extra history entry is kept under every screen but Home, so Back never drops out of the game by surprise.
   var trap = false;

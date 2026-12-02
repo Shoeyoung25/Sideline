@@ -110,14 +110,15 @@ let fails = 0; function ok(c, msg) { console.log((c ? 'ok   ' : 'FAIL ') + msg);
     await ctx.close();
   }
   // 8. The result card: a turnover is not graded by an earlier shot; AND ONE only when the free throw went in
+  // (the made-shot cases name a shooter: when the real trip was a turnover it had none, which crashed the fixture, not the game)
   {
     const { pg, ctx } = await page();
     await dealt(pg); await toOff(pg); await pg.getByRole('button', { name: 'Run it' }).click(); await pg.waitForTimeout(200);
     await pg.evaluate('(function(){var r=__sl.ui.rep.res; r.type="to"; r.label="Steal"; r.pts=0; r.shot=r.shot||{type:"three",op:95,d1:7,by:""}; __sl.go("watch")})()'); await pg.waitForTimeout(150); await pg.evaluate('__sl.skip()'); await pg.waitForTimeout(150);
     ok(await pg.locator('.result .track').count() === 0, 'a turnover shows no openness meter');
-    await pg.evaluate('(function(){var r=__sl.ui.rep.res; r.type="make"; r.label=""; r.pts=2; r.shot={type:"rim",op:20,d1:2,by:"X",and1:true,ftm:0,foul:true,pts:2}; __sl.go("watch")})()'); await pg.waitForTimeout(150); await pg.evaluate('__sl.skip()'); await pg.waitForTimeout(150);
+    await pg.evaluate('(function(){var r=__sl.ui.rep.res; if(!(r.who>=0))r.who=0; r.type="make"; r.label=""; r.pts=2; r.shot={type:"rim",op:20,d1:2,by:"X",and1:true,ftm:0,foul:true,pts:2}; __sl.go("watch")})()'); await pg.waitForTimeout(150); await pg.evaluate('__sl.skip()'); await pg.waitForTimeout(150);
     ok(!/And one/i.test(await pg.locator('.scrawl').textContent()), 'a missed and-one free throw is not called AND ONE');
-    await pg.evaluate('(function(){var r=__sl.ui.rep.res; r.type="make"; r.pts=3; r.shot={type:"three",op:70,d1:5,by:"X"}; __sl.go("watch")})()'); await pg.waitForTimeout(150); await pg.evaluate('__sl.skip()'); await pg.waitForTimeout(150);
+    await pg.evaluate('(function(){var r=__sl.ui.rep.res; if(!(r.who>=0))r.who=0; r.type="make"; r.pts=3; r.shot={type:"three",op:70,d1:5,by:"X"}; __sl.go("watch")})()'); await pg.waitForTimeout(150); await pg.evaluate('__sl.skip()'); await pg.waitForTimeout(150);
     ok(await pg.locator('.result .trkl').count() === 1, 'the openness meter says what it measures');
     await ctx.close();
   }
