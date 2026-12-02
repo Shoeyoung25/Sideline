@@ -777,7 +777,7 @@
   }
   // the coach's report: what your calls earned (shot quality) next to what went in (shot making), so a result has a reason
   function coachReport() {
-    var LOOKN = ['Man (drop)', 'Man (show)', 'Man (trap)', 'Switch', '2-3 zone', '3-2 zone', '1-3-1 zone', 'Pressure'];
+    var LOOKN = ['Man (drop)', 'Man (hedge)', 'Man (trap)', 'Switch', '2-3 zone', '3-2 zone', '1-3-1 zone', 'Pressure', 'Man (stay)'];
     function side(t) { var L = G.hist.filter(function (x) { return x.off === t; }), n = L.length, pts = 0, xp = 0, to = 0, mix = { rim: 0, short: 0, mid: 0, three: 0, ft: 0 }; L.forEach(function (x) { pts += x.pts; xp += x.xp || 0; if (x.st === 'to') to++; if (mix[x.st] != null) mix[x.st]++; }); return { L: L, n: n, pts: pts, xp: xp, to: to, mix: mix }; }
     function f2(v) { return v.toFixed(2); }
     var me = side(ME), op = side(1 - ME); if (!me.n || !op.n) return null;

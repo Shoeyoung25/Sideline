@@ -64,8 +64,9 @@
   ];
   C.COVERS = [
     { id: 'drop', name: 'Drop', note: 'The screener\'s man drops back toward the rim. Protects the roll and the rim, but a handler who can shoot gets pull-ups, and a big who pops gets room.' },
-    { id: 'hedge', name: 'Show', note: 'The screener\'s man jumps out at the ball, then recovers. Takes away the pull-up, but the roller and the weak side are open for a beat.' },
-    { id: 'trap', name: 'Trap', note: 'Both defenders go at the ball. Gets it out of a star\'s hands and forces mistakes, but a good passer finds the four on three behind it.' }
+    { id: 'hedge', name: 'Hedge', note: 'The screener\'s man jumps out at the ball, then recovers. Takes away the pull-up, but the roller and the weak side are open for a beat.' },
+    { id: 'trap', name: 'Trap', note: 'Both defenders go at the ball. Gets it out of a star\'s hands and forces mistakes, but a good passer finds the four on three behind it.' },
+    { id: 'stay', name: 'Stay', note: 'Nobody leaves his man. The ball\'s defender fights over the screen alone and the screener\'s man sticks to the screener. No open shooters and no free roll, but the ball handler gets a step on a man chasing him.' }
   ];
   C.ZONES = [
     { id: 'z23', name: '2-3', note: 'Three along the baseline. The best rim protection and it smothers cuts. Softest against a pick and roll at the top and one on one drives.', spots: [[-9, 21], [9, 21], [-13, 9.5], [13, 9.5], [0, 8]] },
@@ -113,7 +114,7 @@
     return t;
   };
   // the eight looks the computer chooses between, and the coach's table is measured against
-  C.LOOKS = [{ sch: 'man', cover: 'drop' }, { sch: 'man', cover: 'hedge' }, { sch: 'man', cover: 'trap' }, { sch: 'switch' }, { sch: 'zone', zone: 'z23' }, { sch: 'zone', zone: 'z32' }, { sch: 'zone', zone: 'z131' }, { sch: 'press' }];
+  C.LOOKS = [{ sch: 'man', cover: 'drop' }, { sch: 'man', cover: 'hedge' }, { sch: 'man', cover: 'trap' }, { sch: 'switch' }, { sch: 'zone', zone: 'z23' }, { sch: 'zone', zone: 'z32' }, { sch: 'zone', zone: 'z131' }, { sch: 'press' }, { sch: 'man', cover: 'stay' }]; // stay came last, so the older eight keep their numbers in saved games
   C.lookOf = function (call) { for (var i = 0; i < C.LOOKS.length; i++) { var L = C.LOOKS[i]; if (L.sch === call.sch && (L.sch !== 'man' || L.cover === (call.cover || 'drop')) && (L.sch !== 'zone' || L.zone === (call.zone === 'box1' ? 'z23' : call.zone || 'z23'))) return i; } return 0; };
   // how well defender d can guard attacker o
   function cover(d, o) {
@@ -240,9 +241,9 @@
   // ---------- the computer coach ----------
   // lvl 0 easy, 1 normal, 2 hard. It never sees the call you are making now: only the rosters and what you have already done.
   // What each play is worth against each look, in points per possession. Measured with matrix.js (900 possessions a cell, random teams).
-  C.TABLE = { hpnr: [1.31, 1.28, 1.18, 1.33, 1.39, 1.37, 1.43, 1.09], ppop: [1.11, 1.14, 1.21, 1.12, 1.21, 1.26, 1.29, 1.00], horns: [1.28, 1.27, 1.16, 1.26, 1.38, 1.43, 1.37, 1.03], pin: [1.31, 1.31, 1.31, 1.09, 1.35, 1.17, 1.18, 1.06], flare: [1.16, 1.16, 1.16, 1.12, 1.27, 1.22, 1.18, 1.09], dho: [1.06, 0.98, 1.03, 1.16, 1.34, 1.29, 1.25, 0.94], weave: [1.14, 1.11, 1.11, 1.10, 1.38, 1.27, 1.22, 1.05], gng: [1.28, 1.28, 1.28, 1.28, 1.40, 1.35, 1.28, 1.37], back: [1.38, 1.38, 1.38, 1.39, 1.30, 1.39, 1.29, 1.28], post: [1.19, 1.19, 1.19, 1.20, 1.09, 1.17, 1.16, 1.16], iso: [1.07, 1.07, 1.07, 1.06, 1.39, 1.16, 1.25, 1.02], dnk: [1.29, 1.29, 1.29, 1.29, 1.39, 1.43, 1.28, 1.17] };
-  var KTAB = { pnr: [1.23, 1.23, 1.18, 1.24, 1.33, 1.35, 1.36, 1.04], screen: [1.23, 1.23, 1.23, 1.10, 1.31, 1.19, 1.18, 1.08], drive: [1.14, 1.11, 1.12, 1.15, 1.38, 1.29, 1.25, 1.04], cut: [1.33, 1.33, 1.33, 1.33, 1.35, 1.37, 1.29, 1.33], post: [1.19, 1.19, 1.19, 1.20, 1.09, 1.17, 1.16, 1.16] };
-  var BASE = [1.22, 1.21, 1.20, 1.20, 1.32, 1.29, 1.26, 1.10];
+  C.TABLE = { hpnr: [1.26, 1.35, 1.13, 1.33, 1.39, 1.37, 1.41, 1.07, 1.30], ppop: [1.09, 1.09, 1.23, 1.14, 1.26, 1.16, 1.24, 1.06, 1.23], horns: [1.20, 1.28, 1.21, 1.23, 1.43, 1.44, 1.36, 0.94, 1.38], pin: [1.33, 1.33, 1.33, 1.09, 1.32, 1.15, 1.18, 1.08, 1.33], flare: [1.13, 1.13, 1.13, 1.11, 1.27, 1.25, 1.19, 1.09, 1.13], dho: [1.18, 1.07, 1.02, 1.17, 1.41, 1.27, 1.25, 0.99, 1.13], weave: [1.13, 1.08, 1.11, 1.09, 1.37, 1.31, 1.23, 0.98, 1.12], gng: [1.30, 1.30, 1.30, 1.30, 1.40, 1.33, 1.27, 1.36, 1.30], back: [1.37, 1.37, 1.37, 1.37, 1.30, 1.34, 1.29, 1.30, 1.37], post: [1.23, 1.23, 1.23, 1.23, 1.09, 1.18, 1.17, 1.15, 1.23], iso: [1.09, 1.09, 1.09, 1.09, 1.29, 1.17, 1.17, 1.00, 1.09], dnk: [1.19, 1.19, 1.19, 1.18, 1.41, 1.32, 1.21, 1.11, 1.19] };
+  var KTAB = { pnr: [1.18, 1.24, 1.19, 1.23, 1.36, 1.32, 1.34, 1.02, 1.30], screen: [1.23, 1.23, 1.23, 1.10, 1.29, 1.20, 1.19, 1.08, 1.23], drive: [1.15, 1.11, 1.10, 1.13, 1.37, 1.27, 1.21, 1.02, 1.13], cut: [1.33, 1.33, 1.33, 1.33, 1.35, 1.33, 1.28, 1.33, 1.33], post: [1.23, 1.23, 1.23, 1.23, 1.09, 1.18, 1.17, 1.15, 1.23] };
+  var BASE = [1.21, 1.21, 1.20, 1.19, 1.33, 1.27, 1.25, 1.09, 1.23];
   // what kind of play a drawn play is, so the computer can react to it the way it reacts to the playbook
   C.kindOf = function (play) {
     if (C.KIND[play.id]) return C.KIND[play.id];
@@ -310,13 +311,14 @@
     for (k = 4; k <= 7; k++) exp[k] += 0.08; exp[7] += 0.1; /* full-court pressure for a whole trip is rarer still: it costs legs and fouls */ // a coach's habit: man to man is home, a zone or full pressure is a change-up (NBA teams play zone on only a few percent of possessions)
     exp[4] += zs; exp[6] += zs; exp[5] -= zs * 0.5; exp[3] += clamp(((hmax - hmin) - 8) * 0.01, -0.05, 0.08); exp[7] += clamp((avgH - 80) * 0.012, -0.07, 0.08);
     // scheme to personnel, the way a real staff picks its ball-screen coverage: drop off a handler who cannot punish it from mid-range
-    // or three, show against a downhill driver, trap the star who will not give it up, and stay home when the screener pops
+    // or three, show against a downhill driver, trap the star who will not give it up, and stay home with everyone against a team of shooters
     var hh = O[0]; O.forEach(function (p) { if (p.c.hdl + p.c.vis > hh.c.hdl + hh.c.vis) hh = p; });
     var bg2 = O.slice().sort(function (a, b) { return b.r.hgt - a.r.hgt; }).slice(0, 2), pop = Math.max(bg2[0].r.three, bg2[1].r.three), dbig = D.slice().sort(function (a, b) { return b.r.hgt - a.r.hgt; })[0];
     var pull = Math.max(hh.r.mid, hh.r.three), pw = 0.5 + odds.pnr; // the more ball screens they run, the more the coverage matters
     exp[0] += pw * (clamp((pull - 82) * 0.007, -0.05, 0.08) + clamp((pop - 76) * 0.004, -0.02, 0.05) - clamp((dbig.r.rim - 75) * 0.003, -0.03, 0.05));
     exp[1] += pw * (clamp((70 - dbig.r.spd) * 0.004, -0.03, 0.06) - clamp((hh.r.ins - 82) * 0.003, -0.02, 0.04));
     exp[2] += pw * (clamp((hh.c.vis - 84) * 0.007, -0.06, 0.07) - clamp((hh.r.ovr - 88) * 0.006, -0.03, 0.05));
+    exp[8] += pw * (clamp((Math.max(hh.c.hdl, hh.c.spd) - 84) * 0.005, -0.03, 0.05) - clamp((avgS - 79) * 0.005, -0.03, 0.04)); // stay home against a team of shooters; not against a handler who beats his man off the screen
     // do not become predictable: a look they have just seen, and scored on, is worth less the next time
     var own = (G.calls && G.calls[team]) || [], run = 0; if (own.length) { var li = C.lookOf(own[own.length - 1]); for (k = own.length - 1; k >= 0 && C.lookOf(own[k]) === li; k--) run++; var lastH = theirs[theirs.length - 1]; exp[li] += 0.035 * run + (lastH && lastH.pts ? 0.03 * lastH.pts : -0.02); }
     // pick by softmax: the best look most often, a close second sometimes, so a human cannot simply read the computer
@@ -363,7 +365,7 @@
       var fo = lastC && lastC.focus, ro0 = (C.ROLES[cd[0].id] || [])[0], lead = ro0 ? cd[1][ro0[0]] : -1; // do not run the play straight at the man they are taking away
       if (fo && fo.s === lead) v += fo.k === 'deny' ? (cd[0].id === 'back' ? 0.08 : -0.12) : fo.k === 'dbl' ? -0.06 : (ro0[2] === 'shooter' ? 0.03 : -0.03);
       mine.forEach(function (h, hi) { if (h.pid === cd[0].id) v -= 0.09; else if (C.KIND[h.pid] === C.KIND[cd[0].id]) v -= 0.05 * Math.pow(0.8, mine.length - 1 - hi); }); // a defense that has seen it is waiting for it: rotate the calls, and the kind of action too (the recent ones count most)
-      v += ({ pnr: 0.03, screen: 0.01, cut: -0.05 })[C.KIND[cd[0].id]] || 0; // a coach's habit, like man on defense: an NBA offense lives in the pick and roll, and a cut is a counter, not the whole playbook (cuts are about 6% of NBA plays)
+      v += ({ pnr: 0.03, screen: 0.01, drive: 0.04, cut: -0.05, post: -0.04 })[C.KIND[cd[0].id]] || 0; // a coach's habit, like man on defense: an NBA offense lives in the pick and roll, and a cut or a post-up is a counter, not the whole playbook (cuts are about 6% of NBA plays, post-ups about 5%, isolations and handoffs about 15%)
       v += (rand() - 0.5) * (lvl === 2 ? 0.1 : 0.3);
       if (v > bs) { bs = v; best = { base: cd[0], play: C.remap(cd[0], cd[1]), perm: cd[1], fb: fb }; }
     });

@@ -35,7 +35,9 @@ Check movement changes with screenshots (`tests/browser.js`) and the numbers wit
 ## Coverages and the low man (Dec 2)
 
 - Drop: the screener's man sits 6.5 to 9.5 ft from the rim toward the ball for 2.4 s, sliding in front of his roller. The handler gets pull-ups; a roller catch in front of him counts as tagged.
-- Show (hedge): 0.9 s up at the ball, then back. Trap: a double for 2.6 s. Switch: swap. Each says itself once a trip in the play by play.
+- Hedge: 0.9 s up at the ball, then back. Trap: a double for 2.6 s. Switch: swap. Stay: the ball's man fights over alone (stun 0.15, trails 0.35 s), the screener's man rides the screener goal side for 2.2 s (mode 'stay'), and no shooter's man helps until the ball is 12 ft from the rim. Each says itself once a trip in the play by play.
+- Help on a drive never comes from the strong side shooter (x2.4 cost), never from a man busy in a coverage, and not at all while a drop big already walls the lane. A tag on a roller holds through the pass (rotations run on the pass target while the ball is in the air) and lets go only when his own man is back goal side.
+- Jumpers: a stunned, trailing or behind defender loses at most 0.45 ft of effective distance (rear contests count). At the rim the old bonuses stand.
 - `tests/realism.js` checks the signatures: drop gives the handler mid-range, a trap takes the ball out of his hands, show and trap open the weak side, a switch seals the screener at the rim.
 - Low man (`E.LOWMAN`): a cutter or roller who lost his man on the way to the rim is an abandoned man, so the rotation logic sends the nearest free defender to tag him. `E.TAG` (0.35) is how much a waiting help defender takes off the read of a rim catch.
 

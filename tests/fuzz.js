@@ -31,7 +31,7 @@ function randPlay(r, id) {
   return { id, name: 'Fuzz ' + id, mine: true, setup, ball: rint(r, 5), beats, fin: pickOne(r, ['read', 'shoot', 'rim']) };
 }
 function randCall(r, G, team) {
-  const sch = pickOne(r, ['man', 'man', 'switch', 'zone', 'press']), call = { sch, cover: pickOne(r, ['drop', 'hedge', 'trap']), zone: pickOne(r, ['z23', 'z32', 'z131', 'box1']), match: [0, 1, 2, 3, 4].sort(() => r() - 0.5), focus: null };
+  const sch = pickOne(r, ['man', 'man', 'switch', 'zone', 'press']), call = { sch, cover: pickOne(r, ['drop', 'hedge', 'trap', 'stay']), zone: pickOne(r, ['z23', 'z32', 'z131', 'box1']), match: [0, 1, 2, 3, 4].sort(() => r() - 0.5), focus: null };
   if (r() < 0.4) call.focus = { k: pickOne(r, ['dbl', 'deny', 'sag']), s: rint(r, 5) };
   if (call.zone === 'box1') call.chase = rint(r, 5);
   if (r() < 0.3) { call.zsp = {}; call.zsp[call.zone] = (call.zone === 'box1' ? [0, 1, 2, 3, 4] : [0, 1, 2, 3, 4]).map(() => r() < 0.1 ? [NaN, 'x'] : randSpot(r)); }

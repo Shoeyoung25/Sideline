@@ -186,8 +186,9 @@
     var rim0 = type === 'rim', n1 = null, n2 = null, P1 = 0, P2 = 0, k, dd, sk, pr, q, beaten = false;
     for (k = 0; k < 5; k++) {
       q = defs[k]; dd = pd(q, p); if (closeBy) dd = Math.max(rim0 ? 0.9 : 1.3, dd - closeBy);
-      var st0 = q.stun > 0.15 ? 0.6 : q.trailUntil > this.t ? 0.5 * (rim0 ? 1 - 0.5 * bg(q, 'hfd') : 1) : 0;
-      if (d > 2.5 && (q.x - p.x) * (hp.x - p.x) + (q.y - p.y) * (hp.y - p.y) < 0) st0 += rim0 ? 1.0 : 0.6; // on the wrong side of the shooter: he can still reach, just not square up
+      var st0 = q.stun > 0.15 ? (rim0 ? 0.6 : 0.3) : q.trailUntil > this.t ? (rim0 ? 0.5 * (1 - 0.5 * bg(q, 'hfd')) : 0.25) : 0;
+      if (d > 2.5 && (q.x - p.x) * (hp.x - p.x) + (q.y - p.y) * (hp.y - p.y) < 0) st0 += rim0 ? 1.0 : 0.3; // on the wrong side of the shooter: he can still reach, just not square up
+      if (!rim0) st0 = Math.min(st0, 0.45); // a jumper is contested from behind too: the man chasing over the screen gets a hand up from the side or the back, it just bothers it a little less
       var reach = clamp((q.r.hgt - r.hgt) * 0.04 + ((q.r.vert || 75) - 75) * 0.02, -0.6, 0.9); // feet of extra reach: a taller, bouncier man gets there from farther
       if (rim0) { sk = clamp(1 + ((q.r.rim * 0.65 + q.r.blk * 0.35) - 65) / 40 * 0.25 + (q.r.str - r.str) * 0.002, 0.6, 1.25); pr = clamp((5 + reach - dd - st0) / 3.2, 0, 1) * sk; }
       else { sk = clamp(1 + (q.r.pd - 65) / 40 * 0.3, 0.75, 1.2); pr = clamp((6 + reach - dd - st0) / 4.5, 0, 1) * sk; }
@@ -1254,31 +1255,38 @@
     }
     // help on a drive
     var helper = null;
-    if (H && H.driving && (d.help === 'help' || zone)) {
-      var gH = this.guardOf(H), hb = 20, u0 = unit(hp.x, hp.y, H.x, H.y), sx = hp.x + u0.x * 4.5, sy = hp.y + u0.y * 4.5;
-      for (j = 0; j < 5; j++) { var q1 = this.dp(j); if (q1 === gH || j === d.dblBy || q1.stun > 0 || d.roles[j] === 'home' || (!zone && d.deny[d.assign[j]])) continue; var m1 = zone ? null : this.op(d.assign[j]), d1 = dist(q1.x, q1.y, sx, sy) * (d.roles[j] === 'help' ? 0.55 : 1) * (m1 ? clamp(m1.r.three / 78, 0.75, 1.3) : 1); if (d1 < hb) { hb = d1; helper = q1; } }
+    var gH0 = H ? this.guardOf(H) : null, loose = H && !H.post && pd(H, hp) < 9.5 && gH0 && (gH0.trailUntil > t || gH0.stun > 0.15 || pd(gH0, hp) > pd(H, hp) + 1); // the ball in the paint with his man behind him: help comes whether or not he is still moving
+    if (H && (H.driving || loose) && (d.help === 'help' || zone)) {
+      var gH = gH0, hb = 20, u0 = unit(hp.x, hp.y, H.x, H.y), sx = hp.x + u0.x * 4.5, sy = hp.y + u0.y * 4.5;
+      var hH = w2h(off, H.x, H.y), dH = pd(H, hp), walled = false;
+      for (j = 0; j < 5 && !zone; j++) { var qw = this.dp(j); if (qw === gH || qw.stun > 0.1 || qw.trailUntil > t || !(qw.mode === 'drop' && qw.modeUntil > t)) continue; var dw = pd(qw, hp); if (dw < 10 && dw < dH - 2 && segDist(qw.x, qw.y, H.x, H.y, hp.x, hp.y) < 3.5) walled = true; } /* the big in the drop, already in the lane between the ball and the rim, is the first line: only the weak side low man steps in behind him, never a strong side shooter's man */
+      for (j = 0; j < 5; j++) { var q1 = this.dp(j); if (q1 === gH || j === d.dblBy || q1.stun > 0 || (q1.mode && q1.modeUntil > t) || d.roles[j] === 'home' || (!zone && d.deny[d.assign[j]])) continue; if (!zone && d.stayT > t && dH > 12 && this.op(d.assign[j]).r.three >= 72) continue; /* staying home: nobody leaves a shooter to help, until the ball is about to be a layup */ var m1 = zone ? null : this.op(d.assign[j]), d1 = dist(q1.x, q1.y, sx, sy) * (d.roles[j] === 'help' ? 0.55 : 1) * (m1 ? clamp(m1.r.three / 78, 0.75, 1.3) : 1);
+        if (m1 && m1.r.three >= 70 && pd(m1, hp) > 20) { var hm = w2h(off, m1.x, m1.y); if (hm.hx * hH.hx > 0 && Math.abs(hm.hx) > 8) { if (walled) continue; d1 *= 2.4; } } if (walled) d1 *= 1.5; /* never help off the strong side shooter, the corner above all: the help comes from the weak side, the low man */
+        if (d1 < hb) { hb = d1; helper = q1; } }
     }
     // rotations: when a defender leaves his man (to double, to help on a drive, or to hedge a ball screen), the nearest teammate who
     // can afford to rotates over: to the rim to tag a roller or cutter, or halfway to an open shooter. Defensive IQ decides how soon.
-    var rot = {}, abd = [];
-    if (H && !zone && !pressing && d.help === 'help') {
+    if (helper) d.lastHelp = { s: helper.slot, t: t };
+    var rot = {}, abd = [], Hr = H || (this.ball.fly && this.ball.fly.type === 'pass' ? this.P[this.ball.fly.to] : null); // while a pass is in the air the rotations hold: the tag stays on the roller the ball is thrown to
+    if (Hr && !zone && !pressing && d.help === 'help') {
       if (dt2 >= 0 && d.dblBy >= 0) abd.push([this.op(d.assign[d.dblBy]), d.dblBy]);
       if (helper) abd.push([this.op(d.assign[helper.slot]), helper.slot]);
       for (j = 0; j < 5; j++) { var Dh = this.dp(j); if (Dh.mode === 'hedge' && Dh.modeUntil > t) abd.push([this.op(d.assign[j]), j]); }
-      if (abd.length < 2 && E.LOWMAN) for (j = 0; j < 5; j++) { var Mc = this.op(j), Gc = this.guardOf(Mc); if (Mc === H || !Gc || pd(Mc, hp) > 12 || abd.some(function (x) { return x[0] === Mc; })) continue; var vin = (Mc.vx * (hp.x - Mc.x) + Mc.vy * (hp.y - Mc.y)) / (pd(Mc, hp) || 1); if ((Gc.reactUntil > t || Gc.stun > 0.15 || Gc.trailUntil > t || pd(Gc, Mc) > 5) && (vin > 4 || pd(Mc, hp) < 7)) abd.push([Mc, Gc.slot]); } // a cutter or roller who lost his man on the way to the rim: the low man steps in to tag him (and leaves his own man in the corner)
-      d.abT = d.abT || {}; var nowAb = {}, used = {}, gB = this.guardOf(H); if (gB) used[gB.slot] = 1; abd.forEach(function (x) { used[x[1]] = 1; });
+      if (abd.length < 2 && E.LOWMAN) for (j = 0; j < 5; j++) { var Mc = this.op(j), Gc = this.guardOf(Mc); if ((Mc === Hr && pd(Mc, hp) > 9) || !Gc || pd(Mc, hp) > 12 || abd.some(function (x) { return x[0] === Mc; })) continue; var vin = (Mc.vx * (hp.x - Mc.x) + Mc.vy * (hp.y - Mc.y)) / (pd(Mc, hp) || 1); if ((Gc.reactUntil > t || Gc.stun > 0.15 || Gc.trailUntil > t || pd(Gc, Mc) > 5 || pd(Gc, hp) > pd(Mc, hp) + 1.5) && (vin > 4 || pd(Mc, hp) < 7)) abd.push([Mc, Gc.slot]); } // a cutter or roller who lost his man on the way to the rim: the low man steps in to tag him (and leaves his own man in the corner)
+      d.abT = d.abT || {}; d.abL = d.abL || {}; var nowAb = {}, used = {}, gB = this.guardOf(Hr); if (gB) used[gB.slot] = 1; abd.forEach(function (x) { used[x[1]] = 1; });
       abd.slice(0, 2).forEach(function (x) {
-        var A = x[0]; if (!A || A === H || pd(self.dp(x[1]), A) < 6) return; nowAb[A.slot] = 1; if (d.abT[A.slot] == null) d.abT[A.slot] = t;
+        var A = x[0], Gx = self.dp(x[1]); if (!A || (A === Hr && pd(A, hp) > 9) || (pd(Gx, A) < 6 && pd(Gx, hp) < pd(A, hp) + 1)) return; /* his own man is back: between him and the rim, not trailing him in */ nowAb[A.slot] = 1; if (d.abT[A.slot] == null) d.abT[A.slot] = t; d.abL[A.slot] = t;
         var nearRim = pd(A, hp) < 11, R = null, rb = 1e9;
-        for (var jr = 0; jr < 5; jr++) { if (used[jr] || d.deny[d.assign[jr]] || d.roles[jr] === 'home') continue; var Dr = self.dp(jr), Mr = self.op(d.assign[jr]); if (Mr === H || Dr.stun > 0.2 || Dr.trailUntil > t || (Dr.mode && Dr.modeUntil > t)) continue; /* busy defenders (beaten, trailing, in a show) cannot rotate */ var sc = pd(Dr, A) * clamp(Mr.r.three / 78, 0.7, 1.3) * (pd(Mr, H) < 12 ? 1.6 : 1); if (sc < rb) { rb = sc; R = Dr; } }
+        for (var jr = 0; jr < 5; jr++) { if (used[jr] || d.deny[d.assign[jr]] || d.roles[jr] === 'home') continue; var Dr = self.dp(jr), Mr = self.op(d.assign[jr]); if (Mr === Hr || Dr.stun > 0.2 || Dr.trailUntil > t || (Dr.mode && Dr.modeUntil > t)) continue; /* busy defenders (beaten, trailing, in a show) cannot rotate */ var sc = pd(Dr, A) * clamp(Mr.r.three / 78, 0.7, 1.3) * (pd(Mr, Hr) < 12 ? 1.6 : 1); if (nearRim && Mr.r.three >= 70 && pd(Mr, hp) > 20) { var hr0 = w2h(off, Mr.x, Mr.y), hb0 = w2h(off, Hr.x, Hr.y); if (hr0.hx * hb0.hx > 0 && Math.abs(hr0.hx) > 8) sc *= 2.4; } /* the tag on the roller comes from the weak side: the strong side corner stays home */ if (sc < rb) { rb = sc; R = Dr; } }
+        var lh = d.lastHelp && t - d.lastHelp.t < 1 && !used[d.lastHelp.s] && nearRim ? self.dp(d.lastHelp.s) : null; if (lh && (lh.stun > 0.2 || pd(lh, A) > 7 || self.op(d.assign[lh.slot]) === Hr)) lh = null; if (lh) R = lh; /* the man who just helped on the drive is already in the paint: he stays on the roller the ball goes to */
         if (!R) return; used[R.slot] = 1;
-        var go = clamp((t - d.abT[A.slot] - (0.12 + (99 - R.r.diq) / 99 * 0.55) * (1 - 0.6 * self.famQ(R))) / 0.35, 0, 1); if (!go) return; // a defense that knows what is coming rotates sooner
+        var go = R === lh ? 1 : clamp((t - d.abT[A.slot] - (0.12 + (99 - R.r.diq) / 99 * 0.55) * (1 - 0.6 * self.famQ(R))) / 0.35, 0, 1); if (!go) return; // a defense that knows what is coming rotates sooner
         var Mr2 = self.op(d.assign[R.slot]), rx, ry, w;
-        if (nearRim) { var ua = unit(A.x, A.y, hp.x, hp.y); rx = A.x + ua.x * 2; ry = A.y + ua.y * 2; w = clamp(0.45 + (R.r.diq - 70) * 0.012, 0.25, 0.75); } // tag the roller or cutter
+        if (nearRim) { var ua = unit(A.x, A.y, hp.x, hp.y); rx = A.x + ua.x * 2; ry = A.y + ua.y * 2; w = clamp(0.75 + (R.r.diq - 70) * 0.008, 0.6, 0.9); } // tag the roller or cutter: all the way in, a body on him, then back out
         else { var sw = clamp(0.5 + (A.r.three - Mr2.r.three) / 60, 0.3, 0.7); rx = Mr2.x + (A.x - Mr2.x) * sw; ry = Mr2.y + (A.y - Mr2.y) * sw; w = clamp(0.25 + (R.r.diq - 70) * 0.01, 0.1, 0.5); } // the X-out: split the two men, leaning to the better shooter
         rot[R.slot] = { x: rx, y: ry, w: w * go };
       });
-      for (var ka in d.abT) if (!nowAb[ka]) delete d.abT[ka];
+      for (var ka in d.abT) if (!nowAb[ka] && !(t - (d.abL[ka] || -9) < 0.6)) delete d.abT[ka]; /* a man who is loose for a beat, then loose again (the show ends as he rolls), is the same rotation: the tag does not start over */
     } else if (d.abT) d.abT = {};
     // matchup zone: attackers nearest the ball get the nearest free perimeter defender, the biggest man stays home
     var zBall = -1, zMan = {};
@@ -1306,6 +1314,7 @@
       else if (D.trailUntil > t && H && !zone && this.op(d.assign[j]) === H) { u = unit(H.x, H.y, hp.x, hp.y); tx = H.x - u.x * 2.4 - u.y * 1.2; ty = H.y - u.y * 2.4 + u.x * 1.2; }
       else if (D.mode && D.modeUntil > t && H) {
         if (D.mode === 'drop') { u = unit(hp.x, hp.y, bx, by); var dl = clamp(u.l * 0.36, 6.5, 9.5); tx = hp.x + u.x * dl; ty = hp.y + u.y * dl; var Rm = this.op(d.assign[j]); if (Rm && Rm !== H && pd(Rm, hp) < dl + 3) { var ur = unit(hp.x, hp.y, Rm.x, Rm.y), rr = Math.max(3, ur.l - 2.2); tx = (tx + hp.x + ur.x * rr) / 2; ty = (ty + hp.y + ur.y * rr) / 2; } } // in the drop: back toward the rim, between the ball and the roller, about at the level of the free throw line
+        else if (D.mode === 'stay') { var Ms = this.op(d.assign[j]); u = unit(Ms.x, Ms.y, hp.x, hp.y); tx = Ms.x + u.x * 1.6; ty = Ms.y + u.y * 1.6; } // staying home: attached to the screener, between him and the rim, wherever he rolls or pops
         else { u = unit(H.x, H.y, hp.x, hp.y); tx = H.x + u.x * 2.2; ty = H.y + u.y * 2.2; }
       }
       else if (dt2 >= 0 && d.dblBy === j) { var X = this.op(dt2); u = unit(X.x, X.y, hp.x, hp.y); tx = X.x + u.x * 1.8 - u.y * 1.6; ty = X.y + u.y * 1.8 + u.x * 1.6; }
@@ -1364,8 +1373,9 @@
     else if (cov === 'drop') { D.stun = Math.max(D.stun, 0.3); if (D2) { D2.mode = 'drop'; D2.modeUntil = t + 2.4; } }
     else if (cov === 'hedge') { D.stun = Math.max(D.stun, 0.25); if (D2) { D2.mode = 'hedge'; D2.modeUntil = t + 0.9; } }
     else if (cov === 'trap') { D.stun = Math.max(D.stun, 0.2); d.dbl = { o: U.slot, until: t + 2.6 }; d.dblBy = D2 ? D2.slot : -1; }
+    else if (cov === 'stay') { D.stun = Math.max(D.stun, 0.15); D.trailUntil = Math.max(D.trailUntil, t + 0.35); if (D2) { D2.mode = 'stay'; D2.modeUntil = t + 2.2; } d.stayT = t + 2.5; } // stay: nobody leaves his man. The ball's man fights over the top alone and chases, the screener's man stays attached to the screener
     else D.stun = Math.max(D.stun, 0.28);
-    if (onBall && D2 && !d.covSaid && (cov === 'drop' || cov === 'hedge' || cov === 'trap')) { d.covSaid = true; this.ev(cov === 'drop' ? D2.name + ' drops back to protect the rim. ' + U.name + ' has room to pull up.' : cov === 'hedge' ? D2.name + ' shows high on ' + U.name + ' to slow him down, then has to get back to ' + S.name + '.' : D2.name + ' and ' + D.name + ' trap ' + U.name + '. Someone behind them is open for a moment.', 'i'); } // say the coverage once a trip, the way a broadcaster would
+    if (onBall && D2 && !d.covSaid && (cov === 'drop' || cov === 'hedge' || cov === 'trap' || cov === 'stay')) { d.covSaid = true; this.ev(cov === 'drop' ? D2.name + ' drops back to protect the rim. ' + U.name + ' has room to pull up.' : cov === 'hedge' ? D2.name + ' hedges out on ' + U.name + ' to slow him down, then has to get back to ' + S.name + '.' : cov === 'stay' ? D2.name + ' stays home with ' + S.name + '. ' + D.name + ' has to fight over the screen on his own.' : D2.name + ' and ' + D.name + ' trap ' + U.name + '. Someone behind them is open for a moment.', 'i'); } // say the coverage once a trip, the way a broadcaster would
     var fq = this.famQ(D, 'scr'); if (fq && this.rand2() < E.FAM * 2.4 * fq) { D.stun *= 0.5; if (onBall) D.overT = t + 1.6; else (d.lock = d.lock || {})[D.slot] = t + 2.2; if (!d.famSaid) { d.famSaid = true; this.ev(D.name + ' has seen screen after screen tonight and gets over the top of this one.', 'i'); } } // a family of actions they keep running: a smart defender sees the screen coming, as if his coach had pointed to it
   };
   // a defender who saw the screen coming (his coach pointed to it, or he has seen this action) gets over it: he loses far less
@@ -1591,7 +1601,7 @@
   };
 
   var E = { Sim: Sim, h2w: h2w, w2h: w2h, hoop: hoop, CW: CW, CL: CL, RIMY: RIMY, BADGE_IDS: BADGE_IDS, BADGE_BASE: 0.025, TO_K: 1.6, ZC: 0.008, ZRIM: 0.014, FREE: 0.05,
-    RIM0: 0.70, RIMC: 0.16, RIMK: 0.30, WALL: 0.3, TAG: 0.35, SHORT0: 0.47, MID0: 0.42, THREE0: 0.344, SKFADE: 0.9, SMOT: 0.04, CORNER: 0.085, CONTEST: 0.155, PULLUP: 0.3, FOUL_RIM: 0.34, AND1: 0.4, TEND: 0.9, HAB3: 0.15, HABM: 0.07, KICK: 0, PLAYB: 0.1, BREAK: 1.3, CONT: 1.1, STICK: 0.25, OGATE: 0.85, OSLOPE: 0.004, OFLOOR: 0.78,
+    RIM0: 0.70, RIMC: 0.16, RIMK: 0.30, WALL: 0.3, TAG: 0.35, SHORT0: 0.47, MID0: 0.42, THREE0: 0.344, SKFADE: 0.9, SMOT: 0.04, CORNER: 0.085, CONTEST: 0.155, PULLUP: 0.3, FOUL_RIM: 0.28, AND1: 0.4, TEND: 0.9, HAB3: 0.15, HABM: 0.07, KICK: 0, PLAYB: 0.1, BREAK: 1.3, CONT: 1.1, STICK: 0.25, OGATE: 0.85, OSLOPE: 0.004, OFLOOR: 0.78,
     CLOCK: 24, WALK: 3.5, LOWMAN: 1, CHARGE: 0.14, TRAVEL: 0.028, MOVSCR: 0.014, TIP: 0.4, AWAY: 0.25, STRIP: 7, FAM: 0.4, SPOTS: 3, SPOTCOST: 0.005, JUMP: 0.15, DENY: 0.08, DENYD1: 1.5, DENYRIM: 1.0, GAMBLE: 0.75, SCRSEE: 0.35, OVERPLAY: 0.09 }; // shot and foul constants, calibrated by tests/balance.js
   root.BBEngine = E;
   if (typeof module !== 'undefined') module.exports = E;
