@@ -49,7 +49,7 @@ const AUDIT = () => {
   for (const [vid, w, hgt, label] of VIEWPORTS) {
     const ctx = await b.newContext({ viewport: { width: w, height: hgt }, deviceScaleFactor: 1, isMobile: w < 700 && hgt > w, hasTouch: true, reducedMotion: 'reduce' }), pg = await ctx.newPage(), errs = [];
     pg.on('pageerror', e => errs.push(String(e)));
-    await pg.route('**/*gstatic.com/firebasejs/**', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
+    await pg.route('**/vendor/firebase-*', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
     await pg.goto('http://localhost:8765/index.html'); await pg.waitForFunction('window.__sl'); await pg.evaluate('localStorage.clear(); localStorage.setItem("sideline.sound","false")');
     const wait = ms => pg.waitForTimeout(ms);
     const shot = async (n) => { await wait(140); const a = await pg.evaluate(AUDIT); report.push([vid, n, a]); await pg.screenshot({ path: `${OUT}/${vid}_${n}.png` }); };

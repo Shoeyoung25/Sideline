@@ -10,7 +10,7 @@ const SIZES = [[390, 800, 'phone'], [320, 568, 'small'], [844, 390, 'sideways']]
   const b = await chromium.launch(); let bad = 0; const warn = [];
   for (const [w, hgt, tag] of SIZES) {
     const pg = await (await b.newContext({ viewport: { width: w, height: hgt }, hasTouch: false })).newPage(), errs = [];
-    pg.on('pageerror', e => errs.push(String(e))); await pg.route('**/*gstatic.com/firebasejs/**', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
+    pg.on('pageerror', e => errs.push(String(e))); await pg.route('**/vendor/firebase-*', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
     await pg.goto('http://localhost:8765/index.html'); await pg.waitForFunction('window.__sl && window.BB && BB.LESSONS'); await pg.waitForTimeout(500);
     await pg.evaluate(() => localStorage.clear()); await pg.reload(); await pg.waitForFunction('window.__sl'); await pg.waitForTimeout(500);
     const fresh = await pg.evaluate(() => { const g = document.querySelector('.dock.home .btn.go'); return g && g.textContent; });

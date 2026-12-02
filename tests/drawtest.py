@@ -3,7 +3,7 @@ from playwright.sync_api import sync_playwright
 js_box="(function(){var c=document.querySelector('#screen canvas').getBoundingClientRect();return [c.left,c.top,c.width,c.height]})()"
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']); ctx=b.new_context(viewport={'width':390,'height':800},device_scale_factor=2,reduced_motion='reduce'); pg=ctx.new_page(); errs=[]
-    pg.on('pageerror',lambda e:errs.append(str(e))); pg.route('**/*gstatic.com/firebasejs/**',lambda r:r.fulfill(status=200,content_type='application/javascript',body=''))
+    pg.on('pageerror',lambda e:errs.append(str(e))); pg.route('**/vendor/firebase-*',lambda r:r.fulfill(status=200,content_type='application/javascript',body=''))
     pg.goto('http://localhost:8765/index.html'); pg.wait_for_function('window.__sl'); pg.evaluate("localStorage.clear();__sl.practice('off')"); pg.wait_for_timeout(300)
     pg.locator('.pc.new').first.click(); pg.wait_for_timeout(400)
     def box():

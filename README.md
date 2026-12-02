@@ -8,3 +8,5 @@ A two-coach basketball game. Draft five current NBA players each, set your offen
 - `app.js`: interface and game flow
 
 No build step. Open `index.html`, or serve the folder with GitHub Pages.
+
+The iPhone app (TestFlight) is the same game in a native shell: see APP.md.
