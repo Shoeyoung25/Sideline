@@ -312,13 +312,37 @@ Shu: smothered was not strong enough; Curry kept making smothered threes. Two ch
 
 Expected make, smothered three: league 34% to 30%, Curry 38% to 34%, Durant 40% to 36%. Contested shots barely move. Smothered mid: Curry 46% to 40%. League scoring holds (PPP 1.277 to 1.270 over 20k trips); players take a few fewer threes (share 0.387 to 0.347) because they pass up the smothered ones. Feel baseline re-saved on Shu's ask.
 
+### 23. Real basketball for real coaches: the clock, the coverages, the whistle and the scouting (Dec 2)
+
+Shu's ask: make the game feel real to knowledgeable players and coaches (how players behave, how a possession flows, the events and the decisions) while it stays easy to pick up. A measuring pass first (`tests/realism.js` and probes over 4,000 to 12,000 computer possessions) found where Sideline looked least like basketball:
+- Half of all shots were layups off a catch (cutters and rollers fed at the rim). In the NBA about a third of shots are at the rim, and most of those come off drives.
+- Drop, Show and Trap gave the same points against ball screens (1.27, 1.27, 1.29 in the coach's table), and nothing on screen said which one was on.
+- The shot clock showed 30.
+- Turnovers were almost all intercepted passes. No charges, no moving screens, no travels.
+- A defense only recognised the same play, never "they run pick and roll every time".
+
+What changed:
+- **A 24 second clock.** The set starts with about 19 on it, because the ball came up the floor (20 on a quick pace, 18 patient). An offensive board resets to 14, as before. The "early, middle, late clock" patience bars moved with it, so players still hunt a better look early and take what is there late.
+- **The low man.** A cutter or roller who lost his man on the way to the rim is treated like any other man left open: the nearest free defender rotates over to tag him, and his own man in the corner is the one left open. Passers now judge a rim catch with a waiting help defender as worth much less (`E.TAG` 0.12 to 0.35), so the ball goes to the next man: the kick-out, the skip to the corner, the swing. Together with the play-calling habits below, rim shots went from 54% to 44% of attempts and threes from 35% to 43% (NBA 43%).
+- **Coverages that play like the real ones.** In a drop the big sits 6.5 to 9.5 ft off the rim, between the ball and his roller, so the handler gets pull-up jumpers. Show jumps out and leaves the weak side open for a beat. A trap takes the ball out of the handler's hands and leaves a four on three behind it. A switch leaves the screener sealing a smaller man. Each coverage says itself once a trip in the play by play ("Adebayo drops back to protect the rim. Curry has room to pull up."). Measured on pick and roll and pick and pop: the handler shoots 51% of the time against a drop (31% of shots are his mid-range pull-ups), 40% against a show and 28% against a trap; the weak side shoots 15%, 34% and 45% of the threes.
+- **The computer schemes to personnel.** It drops less against a handler who can pull up (Curry: 1% of its looks; Giddey: 25%), less when the screener pops, more with a real rim protector; it shows less with a slow big; it traps a star who will not pass and stays out of traps against a playmaker. All of it weighted by how many ball screens the offense runs.
+- **The whistle.** A help defender who walls off a drive while set outside the restricted area can take a charge (fast, out-of-control drivers more often, smart defenders more often). A screener who is still moving on a ball screen can be called for it. A poor ball handler, a big putting it on the floor or a man under pressure can travel. A pass that is not clean is now sometimes only tipped and tracked down by the offense. Strips on drives happen about as often as in the NBA. Turnovers stay at about 12% of trips, but the mix is the NBA's now: about two thirds are steals (picked-off passes and strips; it was nine in ten), a pass is sometimes thrown away out of bounds, and about 2% of trips end in a charge, a moving screen or a travel (NBA: 2 to 3 a team a game).
+- **Families of actions.** Each trip tells the defense how much of the night has been this kind of action: ball screens, off-ball screens, cuts, drives or post-ups, any play and any players. After a few of the same kind, smart defenders lean for it: over the top of screens (as if their coach pointed at it), quicker rotations and tags, jumping cuts, walling drives and fronting posts a little sooner. A defense leaning for screens is a step late on a cut, so a coach who breaks his own tendency is rewarded. Measured: the same pick and roll against the smartest defenders drops from 0.953 to 0.926 expected points after six ball screens.
+- **The computer calls plays like a real staff.** It still picks from the measured play-versus-look table, but now with a coach's habits on top, the same way man-to-man is home on defense: an offense lives in the pick and roll and uses cuts as counters (pick and roll +0.03, cuts -0.05), it rotates the kind of action as well as the play (the last three trips count, the latest most), and full-court pressure for a whole trip is a rare change-up. Measured over 12,000 computer trips: cut plays fell from 46% of its calls (on the re-measured table, before the habit) to about 27%, pick and roll is now the most called kind, and full-court pressure fell from 18% to about 7% of its defensive looks.
+- **The coach's report** now has the four factors for both teams (effective FG%, turnovers per trip, offensive rebound %, free throw rate) and your points a trip by action (pick and roll, off-ball screens, cuts, post-ups, drives). Older saved games without the numbers simply skip the table.
+
+What did not change: the shot model (openness, making it, contests), the player ratings, the reads and the play editor. Every shooting percentage stays at or above the NBA average.
+
+**Measured** (12,000 possessions, computer against computer, before and after): shots at the rim 54% to 44% of attempts (NBA about 33%), three-point attempts 35% to 43% (NBA 43%), mid-range 11% to 14% (NBA about 30%); 1.29 to 1.25 points a trip, eFG .632 to .611 (NBA .536), 3P% .387 to .374, rim FG% .696 to .705, mid-range FG% .480 to .472, free throws per shot .282 to .285 (`FOUL_RIM` 0.29 to 0.34, since fewer rim shots meant fewer fouls), turnovers .123 to .129, 5.9 to 6.0 seconds a trip. All 14 league gates in band. The feel baseline was re-saved for this change because Shu asked for it: the shot mix moved on purpose; points a trip, free throws, turnovers, rebounds and every shooting percentage stayed close to before.
+
 ## Still wrong (measured, not fixed)
 
 | Problem | Measured | Real | Note |
 |---|---|---|---|
-| Mid-range is still light | about 11% of shots (174-player pool, with `HABM`) | about 30% | Threes and rim shots are close to the NBA. The gate's floor is 10%, so this is at the edge: floaters and pull-ups are the next lever. |
+| Mid-range is still light | about 14% of shots (drop coverage now gives handlers pull-ups) | about 30% | The next lever is the drive: a driver who meets the help pulls up or floats more often instead of kicking out. |
+| Still a few too many shots at the rim | about 44% of attempts (was 54%) | about 33% | The low man, the tag and a real staff's play calling closed close to half of the gap. |
 | Possessions are short | about 6 seconds of game time | about 14 | This is partly deliberate: a shorter replay is a faster 10 minute game. |
-| The computer loves cuts | cut plays about a third of its calls | cuts are about 6% of NBA plays | Cuts are the most efficient play type, in Sideline as in Synergy, so a points-maximizing coach calls them often. A human facing it should switch to a zone. |
+| The computer still likes cuts | cut plays about 30% of its calls (pick and roll 34%) | cuts are about 6% of NBA plays | Cuts are the most efficient play type, in Sideline as in Synergy. A habit now keeps them a counter, and a smart defense reads a cutting team as a family of actions. |
 | Two stars still above their rating | Giannis and Wembanyama sit about 10 to 12 points per 100 above the overall-rating line (`tests/players.js`, 120,000 possessions). Bigs take most rim shots, and the computer feeds the best finisher nearly every time. | | Usage is the next lever: no defense keys on a hot star yet beyond the scouting focus. |
 | Not checked on a phone | | | All screenshots come from headless Chromium at 390 by 800. |
 
@@ -331,6 +355,7 @@ Run these from the repo root:
 | `node tests/balance.js 4000` | League numbers against the bands above. Exits 1 if a gated number is out. |
 | `node tests/lategame.js` | No threes is not worse than plain man. "Need a three" produces threes. Intentional misses happen only on the last trip, and only when making it cannot tie. |
 | `node tests/reads.js` | Better readers make better decisions |
+| `node tests/realism.js` | The 24 second clock, the four coverage signatures, the turnover mix (steals, charges, moving screens, travels, tips), a family of actions read by a smart defense, the computer's coverage by personnel, four factors on every trip |
 | `node tests/memory.js` | Defenders read plays they have seen (smart ones right more often), and the leash works on both ends |
 | `node tests/shotcall.js` | The coach's shot call: must means only that shot, try leans the mix |
 | `node tests/openman.js` | Players find great open looks, better readers more often, and passed-up open men are explained without flooding the feed |
