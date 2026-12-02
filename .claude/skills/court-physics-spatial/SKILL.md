@@ -45,3 +45,5 @@ Check movement changes with screenshots (`tests/browser.js`) and the numbers wit
 
 - Off-ball man defenders sag toward a help spot 6 ft from the rim. The help factor is 0.62 times distance from the ball (capped at 1.3). Good shooters reduce it. This is the main lever on the rim-versus-three shot mix.
 - `kickOut(H, ev)`: one look per half second. Called at layup points, at rim catches (`o.soc`, `o.caught`), and when a driver meets a help defender between him and the rim at 7 to 13 ft. In that last case he floats one if the floater is good enough.
+
+- Decisions (Dec 2): `BREAK` 1.18 (mid-play looks find a wide open man about 70%); early-clock pull-ups need d1 >= 3.4 (threes) / 3.2 (mids) when the shot clock is over 6; deep threes cost `E.DEEP3` 0.016 a foot past 24.5 ft.

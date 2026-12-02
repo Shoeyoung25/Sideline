@@ -351,6 +351,21 @@ What changed:
 
 **Measured:** Brunson and Towns pick and roll against Denver in a drop went from 1.42 to about 1.23 points a trip, and wide open corner threes from 90% of its shots to under 10%. Running the same pick and roll every trip against a hard computer coach now falls from about 1.38 points a trip in the first eight to about 1.2 in the last eight (it was about flat). The league (three seeds, 12,000 computer possessions): 1.25 to 1.23 points a trip, rim FG% .698 to .669 (more layups meet a second man), wide open threes go in a little more often (.399 to .427, the kick-out now goes to the weak side, where the closeout is longer), threes stay 43% of shots and rim shots 43% to 45%. `FOUL_RIM` went back from 0.34 to 0.28, since a second man at the rim now draws more contact. The coach's table was re-measured with Stay as a ninth column, and two play-calling habits were added (post-ups -0.04, isolations and handoffs +0.04: about 5% and 15% of NBA plays), because the new help made drive and kick worth less in the table and the computer had stopped driving. `tests/balance.js` now runs three seeds: one seed swung mid-range FG% by 0.04 on the teams it dealt. The feel baseline was re-saved because Shu asked for this change: averaged over seeds only rim FG% and wide open 3P% moved past tolerance.
 
+### 25. Better decisions: the open man, the pull-up, the deep three (Dec 2)
+
+Shu: players miss too many open teammates, sometimes pull up when they should not, and every three plays the same from any distance. Measured first (12,000 computer possessions and `tests/openman.js`):
+- With a great open look on the floor, an average reader found the man 55% of the time (poor 54%, smart 87%). Mid-play looks (`scan`) only left the drawn play for a look worth at least `BREAK` 1.3 points, more than a wide open catch-and-shoot three by an average shooter is worth, so only great shooters were ever found.
+- About one pull-up in five went up with a hand in the shooter's face, even with 15 seconds on the clock.
+- A three lost value only from 26 ft out, 1.2 points a foot.
+
+What changed:
+- **`BREAK` 1.3 to 1.18.** A wide open teammate now pulls the ball off the drawn play about 70% of the time (smart readers 92%). The open-enough gate from section 22 is unchanged, so a covered Curry still does not get the ball just for being Curry.
+- **Pull-ups need room early.** With more than 6 seconds on the clock a pull-up needs about 3.4 ft of effective room (it was 2.8) and the scorer's pull-up habit applies only then; late in the clock the old bars stand.
+- **Deep threes cost more.** Every foot past 24.5 ft costs 1.6 points (`E.DEEP3`; NBA: about 37% at 24 to 25 ft, 33% at 28, under 30% from 30 out). Range shooters (the Limitless badge) keep up to 60% of it over the first four feet.
+- Checked and not changed: a drawn shot that is contested is still taken. When it is, the open men on the floor are not open by the time a pass would get there (their catch is worth 0.2 to 0.6 points in the passer's read, and that read matches what the shots actually turn out to be).
+
+**Measured** (four seeds): 1.23 to 1.21 points a trip, 3P% .377 to .372, threes 43% to 45% of shots, rim shots 45% to 44%, mid-range FG% .48 to .45. All 14 league gates in band, and `tests/memory.js` now passes its offense-freedom check. Feel baseline re-saved because Shu asked for this change (only mid-range FG% moved past tolerance).
+
 ## Still wrong (measured, not fixed)
 
 | Problem | Measured | Real | Note |
