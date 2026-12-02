@@ -8,7 +8,7 @@ def run(steps, name='s', fake=None):
         ctx = b.new_context(viewport={'width': 390, 'height': 800}, device_scale_factor=2, reduced_motion='reduce')
         pg = ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append('console: ' + m.text) if m.type == 'error' and 'firebase' not in m.text.lower() and 'ERR_' not in m.text else None)
-        pg.route('**/*gstatic.com/firebasejs/**', lambda r: r.fulfill(status=200, content_type='application/javascript', body=fake or ''))
+        pg.route('**/vendor/firebase-*', lambda r: r.fulfill(status=200, content_type='application/javascript', body=fake or ''))
         pg.goto('http://localhost:8765/index.html'); pg.wait_for_function('window.__sl', timeout=8000); pg.wait_for_timeout(300)
         n = 0
         for st in steps:

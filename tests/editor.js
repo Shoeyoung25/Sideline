@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch(), pg = await (await b.newContext({ viewport: { width: 390, height: 800 } })).newPage(), errs = [];
-  pg.on('pageerror', e => errs.push(String(e))); await pg.route('**/*gstatic.com/firebasejs/**', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
+  pg.on('pageerror', e => errs.push(String(e))); await pg.route('**/vendor/firebase-*', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
   await pg.goto('http://localhost:8765/index.html'); await pg.waitForFunction('window.Board && window.__sl'); await pg.waitForTimeout(600); // let the app finish its first render before the page is cleared for the test board
   await pg.evaluate(() => {
     document.body.innerHTML = '<div id="w" style="width:360px;position:fixed;left:10px;top:10px;background:#123"><canvas id="cv"></canvas></div>';

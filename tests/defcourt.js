@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
   const check = (ok, msg) => { console.log((ok ? 'ok   ' : 'FAIL ') + msg); if (!ok) bad++; };
   for (const [W, H] of [[390, 800], [320, 568], [844, 390]]) {
     const ctx = await b.newContext({ viewport: { width: W, height: H }, reducedMotion: 'reduce' }), pg = await ctx.newPage();
-    pg.on('pageerror', e => errs.push(W + 'x' + H + ': ' + e)); await pg.route('**/*gstatic.com/firebasejs/**', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
+    pg.on('pageerror', e => errs.push(W + 'x' + H + ': ' + e)); await pg.route('**/vendor/firebase-*', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
     await pg.goto('http://localhost:8765/index.html'); await pg.waitForFunction('window.__sl'); await pg.evaluate('localStorage.clear()');
     await pg.evaluate('__sl.ui.setup={lvl:2,n:5,teams:"deal"}; __sl.go("setup")'); await pg.locator('.foot .btn').click(); await pg.waitForTimeout(150); await pg.locator('.foot .btn').first().click(); await pg.waitForTimeout(150);
     await pg.evaluate('(function(){var G=__sl.state().G;G.off=1;__sl.ui.call=null;__sl.go("def")})()'); await pg.waitForTimeout(300);

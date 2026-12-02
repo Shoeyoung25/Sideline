@@ -841,6 +841,10 @@
   // the friend-game library loads after the game is up: anything that needs the server waits for it once, then goes on
   function needDb(tried, retry) { if (tried || db() || !window.sidelineFb) return false; window.sidelineFb().then(function () { retry(); }); return true; }
   function refOf(code) { var d = db(); return d ? d.ref('rooms/t-' + code.toLowerCase() + '/g') : null; }
+  // last-active time next to the game record, at most once an hour per game: games nobody has touched for 60 days are cleared
+  // off the server (scripts/firebase-maint.mjs). Best effort: a refusal (older database rules) changes nothing for the game.
+  var stamped = {};
+  function stamp(ref, code) { if (!ref || Date.now() - (stamped[code] || 0) < 36e5) return; stamped[code] = Date.now(); try { ref.parent.child('t').set(window.firebase.database.ServerValue.TIMESTAMP, function () { /* best effort */ }); } catch (e) { /* best effort */ } }
   function turns() { return ls('sl2.turns', []); }
   function keep(code, me) { var L = turns(), old = L.filter(function (t) { return t.code === code; })[0]; L = L.filter(function (t) { return t.code !== code; }); L.unshift({ code: code, me: me, at: (old && old.at) || Date.now() }); lsSet('sl2.turns', L.slice(0, MAXTURNS)); }
   function dropTurn(code) { lsSet('sl2.turns', turns().filter(function (t) { return t.code !== code; })); if (ui.peek) delete ui.peek[code]; }
@@ -885,7 +889,7 @@
     ref.transaction(function (cur) { if (cur == null) return doc; return; }, function (err, ok) {
       if (err) { ui.err = 'Could not reach the game server. Check your connection.'; render(); return; }
       if (!ok) { if ((tries || 0) < 4) netCreate(n, teams, (tries || 0) + 1, true); return; }
-      keep(code, 0); netOpen(code, true);
+      keep(code, 0); stamp(ref, code); netOpen(code, true);
     }, false);
   }
   function netOpen(code, created, tried) {
@@ -894,13 +898,13 @@
     netClose(); var ref = refOf(code); if (!ref) { ui.err = 'Could not reach the game server. Check your connection.'; render(); return; }
     var known = turns().filter(function (t) { return t.code === code; })[0];
     net.ref = ref; net.code = code; ME = known ? known.me : 1; ui.err = ''; ui.perms = {}; ui.pid = null; ui.call = null; ui.bids = {}; ui.shot = null; G = null; V = 'lobby'; render(true);
-    ref.on('value', function (sn) { var v = sn.val(), d = null; if (v == null) { if (!created) { ui.err = 'No game with code ' + code + '. Check the code.'; netClose(); go('friend'); } return; } try { d = JSON.parse(v); } catch (e) { return; } onDoc(d); },
+    ref.on('value', function (sn) { var v = sn.val(), d = null; if (v == null) { if (!created) { ui.err = 'No game with code ' + code + '. Check the code.'; netClose(); go('friend'); } return; } try { d = JSON.parse(v); } catch (e) { return; } stamp(ref, code); onDoc(d); },
       function () { ui.err = 'The game server refused the connection.'; netClose(); go('friend'); });
   }
   function netAct(fn) {
     if (net.busy || !net.ref) return; net.busy = true; render();
     net.ref.transaction(function (cur) { if (cur == null) return cur; var d; try { d = JSON.parse(cur); } catch (e) { return; } if (fn(d) === false) return; d.rev = (d.rev || 0) + 1; return JSON.stringify(d); },
-      function (err) { net.busy = false; if (err) { ui.err = 'Could not save your move. Check your connection and try again.'; render(); } }, false);
+      function (err) { net.busy = false; if (err) { ui.err = 'Could not save your move. Check your connection and try again.'; render(); return; } stamp(net.ref, net.code); }, false);
   }
   function docBids(d, me, bids) {
     var g = d.G; if (g.phase !== 'auction' || d.pend[me]) return false; d.pend[me] = { b: bids };
