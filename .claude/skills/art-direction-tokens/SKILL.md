@@ -41,5 +41,16 @@ Archivo is loaded with the width axis (62 to 125), so width is a tool:
 - The tray: `.vsline` (their call against yours), `.tline` (possession progress, with ticks for calls, scores, misses and turnovers), `.five` (the five with the ball, with the holder lit orange), `.feed` (the play-by-play, newest bold, trimmed to fit). The verdict keeps the matchup, timeline and whole story above Replay and Next.
 - Scrawl color follows the coach: orange when the moment is good for you (your basket, their miss), chalk white when it isn't.
 
+## Motion (Dec 2 2026 pass)
+One effect per moment, on transform, opacity or clip-path only, and all of it off under reduced motion. `tests/motion.js` guards it.
+- Press momentum: lipped controls go down in 45 ms and spring back with `--spring` (a hair past rest). New lipped controls join the selector list at the motion block in index.html.
+- The hand of plays fans like held cards (`arcHand` in app.js sets `--ar`/`--as` per card on scroll). Flat under reduced motion and on short sideways trays.
+- Card flips (`.flipin`): sold players on the bids screen, and each dealt five on The teams. Stagger with inline `animation-delay`.
+- Tip-off: the first possession's stage is revealed with a clip-path circle from center court (`ui.tip`, `.stage.tipoff`). It replaces the possession swing for that one screen.
+- The wordmark is wiped on once per launch (`.title.intro`, `--el` carries it on through a redraw).
+- A closed sheet sinks away as a picture (`ghostSheet`, `.sheetghost`, z-index 19, no pointer events, no ids); the real sheet is gone at once, so no logic waits on motion.
+- Back slides the screen in from the left (`navBack`, `#screen.enter.back`).
+- Left out on purpose: cursor effects (no cursor on phones), 3D flythroughs and tunnels (motion sickness, App Store reduced-motion criteria, older phones), particle effects beyond the win confetti.
+
 ## Check
 Run `visual-qa-audit` after any change here.
