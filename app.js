@@ -82,11 +82,14 @@
     var flip = !!G && (V === 'def' || (V === 'watch' && ui.rep && ui.rep.off !== ME)), gymId = gymNow(); B.theme(gymId, flip);
     (VIEWS[V] || VIEWS.home)(sc, hud);
     var ttl = hud.querySelector('.ttl'); if (ttl && !sc.querySelector('h1')) { ttl.setAttribute('role', 'heading'); ttl.setAttribute('aria-level', '1'); } // every screen has one title a screen reader can jump to
-    if (enter && G && ui.wasFlip != null && ui.wasFlip !== flip && (V === 'def' || V === 'off')) { var stg = sc.querySelector('.stage'); if (stg) { stg.classList.add('swing'); sfx('swing'); } }
+    var tip = enter && ui.tip && Date.now() - ui.tip < 2000 && (V === 'def' || V === 'off') && sc.querySelector('.stage'); if (enter) ui.tip = 0;
+    if (tip) tip.classList.add('tipoff'); // the first possession: the floor lights up from the center circle
+    else if (enter && G && ui.wasFlip != null && ui.wasFlip !== flip && (V === 'def' || V === 'off')) { var stg = sc.querySelector('.stage'); if (stg) { stg.classList.add('swing'); sfx('swing'); } }
     ui.wasFlip = G ? flip : null;
     fitText(document.getElementById('app'));
     if (!enter && keepY) sc.scrollTop = keepY; // redrawn in place (a toggle, a status that came in): stay where you were
-    if (enter) { changed(); sc.scrollTop = 0; sc.classList.add('enter'); setTimeout(function () { sc.classList.remove('enter'); }, 240); }
+    if (enter) { changed(); sc.scrollTop = 0; sc.classList.add('enter'); if (navBack && Date.now() - navBack < 600) sc.classList.add('back'); setTimeout(function () { sc.classList.remove('enter', 'back'); }, 240); }
+    if (enter) navBack = 0;
     if (enter && booted) { var tt = document.querySelector('#hud .ttl') || document.querySelector('#screen h1'); if (tt) { tt.tabIndex = -1; try { tt.focus({ preventScroll: true }); } catch (e) { /* old browser */ } } } // a new screen: a screen reader starts at its title
     if (fk) refocus(fk); if (enter && typeof armBack === 'function') armBack();
     booted = true; if (tut) tut.poke();
@@ -123,8 +126,17 @@
   function behind(off) { var app = $('#app'), f = document.querySelector('.foot'); if (app) app.inert = off; if (f) f.inert = off; }
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('#overlay').classList.contains('show')) { e.preventDefault(); closeSheet(); }
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !$('#overlay').classList.contains('show')) { var go1 = document.querySelector('.dock > .btn.go, .dock .dkrow .btn.go, .foot .btn.go'); if (go1) { e.preventDefault(); go1.click(); } } }); // Ctrl or Cmd + Enter: the orange button (Run it, Set it, Next)
-  function closeSheet(quiet) { var o = $('#overlay'), was = o.classList.contains('show'); o.classList.remove('show'); o.innerHTML = ''; behind(false); if (tut) tut.poke();
+  function closeSheet(quiet) { var o = $('#overlay'), was = o.classList.contains('show'); if (was) ghostSheet(o); o.classList.remove('show'); o.innerHTML = ''; behind(false); if (tut) tut.poke();
     if (was && opener && opener.isConnected && opener.focus) { try { opener.focus({ preventScroll: true }); } catch (e) { /* gone */ } } if (was) opener = null; if (!quiet && was && !net.hold && (V === 'off' || V === 'def')) { render(); return; } if (!quiet && net.hold) { var d = net.hold; net.hold = null; onDoc(d); } }
+  // a closed sheet sinks away: the real one is gone at once (nothing waits on the motion), and a picture of it slides down over the screen
+  function ghostSheet(o) {
+    if (!o.firstChild || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    var s = o.querySelector('.sheet'); if (!s) return; var c = s.cloneNode(true), cv0 = s.querySelectorAll('canvas'), cv1 = c.querySelectorAll('canvas'), i;
+    for (i = 0; i < cv1.length; i++) try { cv1[i].getContext('2d').drawImage(cv0[i], 0, 0); } catch (e) { /* an empty canvas */ }
+    Array.prototype.forEach.call(c.querySelectorAll('[id]'), function (e) { e.removeAttribute('id'); }); c.removeAttribute('role'); c.removeAttribute('aria-labelledby');
+    var top = s.scrollTop, g = h('.sheetghost', { 'aria-hidden': 'true' }, c); g.inert = true; document.body.appendChild(g); c.scrollTop = top;
+    setTimeout(function () { g.remove(); }, 260);
+  }
   function who(team) { return team === ME ? 'You' : G && G.mode === 'friend' ? 'Them' : 'CPU'; }
   var SV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
   var ICON = { back: SV + '<path d="M15 5l-7 7 7 7"/></svg>', chev: SV + '<path d="M9 5l7 7-7 7"/></svg>', play: SV + '<path d="M7 5l12 7-12 7z" fill="currentColor"/></svg>',
@@ -140,7 +152,8 @@
     pass: '<svg viewBox="0 0 44 20" fill="none" stroke="#151b2b" stroke-width="2.4" stroke-linecap="round"><path d="M3 10h30" stroke-dasharray="5 5"/><path d="M41 10l-9-5v10z" fill="#151b2b" stroke="none"/></svg>',
     ho: '<svg viewBox="0 0 44 20" fill="none" stroke="#151b2b" stroke-width="2.4" stroke-linecap="round"><path d="M3 10h14"/><path d="M20 4v12M25 4v12"/><circle cx="35" cy="10" r="4.5" fill="#f4581c" stroke="none"/></svg>' };
   function svg(str) { var d = document.createElement('span'); d.innerHTML = str; return d.firstChild; }
-  function backBtn(fn) { return h('button.back', { onclick: fn, 'aria-label': 'Back' }, svg(ICON.back)); }
+  function backBtn(fn) { return h('button.back', { onclick: function () { navBack = Date.now(); fn(); }, 'aria-label': 'Back' }, svg(ICON.back)); }
+  var navBack = 0; // the screen that Back leads to slides in from the left
   function hudGame(hud, title, backFn, sub) {
     var inGame = G && G.teams && G.phase !== 'auction', at = V === 'watch' && ui.rep ? ui.rep.pos : G ? G.pos : 0; // while a trip plays, the scoreboard is about that trip, not the next one
     add(hud, backBtn(backFn || function () { leave(); }), h('.ttl', title || '', sub ? h('small', { text: sub }) : inGame ? h('small', { text: situation(at) }) : null));
@@ -191,7 +204,8 @@
     var fresh = !nDone && !history().length && !going.length && !turns.length;
     sc.classList.add('scene');
     var yourMove = turns.filter(function (t) { return (ui.peek || {})[t.code] && ui.peek[t.code].go; }).length; if (turns.length) peek();
-    var resume = !!saved, nGoing = going.length + turns.length, title = h('.title', h('.brand', h('h1.wm', { text: 'Sideline' }), h('.stripe'), h('p.tagline', { text: 'Draw the play. Beat the defense.' })), h('.court', cv));
+    var resume = !!saved, nGoing = going.length + turns.length, since = ui.intro ? Date.now() - ui.intro : 0, title = h('.title' + (since < 1300 ? '.intro' : ''), { style: '--el:' + (-since) + 'ms' }, h('.brand', h('h1.wm', { text: 'Sideline' }), h('.stripe'), h('p.tagline', { text: 'Draw the play. Beat the defense.' })), h('.court', cv));
+    if (!ui.intro) ui.intro = Date.now(); // the wordmark is painted on once per launch; a redraw while it paints (the font arriving) carries on where it was
     function tile(ic, name, small, fn, extra) { return h('button.dk', { onclick: function () { buzz(); fn(); } }, svg(ICON[ic]), name, h('small', { text: small }), extra || null); }
     add(sc, title,
       h('.dock.home',
@@ -351,7 +365,7 @@
     add(sc, h('h2', { text: C.RNAME[A.round - 2] + ': sold', style: 'margin-top:6px' }), h('p.muted.small', { text: 'You have $' + A.cash[ME] + ' left. ' + who(1 - ME) + ' has $' + A.cash[1 - ME] + '.' }));
     add(sc, h('.box', res.length ? res.map(function (r, i) {
       var p = C.P(r.id), mine = r.to === ME;
-      return h('.pl.pop', { style: 'animation-delay:' + (i * 0.12) + 's;animation-fill-mode:backwards', onclick: function () { playerSheet(p); } }, h('.grow', { style: 'flex:1' }, h('.nm', { text: p.name }),
+      return h('.pl.flipin', { style: 'animation-delay:' + (0.1 + i * 0.16) + 's', onclick: function () { playerSheet(p); } }, h('.grow', { style: 'flex:1' }, h('.nm', { text: p.name }),
         h('.meta', { text: 'You $' + r.b[ME] + ' · ' + who(1 - ME) + ' $' + r.b[1 - ME] + ' · paid $' + r.price + (r.tie ? ' · tie: more money left' : r.forced ? ' · other coach was full' : '') })), h('span.tag' + (mine ? '' : '.bad'), { text: mine ? 'yours' : 'theirs' }));
     }) : h('p.muted', { text: 'No bids from either coach.' })));
 
@@ -362,11 +376,11 @@
     hudGame(hud, 'The teams');
     [ME, 1 - ME].forEach(function (t) {
       add(sc, h('.sec', h('h2', h('span.under' + (t === ME ? '' : '.red'), { text: G.real ? C.TEAMNAME[G.real[t]] : t === ME ? 'Your five' : (G.mode === 'friend' ? 'Their five' : 'The computer\'s five') })),
-        h('.box', G.teams[t].map(function (pid, i) { return playerLine(C.P(pid), { mini: true, lead: h('span.mag' + (t === ME ? '' : '.red'), { text: i + 1 }) }); }))));
+        h('.box', G.teams[t].map(function (pid, i) { var el = playerLine(C.P(pid), { mini: true, lead: h('span.mag' + (t === ME ? '' : '.red'), { text: i + 1 }) }); el.classList.add('flipin'); el.style.animationDelay = (120 + (t === ME ? 0 : 420) + i * 70) + 'ms'; return el; }))));
     });
     add(sc, h('p.muted.small', { text: 'Numbers 1 to 5 run from your smallest player to your biggest. ' + who(G.off) + (G.off === ME ? ' have' : ' has') + ' the ball first.', style: 'margin-top:12px' }));
     if (G.mode === 'friend') markSeen('teams', 1);
-    foot(btn('Tip off', function () { route2(); }, '.go'));
+    foot(btn('Tip off', function () { ui.tip = Date.now(); route2(); }, '.go'));
   };
   function route2() { if (G.mode === 'friend') onDoc(net.doc, true); else route(); }
 
@@ -412,7 +426,8 @@
     add(sc, stage, h('.dock', hand, h('.seg.shot' + (late3 ? '.late' : ''), { role: 'group', 'aria-label': 'Shot call' }, SHOTS.map(function (o) { return h('button' + (ui.shot === o[0] ? '.on' : ''), { text: o[1], 'aria-pressed': ui.shot === o[0] ? 'true' : 'false', onclick: function () { ui.shot = o[0]; buzz(); ui.keepScroll = hand.scrollLeft; render(); } }); })),
       ui.shot === 'best' ? null : h('p.hint', { text: late3 && ui.shot === 'must3' ? 'Down ' + ls.lead + ', last ball: threes only. They know it is coming, so expect a hand up.' : SHOT_NOTE[ui.shot] }), h('.dkrow', dk('book', 'Plays', playsSheet, plays.length + ' plays'), dk('people', 'Lineup', lineupSheet, lead), dk('swap', 'If it breaks', backupSheet, C.byId(C.STYLES, fb.style).name), dk('flag', 'Leash', function () { leashSheet('sl2.ofree', false); }, LEASH_NAME[ls2free('sl2.ofree')]), dk('pencil', 'Edit', function () { openDraw(base); }, base.mine ? 'Yours' : 'Make a copy')),
       btn('Run it', function () { sfx('whistle'); submitOff(); }, '.go')));
-    if (ui.keepScroll) { var ks = ui.keepScroll; ui.keepScroll = 0; setTimeout(function () { hand.scrollLeft = ks; }, 0); } else setTimeout(function () { var on = hand.querySelector('.pc.on'); if (on) hand.scrollLeft = Math.max(0, on.offsetLeft - 120); }, 0);
+    var fan = arcHand(hand);
+    if (ui.keepScroll) { var ks = ui.keepScroll; ui.keepScroll = 0; hand.scrollLeft = ks; fan(); setTimeout(function () { hand.scrollLeft = ks; fan(); }, 0); } else setTimeout(function () { var on = hand.querySelector('.pc.on'); if (on) hand.scrollLeft = Math.max(0, on.offsetLeft - 120); fan(); }, 0);
     setTimeout(function () {
       var f = fitBoard(stage), o = { nums: perm.map(function (s) { return s + 1; }), names: names, hi: hi, depth: f.depth, noName: f.noName }, Vw = B.diagram(cv, shown2, f.w, o); fitText(sc); // the court has its width now, and a sideways phone narrows the tray beside it
       if (ui.inkPid !== base.id + perm.join('')) { ui.inkPid = base.id + perm.join(''); B.inkOn(cv, shown2, f.w, o, 360); }
@@ -425,6 +440,20 @@
       };
     }, 0);
   };
+  // the plays fan out like a hand of cards: each card leans and shrinks a little by how far it sits from the middle of the strip
+  function arcHand(hand) {
+    var raf = 0, still = 0;
+    function lay() {
+      raf = 0; if (!hand.isConnected) return; var w = hand.clientWidth, half = Math.max(140, w / 2), base = hand.offsetLeft;
+      Array.prototype.forEach.call(hand.children, function (c) {
+        var x = (c.offsetParent === hand ? 0 : -base) + c.offsetLeft - hand.scrollLeft + c.offsetWidth / 2, d = Math.max(-1, Math.min(1, (x - w / 2) / half));
+        c.style.setProperty('--ar', (d * 5).toFixed(2) + 'deg'); c.style.setProperty('--as', (1 - Math.abs(d) * 0.07).toFixed(3));
+      });
+    }
+    hand.classList.add('arc');
+    hand.addEventListener('scroll', function () { hand.classList.add('moving'); clearTimeout(still); still = setTimeout(function () { hand.classList.remove('moving'); }, 140); if (!raf) raf = requestAnimationFrame(lay); }, { passive: true });
+    return lay;
+  }
   function GW() { return Math.floor((Math.min(480, window.innerWidth) - 32 - 16) / 3) - 8; }
   function playsSheet() {
     var mine = myPlays(), base = findPlay(ui.pid);
