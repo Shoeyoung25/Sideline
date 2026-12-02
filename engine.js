@@ -111,7 +111,7 @@
       plays: plays, pi: -1, beats: null, bi: 0, bt: 0, minT: 0.3, phase: 'adv', think: 0, handler: hd, setup: setup, t0: this.t, arrT: null,
       free: false, gen: false, forced: false, crossed: true, nextTC: this.t + 0.15, fb: -1, drives: 0, passes: 0, lastBallScreen: -9,
       pendingRead: false, liveQ: null, reset: null, lastStyle: -1, fails: 0, ho: null, opt: null, soc: -1, defer: null, endSh: -1, movers: [] };
-    this.sc = E.CLOCK - E.WALK + (this.o.pace === 'quick' ? 1.5 : this.o.pace === 'patient' ? -1 : 0); // a 24 second clock: the ball came up the floor first, so the half court starts with about 19 on it (sooner when they push it)
+    this.sc = E.CLOCK - E.WALK + (this.o.pace === 'quick' ? 1.5 : this.o.pace === 'patient' ? -1 : 0); // a 24 second clock: the ball came up the floor first, so the half court starts with about 19 on it once the inbound and the walk into the set (about 1.5 s) have run (sooner when they push it)
     if (this.wasInbound) this.o.nextTC = this.t + 2.5;
     var style = pdn.style || 'man';
     if (style === 'mix') style = ['man', 'switch', 'zone'][Math.floor(this.rand() * 3)];
@@ -1364,8 +1364,8 @@
     else if (cov === 'drop') { D.stun = Math.max(D.stun, 0.3); if (D2) { D2.mode = 'drop'; D2.modeUntil = t + 2.4; } }
     else if (cov === 'hedge') { D.stun = Math.max(D.stun, 0.25); if (D2) { D2.mode = 'hedge'; D2.modeUntil = t + 0.9; } }
     else if (cov === 'trap') { D.stun = Math.max(D.stun, 0.2); d.dbl = { o: U.slot, until: t + 2.6 }; d.dblBy = D2 ? D2.slot : -1; }
-    if (onBall && D2 && !d.covSaid && (cov === 'drop' || cov === 'hedge' || cov === 'trap')) { d.covSaid = true; this.ev(cov === 'drop' ? D2.name + ' drops back to protect the rim. ' + U.name + ' has room to pull up.' : cov === 'hedge' ? D2.name + ' shows high on ' + U.name + ' to slow him down, then has to get back to ' + S.name + '.' : D2.name + ' and ' + D.name + ' trap ' + U.name + '. Someone behind them is open for a moment.', 'i'); } // say the coverage once a trip, the way a broadcaster would
     else D.stun = Math.max(D.stun, 0.28);
+    if (onBall && D2 && !d.covSaid && (cov === 'drop' || cov === 'hedge' || cov === 'trap')) { d.covSaid = true; this.ev(cov === 'drop' ? D2.name + ' drops back to protect the rim. ' + U.name + ' has room to pull up.' : cov === 'hedge' ? D2.name + ' shows high on ' + U.name + ' to slow him down, then has to get back to ' + S.name + '.' : D2.name + ' and ' + D.name + ' trap ' + U.name + '. Someone behind them is open for a moment.', 'i'); } // say the coverage once a trip, the way a broadcaster would
     var fq = this.famQ(D, 'scr'); if (fq && this.rand2() < E.FAM * 2.4 * fq) { D.stun *= 0.5; if (onBall) D.overT = t + 1.6; else (d.lock = d.lock || {})[D.slot] = t + 2.2; if (!d.famSaid) { d.famSaid = true; this.ev(D.name + ' has seen screen after screen tonight and gets over the top of this one.', 'i'); } } // a family of actions they keep running: a smart defender sees the screen coming, as if his coach had pointed to it
   };
   // a defender who saw the screen coming (his coach pointed to it, or he has seen this action) gets over it: he loses far less
@@ -1567,7 +1567,7 @@
       if (H && !this.ball.fly && pd(D, H) < 6) {
         var ps = clamp(0.11 + (D.r.stl - H.r.hnd) / 200 + (H.driving ? 0.03 : 0), 0.03, 0.32);
         if (this.rand() < ps) { this.loseBall(D.name + ' goes for the steal and gets it!', D, 'Steal', 0, 0, 0.24); }
-        else if (this.rand() < 0.15) { var made = 0; for (var q = 0; q < 2; q++) if (this.rand() < H.r.ft) made++; this.score[off] += made; this.ev(D.name + ' reaches in. Foul. ' + H.name + ' makes ' + made + ' of 2.', made ? 'score' : 'miss'); this.finish('ft', made, true); }
+        else if (this.rand() < 0.15) { var made = 0; for (var q = 0; q < 2; q++) if (this.rand() < H.r.ft) made++; this.score[off] += made; this.st.fts += 2; this.st.ftm += made; this.ev(D.name + ' reaches in. Foul. ' + H.name + ' makes ' + made + ' of 2.', made ? 'score' : 'miss'); this.finish('ft', made, true); }
         else { D.stun = 1.0; this.ev(D.name + ' gambles for the steal and misses.', 'call'); }
       } else { d.gamble[c.d] = t + 2.5; this.tag(12, D); this.ev(D.name + ' jumps the passing lane.', 'call'); }
       return true;
@@ -1592,7 +1592,7 @@
 
   var E = { Sim: Sim, h2w: h2w, w2h: w2h, hoop: hoop, CW: CW, CL: CL, RIMY: RIMY, BADGE_IDS: BADGE_IDS, BADGE_BASE: 0.025, TO_K: 1.6, ZC: 0.008, ZRIM: 0.014, FREE: 0.05,
     RIM0: 0.70, RIMC: 0.16, RIMK: 0.30, WALL: 0.3, TAG: 0.35, SHORT0: 0.47, MID0: 0.42, THREE0: 0.344, SKFADE: 0.9, SMOT: 0.04, CORNER: 0.085, CONTEST: 0.155, PULLUP: 0.3, FOUL_RIM: 0.34, AND1: 0.4, TEND: 0.9, HAB3: 0.15, HABM: 0.07, KICK: 0, PLAYB: 0.1, BREAK: 1.3, CONT: 1.1, STICK: 0.25, OGATE: 0.85, OSLOPE: 0.004, OFLOOR: 0.78,
-    CLOCK: 24, WALK: 5, LOWMAN: 1, CHARGE: 0.14, TRAVEL: 0.028, MOVSCR: 0.014, TIP: 0.4, AWAY: 0.25, STRIP: 7, FAM: 0.4, SPOTS: 3, SPOTCOST: 0.005, JUMP: 0.15, DENY: 0.08, DENYD1: 1.5, DENYRIM: 1.0, GAMBLE: 0.75, SCRSEE: 0.35, OVERPLAY: 0.09 }; // shot and foul constants, calibrated by tests/balance.js
+    CLOCK: 24, WALK: 3.5, LOWMAN: 1, CHARGE: 0.14, TRAVEL: 0.028, MOVSCR: 0.014, TIP: 0.4, AWAY: 0.25, STRIP: 7, FAM: 0.4, SPOTS: 3, SPOTCOST: 0.005, JUMP: 0.15, DENY: 0.08, DENYD1: 1.5, DENYRIM: 1.0, GAMBLE: 0.75, SCRSEE: 0.35, OVERPLAY: 0.09 }; // shot and foul constants, calibrated by tests/balance.js
   root.BBEngine = E;
   if (typeof module !== 'undefined') module.exports = E;
 })(typeof window !== 'undefined' ? window : globalThis);

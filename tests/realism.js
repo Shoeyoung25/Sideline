@@ -15,8 +15,8 @@ let bad = 0; const check = (ok, msg) => { console.log((ok ? 'ok   ' : 'OUT  ') +
 // 1. the clock
 (function () {
   const teams = C.deal(11), sim = new E.Sim([teams[0].map(C.P), teams[1].map(C.P)], 3); sim.begin(0);
-  const starts = ['quick', 'normal', 'patient'].map(pace => { const po = C.offPlan(C.PLAYS[0], null, true, { style: 'motion' }); po.pace = pace; sim.startPossession(0, po, C.defPlan({ sch: 'man' }, teams[1])); return sim.sc; });
-  check(starts.every(s => s >= 17.5 && s <= 21) && starts[0] > starts[2], 'the half court starts with 17.5 to 21 on a 24 second clock, sooner when they push it (' + starts.map(s => s.toFixed(1)).join(', ') + ')');
+  const starts = ['quick', 'normal', 'patient'].map(pace => { const po = C.offPlan(C.PLAYS[0], null, true, { style: 'motion' }); po.pace = pace; sim.startPossession(0, po, C.defPlan({ sch: 'man' }, teams[1])); let g = 0; while (sim.o.phase === 'adv' && !sim.done && g++ < 600) sim.step(1 / 30); return sim.sc; }); // read the clock when the set starts, after the inbound
+  check(starts.every(s => s >= 17.5 && s <= 21) && starts[0] > starts[2], 'the set starts with 17.5 to 21 on a 24 second clock, sooner when they push it (' + starts.map(s => s.toFixed(1)).join(', ') + ')');
 })();
 
 // 2. coverages
