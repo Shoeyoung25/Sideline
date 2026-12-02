@@ -94,19 +94,20 @@ check(cov.stay.handRim > cov.drop.handRim + 0.04 && cov.stay.handRim > cov.hedge
   for (let i = 0; i < N * 2; i++) { const G = { teams: [nyk, den], off: 0, score: [0, 0], hist: [], hot: {}, calls: [[], []], pos: 0, total: 14 }; C.run(G, C.offPlan(C.PLAYS[0], G, true, { style: 'motion' }), C.defPlan({ sch: 'man', cover: 'drop' }, den), 7000 + i); }
   P0.shoot = s0; const tr = N * 2; console.log('     Brunson and Towns high pick and roll against Denver in a drop: wide open kick-out threes ' + (w3 / tr).toFixed(2) + ' a trip');
   check(w3 / tr < 0.1, 'the corner shooter\'s man does not leave him to help on the drive (it was about 0.9 a trip before)');
-  const pts = [[], []];
-  for (let g = 0; g < 6; g++) { const G = { teams: [nyk, den], off: 0, score: [0, 0], hist: [], hot: {}, calls: [[], []], pos: 0, total: 48, lvl: 2 }, rnd = C.rng(100 + g);
+  const pts = [[], []], xps = [[], []]; /* 12 games: at 6 the realized points swing by 0.2 either way from luck alone */
+  for (let g = 0; g < 12; g++) { const G = { teams: [nyk, den], off: 0, score: [0, 0], hist: [], hot: {}, calls: [[], []], pos: 0, total: 48, lvl: 2 }, rnd = C.rng(100 + g);
     for (let t = 0; t < 24; t++) { const call = C.aiDef(G, 1, 2, rnd); G.calls[1].push(call); const play = C.PLAYS[0], res = C.run(G, C.offPlan(play, G, false, { style: 'motion' }), C.defPlan(call, den), 1000 * g + t), sg = C.sig(play);
       G.hist.push({ at: res.shot && res.shot.at ? res.shot.at : null, sig: C.sigText(sg), keys: sg.keys, off: 0, pid: play.id, kind: C.kindOf(play), pts: res.pts, xp: res.xp || 0, whoSlot: res.who >= 0 ? res.who % 5 : -1, look: C.lookOf(call) });
-      G.score = res.score; G.pos += 2; if (t < 8) pts[0].push(res.pts); else if (t >= 16) pts[1].push(res.pts); } }
-  const av = a => a.reduce((x, y) => x + y, 0) / a.length; console.log('     the same pick and roll every trip against a hard computer coach: ' + av(pts[0]).toFixed(2) + ' points a trip in the first eight, ' + av(pts[1]).toFixed(2) + ' in the last eight');
-  check(av(pts[1]) < av(pts[0]) - 0.12 && av(pts[1]) < 1.25, 'running the same pick and roll all game stops working: below the league average by the end');
+      G.score = res.score; G.pos += 2; if (t < 8) { pts[0].push(res.pts); xps[0].push(res.xp || 0); } else if (t >= 16) { pts[1].push(res.pts); xps[1].push(res.xp || 0); } } }
+  const av = a => a.reduce((x, y) => x + y, 0) / a.length; console.log('     the same pick and roll every trip against a hard computer coach: ' + av(pts[0]).toFixed(2) + ' points a trip in the first eight, ' + av(pts[1]).toFixed(2) + ' in the last eight (expected ' + av(xps[0]).toFixed(2) + ' and ' + av(xps[1]).toFixed(2) + ')');
+  check(av(xps[1]) < 1.1 && av(pts[1]) < 1.25, 'running the same pick and roll all game does not work: below the league average by the end, in expected and in real points');
 })();
 
 // 8. (Dec 2 2026, Shu's screenshot) Shamet has a three with a man 3.7 ft in front of him and Anunoby wide open a swing away on the wing:
 //    he makes the extra pass, and the pass is decided by where the men are and how open, not by who the passer is.
+//    Shu again: the same look in the middle of a play or at the end of a step has to be found too (the swing read in scan).
 (function () {
-  const nyk = C.starters('NYK'), gsw = C.starters('GSW'); let passed = 0, lowPassed = 0;
+  const nyk = C.starters('NYK'), gsw = C.starters('GSW'); let passed = 0, lowPassed = 0, swung = 0, lowSwung = 0;
   for (let k = 0; k < 2; k++) for (let sd = 1; sd <= 10; sd++) {
     const ps = nyk.map(C.P); if (k) ps.forEach(p => { p.r.oiq = 40; p.r.pas = 40; p.r.vis = 40; });
     const sim = new E.Sim([ps, gsw.map(C.P)], sd); sim.begin(0);
@@ -117,9 +118,13 @@ check(cov.stay.handRim > cov.drop.handRim + 0.04 && cov.stay.handRim > cov.hedge
     at(gd(sh), -9.3, 24.65); at(gd(f(/Bridges/)), 0, 26.3); at(gd(f(/Brunson/)), 4, 11.5); at(gd(og), -2.4, 12.7); at(gd(f(/Towns/)), -16.3, 7.4);
     sim.ball.h = sh.i; sh.dribbled = false;
     if (sim.extraPass(sh, sim.shotInfo(sh)) && sim.ball.fly) { if (k) lowPassed++; else passed++; }
+    sim.ball.fly = null; sim.ball.h = sh.i; sim.o.xpT = -9; sim.o.late = null; sh.x += 0; /* the same floor in the middle of a play step (no shot decision): the swing read */
+    at(og, -18.5, 22.05); const T2 = sim.swing(sh); if (T2 === og) { if (k) lowSwung++; else swung++; }
   }
   console.log('     Shamet contested, Anunoby open on the wing: extra pass ' + passed + ' of 10 (and ' + lowPassed + ' of 10 with a 40 IQ, 40 vision passer)');
   check(passed === 10 && lowPassed === 10, 'the extra pass to a wide open man a swing away does not depend on the passer\'s ratings');
+  console.log('     the same floor in the middle of a play step: swings it to Anunoby ' + swung + ' of 10 (' + lowSwung + ' of 10 with the 40 IQ passer)');
+  check(swung === 10 && lowSwung === 10, 'in the middle of a play he still finds the wide open man next to him');
 })();
 
 console.log(bad ? '\n' + bad + ' realism check(s) failed.' : '\nAll realism checks pass.'); process.exitCode = bad ? 1 : 0;
