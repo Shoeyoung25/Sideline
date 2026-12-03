@@ -32,8 +32,7 @@ const admin = (p, ns) => fetch('http://' + DB + p + '.json?ns=' + (ns || NSS[1])
   await A.evaluate('__sl.go("friend")');
   ok(await until(async () => (await A.locator('.recstrip').count()) === 1 && /No friend games yet/.test(await A.locator('.recstrip').textContent()) && await A.evaluate(() => !!(window.firebase.auth && window.firebase.auth().currentUser))), 'the friend screen shows Your record (a guest account was made silently)');
   await A.screenshot({ path: OUT + '/friend_record_strip.png' });
-  const users = await admin('/users');
-  ok(users && Object.keys(users).length === 1 && Object.values(users)[0].p && /^Coach \d{3}$/.test(Object.values(users)[0].p.n), 'one guest account on the server, with only a coach name');
+  ok(await until(async () => { const users = await admin('/users'); return users && Object.keys(users).length === 1 && Object.values(users)[0].p && /^Coach \d{3}$/.test(Object.values(users)[0].p.n); }), 'one guest account on the server, with only a coach name (written just after sign-in)');
 
   // ---- a dealt 5-possession game, sealed ----
   await A.getByRole('button', { name: '5', exact: true }).click(); await A.getByRole('button', { name: 'Deal the teams' }).click();
