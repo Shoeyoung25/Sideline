@@ -113,7 +113,7 @@ export function backBtn(fn) { return h('button.back', { onclick: function () { n
 export var navBack = 0; // the screen that Back leads to slides in from the left
 export function hudGame(hud, title, backFn, sub) {
   var inGame = S.G && S.G.teams && S.G.phase !== 'auction', at = S.V === 'watch' && ui.rep ? ui.rep.pos : S.G ? S.G.pos : 0; // while a trip plays, the scoreboard is about that trip, not the next one
-  add(hud, backBtn(backFn || function () { leave(); }), h('.ttl', title || '', sub ? h('small', { text: sub }) : inGame ? h('small', { text: situation(at) }) : null));
+  add(hud, backBtn(backFn || function () { leave(); }), h('.ttl' + (inGame && String(title || '').length > 9 ? '.long' : ''), title || '', sub ? h('small', { text: sub }) : inGame ? h('small', { text: situation(at) }) : null));
   if (inGame) { var dots = []; if (S.G.total <= 24) for (var di = 0; di < S.G.total; di++) dots.push(h('i' + (di < at ? '.d' : di === at ? '.n' : '')));
     add(hud, h('.sbw', { role: 'img', 'aria-label': 'Score: you ' + S.G.score[S.ME] + ', ' + who(1 - S.ME) + ' ' + S.G.score[1 - S.ME] + '. ' + situation() }, h('.sb', h('span.t', 'You'), h('b.me', { text: S.G.score[S.ME], 'data-l': 'You' }), h('b.op', { text: S.G.score[1 - S.ME], 'data-l': who(1 - S.ME) }), h('span.t.op', who(1 - S.ME))), dots.length ? h('.dots', dots) : null)); }
 }
