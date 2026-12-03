@@ -17,7 +17,7 @@
      sl2.learn      finished lessons; sideline.sound: sound on or off */
 var root: any = typeof window !== 'undefined' ? window : globalThis; // window on old Safari, which has no globalThis
 
-export var VERSION = 1;
+export var VERSION = 2;
 export var LEGACY = ['sideline.ai', 'sideline.err', 'sideline.fast', 'sideline.game', 'sideline.join', 'sideline.len', 'sideline.net', 'sideline.noinstall',
   'sideline.plays', 'sideline.saved', 'sideline.turns', 'sideline.prog']; // the first version's keys: nothing reads them any more
 export var MAX = { games: 10, log: 60, plays: 40, turns: 20 }; // plays: the app keeps 12 of the coach's own; this only stops runaway growth
@@ -145,11 +145,23 @@ export var STEPS = [
     if (!Array.isArray(L)) { L = []; if (isObj(old) && old.phase && old.phase !== 'final') { old.gid = old.gid || 'c' + Date.now().toString(36); old.at = old.at || Date.now(); old.mode = 'cpu'; L.push(old); } set('sl2.games', L); }
     remove('sl2.game');
     LEGACY.forEach(remove);
+  },
+  function v1to2() {
+    // Dec 3 2026: V2 launches as the game for everyone, fresh (Shuyang: "clear all current saved games and plays"). Games going,
+    // finished games, drawn plays, friend games on this phone, last game setup and play-calling choices are cleared, along with the
+    // old per-phone "Try V2" and V2 engine switches. Kept: lessons done, sound, Fast, the coach name and the friend-record account.
+    // Only on a phone that played the earlier version (marked version 1, or holding its oldest keys): storage cleared
+    // in the middle of a session reads as version 0 again, and must not wipe a game started since.
+    if (!wasV1) return;
+    ['sl2.games', 'sl2.log', 'sl2.plays', 'sl2.turns', 'sl2.file', 'sl2.record', 'sl2.setup', 'sl2.fb', 'sl2.ofree', 'sl2.v2', 'sl2.engine'].forEach(remove);
+    rawKeys().forEach(function (k) { if (/^sl2\.seen\./.test(k)) remove(k); });
   }
 ];
 
+var wasV1 = false;
 export function migrate(BB) {
   var from = get('sl2.v', 0); if (typeof from !== 'number' || from < 0) from = 0;
+  wasV1 = from === 1 || (from === 0 && (rawGet('sl2.game') != null || LEGACY.some(function (k) { return rawGet(k) != null; })));
   for (var i = Math.min(from, VERSION); i < STEPS.length; i++) { try { STEPS[i](); } catch (e) { /* a step that fails leaves the rest to the checks */ } }
   // every launch: drop what is damaged, fill what is missing, keep each list to its size
   list('sl2.games', function (g) { return fixGame(g, BB); }, MAX.games);
@@ -157,7 +169,7 @@ export function migrate(BB) {
   list('sl2.plays', fixPlay, MAX.plays, true);
   list('sl2.turns', fixTurn, MAX.turns);
   keepIf('sl2.setup', isObj); keepIf('sl2.fb', function (v) { return isObj(v) && typeof v.style === 'string'; }); keepIf('sl2.learn', isObj);
-  keepIf('sl2.ofree', function (v) { return typeof v === 'string'; }); keepIf('sl2.fast', function (v) { return typeof v === 'boolean'; }); keepIf('sideline.sound', function (v) { return typeof v === 'boolean'; }); keepIf('sl2.v2', function (v) { return typeof v === 'boolean'; });
+  keepIf('sl2.ofree', function (v) { return typeof v === 'string'; }); keepIf('sl2.fast', function (v) { return typeof v === 'boolean'; }); keepIf('sideline.sound', function (v) { return typeof v === 'boolean'; });
   keepIf('sl2.v', function (v) { return typeof v === 'number'; });
   // watched-replay marks for friend games no longer on this phone
   var codes = {}; get('sl2.turns', []).forEach(function (t) { codes[t.code] = 1; });
