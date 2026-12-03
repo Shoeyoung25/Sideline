@@ -14,11 +14,12 @@ import { allPlays, findPlay, ls2free, permFor, pickOf } from './offense';
 import { defaultCall } from './defense';
 import { watch } from './watch';
 import { isV2 } from './v2';
+import { liveFriend, planWait, submitQ4, toClock } from './q4friend';
 import { attachRec, canCourt, maybeRecorder, v2On, warmCourt } from './court2';
 
 // ---------- clocks ----------
 export function clk(s) { s = Math.max(0, s); if (s < 60) return s.toFixed(1); var m = Math.floor(s / 60), r = Math.floor(s - m * 60); return m + ':' + (r < 10 ? '0' : '') + r; }
-function q4trips(t) { return S.G.hist.filter(function (x) { return x.q4 && x.off === t; }).length; }
+export function q4trips(t) { return S.G.hist.filter(function (x) { return x.q4 && x.off === t; }).length; }
 function lvlRand(seed) { return C.rng(seed); }
 function newSeed() { return Math.floor(Math.random() * 1e9) + 1; }
 
@@ -31,7 +32,9 @@ export function repOf(pos) { var g = S.G && (S.G.gid || 'x'); return g && REPS[g
 S.q4hook = {
   off: function () { // "Run it" during your timeout: the play you just called runs this trip, from where play stopped
     var q = S.G && S.G.q4; if (!q || q.stage !== 'to' || !ui.toPlay) return false;
-    var pk = pickOf(findPlay(ui.pid)); pk.pace = 'normal'; q.oneOff = pk; ui.toPlay = false; q.stage = 'live'; q.seed = 0; sfx('whistle'); saveCpu(); go('live'); return true;
+    var pk = pickOf(findPlay(ui.pid)); pk.pace = 'normal'; ui.toPlay = false;
+    if (S.G.mode === 'friend') { ui.toOne = pk; go('plan'); return true; } // a friend game: it goes in with the plan changes, sealed
+    q.oneOff = pk; q.stage = 'live'; q.seed = 0; sfx('whistle'); saveCpu(); go('live'); return true;
   },
   def: function () { // "Set it" while setting the 4th quarter plan's defense
     if (!ui.planDef || !S.G || !S.G.q4 || !/^(plan|to)$/.test(S.G.q4.stage)) { ui.planDef = false; return false; }
@@ -41,7 +44,7 @@ S.q4hook = {
 };
 
 // ---------- the game plan ----------
-function planDraft() {
+export function planDraft() {
   if (ui.plan && ui.plan.gid === S.G.gid) return ui.plan;
   var mine = S.G.q4.plans[S.ME], pids = [];
   if (mine && mine.spec) { ui.plan = JSON.parse(JSON.stringify(mine.spec)); ui.plan.gid = S.G.gid; return ui.plan; }
@@ -54,7 +57,7 @@ function planDraft() {
   return ui.plan;
 }
 function styleFor(slot) { var p = C.P(S.G.teams[S.ME][slot]); return p.c.ins + p.c.pwr > p.c.hdl + p.c.spd && p.r.hgt >= 80 ? 'post' : p.c.hdl >= 80 ? 'pnr' : 'iso'; }
-function buildPlan(d) {
+export function buildPlan(d) {
   var ids = S.G.teams[S.ME], picks = d.pids.map(function (pid) {
     var base = findPlay(pid), perm = d.feed >= 0 && C.ROLES[pid] ? C.fitPerm(pid, ids, [d.feed]) : permFor(base), play = C.remap(B.compile(base), perm);
     var roles = (C.ROLES[pid] || []).map(function (ro) { return tag(ids[perm[ro[0]]]); }).join(', ');
@@ -81,12 +84,17 @@ function miniCard(p, on, onPick) {
   setTimeout(function () { B.diagram(c2, B.compile(p, true), 88, { small: true, depth: 33 }); }, 0); return el;
 }
 VIEWS.plan = function (sc, hud) {
-  var q = S.G.q4, d = planDraft(), timeout = q.stage === 'to', ids = S.G.teams[S.ME]; sc.classList.add('planpg');
+  var q = S.G.q4, friend = S.G.mode === 'friend';
+  if (friend && S.net.pend && S.net.pend[S.ME]) { planWait(sc, hud); return; } // locked in: waiting for the other coach
+  var d = planDraft(), timeout = q.stage === 'to', myBall = S.G.off === S.ME, ids = S.G.teams[S.ME]; sc.classList.add('planpg');
   hudGame(hud, timeout ? 'Timeout' : 'Game plan', null, '4th quarter · ' + clk(q.clock) + ' · ' + q.to[S.ME] + ' timeout' + (q.to[S.ME] === 1 ? '' : 's') + ' left');
   function seg(list, val, fn) { return h('.seg', list.map(function (o) { return h('button' + (val === o[0] ? '.on' : ''), { text: o[1], onclick: function () { fn(o[0]); buzz(); render(); } }); })); }
-  if (timeout) add(sc, h('.sec.tobox', h('h3', { text: 'Your ball, ' + clk(q.clock) + ' left' }), h('p.small.muted', { text: 'Play stopped. The shot clock is at ' + Math.ceil(q.resume ? q.resume.sc : 24) + '. Draw up a play for this trip, or change the plan for the rest of the quarter.' }),
-    btn('Call a play for this trip', function () { ui.toPlay = true; ui.shot = 'best'; go('off'); }, '.go')));
-  else add(sc, h('.sec', h('h3', { text: 'The 4th quarter' }), h('p.small.muted', { text: 'Set your plan, then watch a live ' + Math.round(q.len / 60) + ' minute 4th quarter on a running clock. Both teams play their plans. Call a timeout while you have the ball (' + q.to[S.ME] + ' each) to stop play and draw one up.' })), scouting());
+  if (timeout && myBall) add(sc, h('.sec.tobox', h('h3', { text: (friend && q.toBy !== S.ME ? 'Their timeout. ' : '') + 'Your ball, ' + clk(q.clock) + ' left' }), h('p.small.muted', { text: 'Play stopped. The shot clock is at ' + Math.ceil(q.resume ? q.resume.sc : 24) + '. Draw up a play for this trip, or change the plan for the rest of the quarter.' }),
+    friend && ui.toOne ? h('p', { text: 'This trip: ' + String(ui.toOne.name).replace(/\s*\(.*\)$/, '') }) : null,
+    btn(friend && ui.toOne ? 'Call a different play' : 'Call a play for this trip', function () { ui.toPlay = true; ui.shot = 'best'; go('off'); }, '.go'), friend ? toClock(q) : null));
+  else if (timeout) add(sc, h('.sec.tobox', h('h3', { text: 'Their timeout, ' + clk(q.clock) + ' left' }), h('p.small.muted', { text: 'They are drawing up a play. Change your plan for the rest of the quarter, or go straight back.' }), toClock(q)));
+  else add(sc, h('.sec', h('h3', { text: 'The 4th quarter' }), h('p.small.muted', { text: 'Set your plan, then watch a live ' + Math.round(q.len / 60) + ' minute 4th quarter on a running clock. Both teams play their plans. Call a timeout while you have the ball (' + q.to[S.ME] + ' each) to stop play and draw one up.' + (friend ? ' Your plan stays hidden until they lock theirs in. You both watch the quarter live, at the same time.' : '') }),
+    friend && S.net.pend && S.net.pend[1 - S.ME] ? h('p.small', { text: 'They have locked in their plan.' }) : null), scouting());
   var plays = allPlays();
   add(sc, h('.sec', h('h3', { text: 'Offense · plays to rotate' }), h('p.small.muted', { text: d.pids.length + ' of 3 picked. They are run in this order, round and round.' }),
       h('.grid2', plays.map(function (p) { var k = d.pids.indexOf(p.id); return miniCard(p, k >= 0 ? String(k + 1) : '', function (pp) { var j = d.pids.indexOf(pp.id); if (j >= 0) { if (d.pids.length > 1) d.pids.splice(j, 1); } else if (d.pids.length < 3) d.pids.push(pp.id); else { d.pids.shift(); d.pids.push(pp.id); } render(); }); }))),
@@ -95,6 +103,7 @@ VIEWS.plan = function (sc, hud) {
     h('.sec', h('h3', { text: 'Feed' }), h('.chips', [-1, 0, 1, 2, 3, 4].map(function (s) { return h('button.chip' + (d.feed === s ? '.on' : ''), { text: s < 0 ? 'Share it' : tag(ids[s]), onclick: function () { d.feed = s; buzz(); render(); } }); })),
       h('p.small.muted', { text: d.feed < 0 ? 'Everyone touches it; the open man shoots.' : tag(ids[d.feed]) + ' leads each play and gets it when a play breaks down.' })),
     h('.sec', h('h3', { text: 'Defense' }), h('.box.tap', { onclick: function () { ui.planDef = true; ui.call = JSON.parse(JSON.stringify(d.call)); go('def'); } }, h('h3', { text: C.callText(d.call, S.G.teams[1 - S.ME]) }), h('p.small.muted', { text: 'Tap to change the scheme, matchups and who to take away.', style: 'margin:3px 0 0' }))));
+  if (friend) { foot(btn(timeout ? 'Back to the game' : 'Lock in my plan', function () { submitQ4({ plan: buildPlan(d), one: timeout && myBall && ui.toOne ? ui.toOne : null }); }, '.go')); return; }
   foot(btn(timeout ? 'Back to the game' : 'Start the 4th quarter', function () {
     q.plans[S.ME] = buildPlan(d);
     if (!q.plans[1 - S.ME]) q.plans[1 - S.ME] = C.v2.q4AiPlan(S.G, 1 - S.ME, S.G.lvl, lvlRand(S.G.seed + 404));
@@ -108,6 +117,7 @@ VIEWS.plan = function (sc, hud) {
 var liveGen = 0, q4slow = 9; // a newer render of the live screen wins; trips since the last slow-mo
 VIEWS.live = function (sc, hud) {
   var G = S.G, q = G.q4, t = G.off, mine = t === S.ME;
+  if (G.mode === 'friend') { liveFriend(sc, hud); return; } // both coaches online: src/app/q4friend.ts
   if (q.stage !== 'live') { route(); return; }
   var banner = '';
   if (!q.seed) {
@@ -117,8 +127,25 @@ VIEWS.live = function (sc, hud) {
   }
   if (q.cpuTO) banner = q.cpuTO === 2 ? who(t) + ' timeout: drawing up the last shot' : who(t) + ' timeout to stop your run';
   var pick = mine && q.oneOff ? q.oneOff : C.v2.q4Pick(q.plans[t], q4trips(t)), call = q.plans[1 - t].def.call;
-  var rc = maybeRecorder(q.seed), res = C.v2.q4Run(G, pick, call, q.seed, { resume: q.resume, watch: rc ? rc.watch : null }), rec = rc ? rc.finish() : null, ids = G.teams[0].concat(G.teams[1]), names = ids.map(tag), fi = 0;
-  var rep = { id: G.pos + ':' + q.seed, off: t, pos: G.pos, pre: G.score.slice(), res: res, pname: pick.name, dtxt: C.callText(call, G.teams[t]), dpts: C.cleanSpots(call.pts), q4: 1 }; if (rec) attachRec(rep, rec); // rewatching this trip from the final screen plays on the V2 court too
+  var rc = maybeRecorder(q.seed), res = C.v2.q4Run(G, pick, call, q.seed, { resume: q.resume, watch: rc ? rc.watch : null }), rec = rc ? rc.finish() : null;
+  liveScene(sc, hud, { res: res, rec: rec, pick: pick, call: call, t: t, banner: banner, canTO: mine,
+    timeout: function (fi) {
+      var part = C.v2.q4Run(G, pick, call, q.seed, { stopAt: fi, resume: q.resume });
+      C.v2.q4Timeout(G, part); q.stage = 'to'; q.seed = 0; q.oneOff = null; ui.plan = null; say('Timeout. ' + clk(q.clock) + ' left.'); saveCpu(); go('plan');
+    },
+    done: function (rep) {
+      C.v2.q4Apply(G, pick, call, res); keepRep(rep); q.seed = 0; q.oneOff = null; q.cpuTO = 0; saveCpu();
+      return { score: G.score, clock: q.clock, after: function () { if (S.V !== 'live') return; if (q.stage === 'live') render(); else { if (G.phase === 'final') sfx('buzzer'); route(); } } };
+    } });
+};
+// One trip of the live 4th on the floor (the V2 court when there is a recording, else the V1 board): the game clock and shot
+// clock, the five with the ball lit, the story, and the Timeout button on your own ball. o: { res, rec, pick, call, t (the team
+// with the ball), banner, canTO, note, key, timeout(frame), done(rep) -> { score, clock, after } }. Both the game against the
+// computer and the friend game (q4friend.ts) play their trips here. Returns { freeze(text) } to stop it from outside.
+export function liveScene(sc, hud, o) {
+  var G = S.G, q = G.q4, t = o.t, mine = t === S.ME, res = o.res, rec = o.rec || null, pick = o.pick, call = o.call, banner = o.banner || '';
+  var ids = G.teams[0].concat(G.teams[1]), names = ids.map(tag), fi = 0, over = false;
+  var rep = { id: G.pos + ':' + (o.key || q.seed), off: t, pos: G.pos, pre: G.score.slice(), res: res, pname: pick.name, dtxt: C.callText(call, G.teams[t]), dpts: C.cleanSpots(call.pts), q4: 1 }; if (rec) attachRec(rep, rec); // rewatching this trip from the final screen plays on the V2 court too
   hudGame(hud, '4th quarter', null, (mine ? 'Your ball' : 'Their ball') + ' · timeouts ' + q.to[S.ME] + '–' + q.to[1 - S.ME]);
   sc.classList.add('scene');
   var cv = h('canvas', { role: 'img', 'aria-label': 'The 4th quarter playing live. The story is read below.' }), gclock = h('b.gc', { text: clk(q.clock) }), sclock = h('i.sc', { text: '' }),
@@ -126,42 +153,45 @@ VIEWS.live = function (sc, hud) {
   if (banner) add(stage, h('.q4banner', { text: banner }));
   var o5 = [0, 1, 2, 3, 4].map(function (k) { return h('.p5', h('span.mag.sm' + (mine ? '' : '.red'), { text: k + 1 }), h('b', { text: names[t * 5 + k] })); }), five = h('.five', { 'aria-hidden': 'true' }, o5);
   var feed = h('.feed', { 'aria-live': 'polite' }), toBtn = btn(q.to[S.ME] ? 'Timeout' : 'No timeouts left', callTimeout, '.go.tobtn'), dock = h('.dock.live', h('.vsline', h('i', { text: mine ? 'Your ball' : 'Their ball' }), h('b', { text: mine ? 'vs ' + rep.dtxt : String(pick.name).replace(/\s*\(.*\)$/, '') })), five, feed);
-  toBtn.disabled = true; if (mine) add(dock, toBtn); else add(dock, h('p.small.muted', { style: 'margin:6px 2px 0', text: 'You can call a timeout when you have the ball.' }));
+  toBtn.disabled = true; if (mine && o.canTO) add(dock, toBtn); else add(dock, h('p.small.muted', { style: 'margin:6px 2px 0', text: mine ? (o.note || 'Your game plan is running this trip.') : 'You can call a timeout when you have the ball.' }));
   function logLine(tx, k) { var old = feed.querySelector('.new'); if (old) old.classList.remove('new'); add(feed, h('div.ln.new.k-' + (k || 'i'), { text: tx })); while (feed.firstChild && feed.scrollHeight > feed.clientHeight + 1) feed.removeChild(feed.firstChild); }
-  function at(p) { fi = Math.max(0, Math.min(res.frames.length - 1, Math.round(p * (res.frames.length - 1)))); gclock.textContent = clk(res.gc[fi] / 10); gclock.classList.toggle('late', res.gc[fi] <= 240); toBtn.disabled = !(mine && q.to[S.ME] > 0 && res.ok[fi]); }
+  function at(p) { fi = Math.max(0, Math.min(res.frames.length - 1, Math.round(p * (res.frames.length - 1)))); gclock.textContent = clk(res.gc[fi] / 10); gclock.classList.toggle('late', res.gc[fi] <= 240); toBtn.disabled = over || !(mine && o.canTO && q.to[S.ME] > 0 && res.ok[fi]); }
   function callTimeout() {
-    if (toBtn.disabled || !S.player) return; S.player.stop(); sfx('whistle'); haptic('make');
-    var part = C.v2.q4Run(G, pick, call, q.seed, { stopAt: Math.max(1, fi), resume: q.resume });
-    C.v2.q4Timeout(G, part); q.stage = 'to'; q.seed = 0; q.oneOff = null; ui.plan = null; say('Timeout. ' + clk(q.clock) + ' left.'); saveCpu(); go('plan');
+    if (toBtn.disabled || !S.player || over) return; over = true; S.player.stop(); sfx('whistle'); haptic('make'); toBtn.disabled = true;
+    o.timeout(Math.max(1, fi));
   }
   function finish() {
+    if (over) return; over = true;
     var good = (res.pts > 0) === mine, txt = res.type === 'end' ? 'Buzzer' : res.pts > 0 ? '+' + res.pts : res.type === 'to' ? (res.label === 'Steal' ? 'Stolen' : 'Turnover') : 'No good';
     add(stage, h('.scrawl.pop' + (good ? '.good' : '.bad') + (res.pts > 0 ? '' : '.word'), { text: txt }));
-    C.v2.q4Apply(G, pick, call, res); keepRep(rep); q.seed = 0; q.oneOff = null; q.cpuTO = 0; saveCpu();
-    var hs = document.querySelector('#hud .sb'); if (hs) { hs.querySelector('.me').textContent = G.score[S.ME]; hs.querySelector('.op').textContent = G.score[1 - S.ME]; }
-    say(txt + '. You ' + G.score[S.ME] + ', ' + who(1 - S.ME) + ' ' + G.score[1 - S.ME] + ', ' + clk(q.clock) + ' left.'); toBtn.disabled = true;
-    setTimeout(function () { if (S.V !== 'live') return; if (q.stage === 'live') render(); else { if (G.phase === 'final') sfx('buzzer'); route(); } }, res.type === 'end' ? 1600 : 1100);
+    var r = o.done(rep) || {}, sc2 = r.score || res.score, ck = r.clock != null ? r.clock : res.clock;
+    var hs = document.querySelector('#hud .sb'); if (hs) { hs.querySelector('.me').textContent = sc2[S.ME]; hs.querySelector('.op').textContent = sc2[1 - S.ME]; }
+    say(txt + '. You ' + sc2[S.ME] + ', ' + who(1 - S.ME) + ' ' + sc2[1 - S.ME] + ', ' + clk(ck) + ' left.'); toBtn.disabled = true;
+    setTimeout(function () { if (r.after) r.after(); }, res.type === 'end' ? 1600 : 1100);
   }
+  // a stop from outside (the other coach called a timeout): the floor freezes where it is
+  function freeze(txt) { if (over) return; over = true; if (S.player) S.player.stop(); toBtn.disabled = true; sfx('whistle'); add(stage, h('.q4banner', { text: txt })); }
   add(sc, stage, dock);
   var f = fitBoard(stage), side = getComputedStyle(sc).flexDirection === 'row';
   if (side) dock.classList.add('grow'); else if (f.depth > 50) { stage.style.flex = '0 1 ' + Math.round((parseFloat(getComputedStyle(stage).paddingTop) || 0) + B.size(f.w, 50)) + 'px'; f.depth = 50; f.noName = true; dock.classList.add('grow'); } // a tall phone stops the floor past half court, as the replay does
   var trait = function (i, code) { var p = C.P(ids[i]); return (p.r.tn && p.r.tn[E.BADGE_IDS[code - 30]]) || ''; }, ended = false;
   var cbs = { log: logLine, prog: at, hold: function (i) { o5.forEach(function (el, k) { el.classList.toggle('ball', t * 5 + k === i); }); }, clock: function (sx) { var n = Math.max(0, Math.ceil(sx)), off = res.gc[fi] / 10 < 24 && sx >= res.gc[fi] / 10 - 0.05; sclock.textContent = off ? '' : String(n); }, done: function () { if (ended) return; ended = true; finish(); }, fx: function (k, v) { sfx(k, v); if (k === 'make' || k === 'block') haptic(k); } };
-  function playV1() { if (S.V !== 'live' || gen !== liveGen) return; S.player = B.player(cv, { frames: res.frames, log: res.log, off: t, pts: res.pts }, { names: names, mine: S.ME, spots: rep.dpts || [], speed: 1.15, w: f.w, depth: f.depth, noName: f.noName, trait: trait }, cbs); S.player.start(); }
+  function playV1() { if (S.V !== 'live' || gen !== liveGen || over) return; S.player = B.player(cv, { frames: res.frames, log: res.log, off: t, pts: res.pts }, { names: names, mine: S.ME, spots: rep.dpts || [], speed: 1.15, w: f.w, depth: f.depth, noName: f.noName, trait: trait }, cbs); S.player.start(); }
   if (S.player && S.player.destroy) { S.player.destroy(); S.player = null; } // a V2 court holds a WebGL canvas: free it before the next one
   var gen = ++liveGen; warmCourt();
   setTimeout(function () {
-    if (S.V !== 'live' || gen !== liveGen) return;
+    if (S.V !== 'live' || gen !== liveGen || over) return;
     fitText(dock);
-    if (!(v2On() && rec && canCourt() && window.SLCourt)) { playV1(); return; } // no court yet (or no WebGL): the V1 board, never a blank stage
+    if (!(v2On() && rec && canCourt() && window.SLCourt)) { playV1(); return; } // no recording (a friend's trip from the server), no court yet, or no WebGL: the V1 board, never a blank stage
     var SL = window.SLCourt, host = h('div.court2', { style: 'width:' + f.w + 'px;height:' + B.size(f.w, f.depth) + 'px;margin:0 auto;position:relative' }); cv.replaceWith(host);
     var roster = ids.map(function (id, i) { var p = C.P(id); return { name: names[i], hgt: p.r.hgt || 78, wgt: p.r.wgt || 215, team: i < 5 ? 0 : 1, num: (i % 5) + 1, mine: (i < 5 ? 0 : 1) === S.ME }; });
     var cp = SL.courtPlayer(host, { rec: rec, frames: res.frames, log: res.log, pts: res.pts }, { roster: roster, mine: S.ME, speed: 1.15, depth: f.depth, name: f.noName ? '' : S.T && S.T.name, tags: B.TAG, label: 'The 4th quarter playing live. The story is read below.', calm: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches),
       replay: SL.replayHook || null, replayCtx: { score: rep.pre.slice(), possLeft: res.clock <= 1 ? 1 : Math.ceil(res.clock / 14) + 1, clockLeft: res.clock, sinceLast: q4slow }, onReplay: function (played) { q4slow = played ? 0 : q4slow + 1; }, trait: trait }, cbs);
     S.player = cp; cp.start();
-    cp.ready.then(function (ok) { if (ok || gen !== liveGen || S.player !== cp) return; cp.destroy(); S.player = null; host.replaceWith(cv); if (!ended) playV1(); }); // the GPU said no: the V1 board
+    cp.ready.then(function (ok) { if (ok || gen !== liveGen || S.player !== cp) return; cp.destroy(); S.player = null; host.replaceWith(cv); if (!ended && !over) playV1(); }); // the GPU said no: the V1 board
   }, banner ? 900 : 0);
-};
+  return { freeze: freeze, frame: function () { return fi; }, rep: rep };
+}
 
 // ---------- the reveal: both calls side by side, and a one-line verdict (coached trips, V2) ----------
 export function revealOf(rep) {
