@@ -14,6 +14,7 @@ import { E } from '@sl/engine';
 // ---------- playing a possession out ----------
 export function playOut(g, pick, call, seed, opt) {
   opt = opt || {};
+  if (g.rv == null) g.rv = !!E.REAL; // a game keeps the engine it started on (and both phones of a friend game play it)
   g.clutch = !!g.total && g.pos >= g.total - 2 && Math.abs(g.score[0] - g.score[1]) <= 5;
   var res = C.run(g, C.offPlan(pick.play, g, opt.noRead, pick.fb), opt.pd || C.defPlan(call, g.teams[1 - g.off]), seed, opt), dtxt = call ? C.callText(call, g.teams[g.off]) : '';
   var rep = { id: g.pos + ':' + seed, off: g.off, pos: g.pos, pre: g.score.slice(), res: res, pname: pick.name, dtxt: dtxt, dpts: call ? C.cleanSpots(call.pts) : [] };

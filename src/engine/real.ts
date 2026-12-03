@@ -211,5 +211,15 @@ Sim.prototype.updDefTrans = function (dt) {
   defs.forEach(function (q) { var g = tgt[q.slot], k = 1 - Math.exp(-dt / 0.12); q.tx += (clamp(g.x, 1, 49) - q.tx) * k; q.ty += (clamp(g.y, 1, 93) - q.ty) * k; q.sp = 1; q.spr = pd(q, hp) > dB - 4 || dist(q.x, q.y, g.x, g.y) > 10; q.mode = null; });
 };
 
+// ---------- named actions ----------
+// Ghost: the screener runs up as if to screen and slips away before contact. Against a coverage that jumps the screen (hedge,
+// trap, switch) his man has already left him; against a drop nobody bites.
+Sim.prototype.ghost = function (S) {
+  var d = this.d, G = this.guardOf(S), H = this.holder(); if (!G || !H || d.style === 'zone' || pd(S, H) > 16) return;
+  var cov = d.style === 'switch' ? 'switch' : d.cover; if (cov !== 'hedge' && cov !== 'trap' && cov !== 'switch' && cov !== 'level') return;
+  if (this.rand() < clamp(0.25 + (G.r.diq - 75) / 50, 0.05, 0.6)) return; // a sharp big reads the fake
+  G.mode = 'hedge'; G.modeUntil = this.t + 0.8; G.reactUntil = this.t + 0.35; this.tag(3, S); this.ev(G.name + ' jumps out for a screen that never comes. ' + S.name + ' ghosts away.', 'play');
+};
+
 // what the V2 upgrades add to the public objects (tests/lib/fingerprint.js leaves them out when it compares with Classic V1)
-E.V2_API = { E: ['REAL', 'V2'], Sim: ['releaseTime', 'gather', 'updGather', 'flight2', 'rimResult', 'missLanding', 'orbK', 'foulZone', 'puRoom', 'floater', 'chainOut', 'chainStart', 'updTrans', 'endTrans', 'updDefTrans', 'transRead'], C: [] };
+E.V2_API = { E: ['REAL', 'V2'], Sim: ['releaseTime', 'gather', 'updGather', 'flight2', 'rimResult', 'missLanding', 'orbK', 'foulZone', 'puRoom', 'floater', 'chainOut', 'chainStart', 'updTrans', 'endTrans', 'updDefTrans', 'transRead', 'ghost'], C: [] };

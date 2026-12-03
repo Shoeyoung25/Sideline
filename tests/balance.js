@@ -25,8 +25,8 @@ const TARGETS = [
 ];
 
 function run(N, seed0, opt) {
-  const v2 = !!(opt && opt.v2), was = E.REAL; E.REAL = v2; // the V2 engine switch (tests/engine2.js); off for every V1 gate
-  try { return run1(N, seed0, v2); } finally { E.REAL = was; }
+  const v2 = !!(opt && opt.v2), was = E.REAL; C.engine(v2); // the V2 engine switch (tests/engine2.js); off for every V1 gate
+  try { return run1(N, seed0, v2); } finally { C.engine(was); }
 }
 function run1(N, seed0, v2) {
   const rand = C.rng(seed0 || 99), acc = { v2: { rel: [], arc: [], rb: [], fz: [], start: [] }, poss: 0, pts: 0, shots: [], fts: 0, ftm: 0, trips: 0, and1: 0, oreb: 0, dreb: 0, to: 0, scv: 0, dur: 0, hang: 0, byLook: {}, byKind: {}, reads: [] };
@@ -38,7 +38,7 @@ function run1(N, seed0, v2) {
       const call = C.aiDef(G, def, lvl, rand), ai = C.aiOff(G, off, lvl, rand, G.calls[off]);
       G.clutch = k >= 12 && Math.abs(G.score[0] - G.score[1]) <= 5;
       const sim = new E.Sim([G.teams[0].map(C.P), G.teams[1].map(C.P)], 1000 + n);
-      sim.score = G.score.slice(); sim.hot = Object.assign({}, G.hot); sim.clutch = G.clutch; sim.begin(off); if (v2) sim.chain = G.chain || null;
+      sim.score = G.score.slice(); sim.hot = Object.assign({}, G.hot); sim.clutch = G.clutch; sim.begin(off); if (v2) { sim.chain = G.chain || null; sim.use = C.usage(G, off); }
       const pre = sim.score[off]; sim.startPossession(off, C.offPlan(ai.play, G, false, ai.fb), C.defPlan(call, G.teams[def]));
       const t0 = sim.t; let g = 0; while (!sim.done && g++ < 4000) sim.step(1 / 30);
       if (!sim.done) { acc.hang++; sim.finish('to', 0, true); }
@@ -47,7 +47,7 @@ function run1(N, seed0, v2) {
       st.shots.forEach(s => acc.shots.push(s)); (st.reads || []).forEach(r => acc.reads.push(r));
       ['fts', 'ftm', 'trips', 'and1', 'oreb', 'dreb', 'to'].forEach(key => { acc[key] += st[key] || 0; });
       if (sim.done.label === 'Shot clock') acc.scv++;
-      if (v2) { const V = acc.v2, ls = sim.lastShot; (st.rel || []).forEach(x => V.rel.push(x)); (st.arc || []).forEach(x => V.arc.push(x)); (st.rb || []).forEach(x => V.rb.push(x)); if (ls && ls.foul) V.fz.push([ls.type, ls.and1 ? 1 : 0]); V.start.push([(sim.startKind || 'set') + (sim.o && sim.o.transHit ? '+' : ''), pts, sim.t - t0]); G.chain = sim.chainOut ? sim.chainOut() : null; }
+      if (v2) { const V = acc.v2, ls = sim.lastShot; (st.rel || []).forEach(x => V.rel.push(x)); (st.arc || []).forEach(x => V.arc.push(x)); (st.rb || []).forEach(x => V.rb.push(x)); if (ls && ls.foul) V.fz.push([ls.type, ls.and1 ? 1 : 0]); V.start.push([(sim.startKind || 'set') + (sim.o && sim.o.transHit ? '+' : ''), pts, sim.t - t0, C.KIND[ai.base.id]]); G.chain = sim.chainOut ? sim.chainOut() : null; }
       const lk = C.lookOf(call); (acc.byLook[lk] = acc.byLook[lk] || [0, 0]); acc.byLook[lk][0]++; acc.byLook[lk][1] += pts;
       const kd = C.KIND[ai.base.id]; (acc.byKind[kd] = acc.byKind[kd] || [0, 0]); acc.byKind[kd][0]++; acc.byKind[kd][1] += pts;
       G.hist.push({ off, pid: ai.base.id, kind: kd, name: ai.base.name, pts, whoSlot: sim.lastShot ? sim.lastShot.i % 5 : -1, sch: call.sch });
@@ -71,7 +71,7 @@ function summarize(a) {
     ftp: a.ftm / Math.max(1, a.fts), ctgap: xp(open3) - xp(tight3), scv: a.scv / a.poss, dur: a.dur / a.poss,
     extra: { fga: fga / a.poss, frim: rim.length / Math.max(1, fga), pcorner: pct(threes.filter(s => s.corner)), fcorner: threes.filter(s => s.corner).length / Math.max(1, threes.length),
       pullup3: pct(threes.filter(s => s.pu)), fpull3: threes.filter(s => s.pu).length / Math.max(1, threes.length), cs3: pct(threes.filter(s => !s.pu)), open3: pct(open3), tight3: pct(tight3), and1: a.and1 / a.poss, trips: a.trips / a.poss, ftp: a.ftm / Math.max(1, a.fts), misses: misses / a.poss, hang: a.hang },
-    byLook: Object.keys(a.byLook).map(k => [C.LOOKS[k].zone || C.LOOKS[k].cover || C.LOOKS[k].sch, a.byLook[k][0], a.byLook[k][1] / a.byLook[k][0]]),
+    byLook: Object.keys(a.byLook).map(k => [(C.LOOKS[k] ? C.LOOKS[k].zone || C.LOOKS[k].cover || C.LOOKS[k].sch : ['ice', 'level'][k - 9] || k), a.byLook[k][0], a.byLook[k][1] / a.byLook[k][0]]),
     byKind: Object.keys(a.byKind).map(k => [k, a.byKind[k][0], a.byKind[k][1] / a.byKind[k][0]])
   };
 }

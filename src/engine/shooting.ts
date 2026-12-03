@@ -84,6 +84,7 @@ Sim.prototype.shotInfo = function (p, closeBy) {
       if (d1 < 5 && n1.r.hgt - r.hgt >= 3) pm0 += add(p, 'mini', 0.014 * bg(p, 'mini'));
     }
     pm = base - c + pm0; cost = c;
+    if (this.rv && !p.dribbled && p.catchV > 6 && this.t - (p.catchT || -9) < 1.2) pm -= E.V2.MOVE * clamp((p.catchV - 6) / 8, 0, 1); // V2: caught on the run coming off a screen, he has to square up first
     if (type === 'three') {
       if (d > 25) add(p, 'lim', clamp(d - 24.5, 0, 4) * E.DEEP3 * 0.6 * Math.min(1, bg(p, 'lim')));
       pm += p.dribbled ? add(p, 'arc', 0.016 * bg(p, 'arc')) : add(p, 'saf', 0.014 * bg(p, 'saf'));
@@ -122,6 +123,7 @@ Sim.prototype.shotInfo = function (p, closeBy) {
     var so = [], sdv = [], ci; for (ci = 0; ci < cr.length; ci++) (this.P[cr[ci][0]].team === this.offTeam ? so : sdv).push(cr[ci][2]);
     var co = stackCut(so), cd = stackCut(sdv); pm -= co; pm += cd; cr.cut = [co, cd];
   }
+  if (this.rv && this.use && this.use[p.slot] > E.V2.USE0) pm -= E.V2.USE * (this.use[p.slot] - E.V2.USE0); // V2 usage curve: the more of the team's shots he takes, the more the defense loads up and the worse each one gets (Skinner)
   pm = clamp(pm, 0.08, 0.92);
   var ev = (1 - pf) * pm * pts + pf * 2 * r.ft;
   return { at: [Math.round(h.hx * 2) / 2, Math.round(h.hy * 2) / 2], dnS: dnS, knS: knS, cost: cost, open: 1 - P, beaten: beaten, qd: qd || 0, pmL: pmL, pmD: pmD, ev: ev, pm: pm, pts: pts, pf: pf, type: type, d1: d1, dr: near0, nr: nr, n1: n1, dist: d, cr: cr, corner: isThree && Math.abs(h.hx) >= 20 && h.hy < 14.5 };
@@ -134,7 +136,7 @@ Sim.prototype.shoot = function (p) {
   if (this.ball.h === p.i) this.commitWhy(p, 'sh');
   if (s.dnS) this.spotNote(s.dnS.z, s.dnS.G, 26, s.dnS.G.name + ' was told to fight for that spot, and he is there when ' + p.name + ' rises.', p);
   if (s.knS) this.knowNote(s.knS, p, 1);
-  if (o.tr && !o.tr.why && ((o.beats && !o.gen) || this.t - (o.trT || -9) < 2.6)) { o.tr.shot = true; o.tr.done = true; s.pm = Math.min(0.92, s.pm + (o.jumped === 'shooter' ? -0.06 : o.jumped ? 0 : s.pts === 3 ? 0.02 : 0.07) + (o.fresh ? (s.pts === 3 ? 0.02 : 0.03) : 0)); } // the shot the play was drawn to get: taken in rhythm
+  if (o.tr && !o.tr.why && ((o.beats && !o.gen) || this.t - (o.trT || -9) < 2.6)) { o.tr.shot = true; o.tr.done = true; s.pm = Math.min(0.92, s.pm + (o.jumped === 'shooter' ? -0.06 : o.jumped ? 0 : s.pts === 3 ? (this.rv && this.t - (p.offScrT || -9) < 3.5 ? E.V2.RHY3 : 0.02) : 0.07) + (o.fresh ? (s.pts === 3 ? 0.02 : 0.03) : 0)); } // the shot the play was drawn to get: taken in rhythm
   else if (!(o.audT && this.t - o.audT < 1.6 && o.audTo === p.slot && !p.dribbled)) s.pm = Math.max(0.05, s.pm - E.FREE * (s.d1 >= 6 ? 0.3 : 1)); // the man found off the play shooting on the catch is in rhythm; any other improvised shot, after the play is over or broken, is a harder shot
   if (this.sharp) { var q0 = s.pts === 3 ? 0.31 : 0.42; s.pm = clamp(s.pm + this.sharp * (s.pm - q0), 0.05, 0.95); } // challenge levels: a good look counts for more than in a real game, a bad one for less
   var dunk = false; if (s.qd > 0) { dunk = this.rand() < s.qd; var bl = s.pmL + s.qd * (s.pmD - s.pmL); s.pm = clamp(s.pm + (dunk ? s.pmD : s.pmL) - bl, 0.05, 0.98); } // he went up for the dunk, or laid it in
