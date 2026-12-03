@@ -76,10 +76,15 @@ Until the steps below are done, everything else works and Your record just says 
 2. **Publish the new database rules** (they add accounts, seats, results and records, and keep friend games working
    exactly as before): Actions, **Friend-game database**, **Run workflow** (needs the `FIREBASE_SERVICE_ACCOUNT` secret
    above), or paste `database.rules.json` into https://console.firebase.google.com/project/sideline-ba3b3/database/sideline-ba3b3-default-rtdb/rules and **Publish**.
-3. **Sign in with Apple** (needs the Apple Developer Program):
+3. **Sign in with Apple** (later: needs the Apple Developer Program, which this account is not enrolled in yet). It is
+   switched off for now, so guest accounts and records work with steps 1 and 2 alone and the iPhone build needs no Apple
+   capability: the button is hidden (`APPLE_SIGNIN = false` in `src/online/fb.ts`) and the app does not ask for the Sign
+   in with Apple entitlement. To turn it on after enrolling: do the steps below, set `APPLE_SIGNIN` to true, and add
+   `CODE_SIGN_ENTITLEMENTS = App/App.entitlements;` back to the Debug and Release build settings of the App target in
+   `native/ios/App/App.xcodeproj/project.pbxproj` (the file is already there).
    - https://developer.apple.com/account/resources/identifiers/list : open the App ID `io.github.shoeyoung25.sideline`,
-     tick **Sign in with Apple**, **Save**. (The app now asks for this capability; the TestFlight build fails to sign
-     until it is ticked.)
+     tick **Sign in with Apple**, **Save**. (Do this before putting the entitlement back, or the TestFlight build fails
+     to sign.)
    - For the website: **+**, **Services IDs**, Description `Sideline web`, Identifier `io.github.shoeyoung25.sideline.web`,
      Register; open it, tick **Sign in with Apple**, **Configure**, Primary App ID the one above, Domains
      `sideline-ba3b3.firebaseapp.com`, Return URL `https://sideline-ba3b3.firebaseapp.com/__/auth/handler`, Save.
