@@ -1,6 +1,7 @@
 // @ts-nocheck
 /* app.js: the frame: rendering, sheets, the header (split from app.js). */
 import { S } from './state';
+import { warmCourt } from './court2';
 import { log } from '@sl/telemetry';
 import { $, VIEWS, add, h, ui } from './base';
 import { B } from '@sl/board';
@@ -30,11 +31,12 @@ export function refocus(k) {
 }
 export function render(enter) {
   var fk = enter ? null : focusKey(document.activeElement);
-  if (S.player && S.V !== 'watch') { S.player.stop(); S.player = null; }
+  if (S.player && S.V !== 'watch') { if (S.player.destroy) S.player.destroy(); else S.player.stop(); S.player = null; }
   var sc = $('#screen'), hud = $('#hud'), keepY = enter ? 0 : sc.scrollTop; sc.innerHTML = ''; sc.className = ''; hud.innerHTML = ''; closeSheet(true);
   var old = document.querySelector('.foot'); if (old) old.remove();
   var flip = !!S.G && (S.V === 'def' || (S.V === 'watch' && ui.rep && ui.rep.off !== S.ME) || (S.V === 'live' && S.G.off !== S.ME)), gymId = gymNow(); B.theme(gymId, flip);
   (VIEWS[S.V] || VIEWS.home)(sc, hud);
+  if (S.G) warmCourt(); // Try V2: fetch the new court while the coach picks a play (does nothing with V2 off or once loaded)
   var ttl = hud.querySelector('.ttl'); if (ttl && !sc.querySelector('h1')) { ttl.setAttribute('role', 'heading'); ttl.setAttribute('aria-level', '1'); } // every screen has one title a screen reader can jump to
   var tip = enter && ui.tip && Date.now() - ui.tip < 2000 && (S.V === 'def' || S.V === 'off') && sc.querySelector('.stage'); if (enter) ui.tip = 0;
   if (tip) tip.classList.add('tipoff'); // the first possession: the floor lights up from the center circle

@@ -30,7 +30,8 @@ npm run dev         # Vite dev server (for V2 screens as they arrive)
 | `contract` | new | The engine event contract for the V2 court and replays: per-tick bodies (position, speed, facing, action), ball flights with true arcs, timed events. Agreed with the court art work |
 | `sim` | new | Runs a possession on the page or in the sim worker (`worker.ts` -> `sim-worker.js`), and records it in the contract (`record.ts`). `SimClient` falls back to the page when there is no worker |
 | `telemetry` | new | The private event log and crash catcher. Nothing leaves the phone (see the file's top note) |
-| `classic` | new | The entries that build each root script with the same global as before (`BB`, `BBEngine`, `Coach`, `Board`, `SLStore`) |
+| `court` | V2 | The V2 court (Studio Ink, PixiJS v8), behind Try V2. `motion` turns a contract Recording into 60 Hz bodies and the ball (shot timing, squaring up, jumps, gait phase, rim and net), `camera` frames the half court (closer on a shot, never losing a player; still under Reduce Motion), `rig` builds about fifteen joints, `body` draws the illustrated body, `floor` the floor, stands and hoop, `player` plays a possession with the same callbacks as `Board.player`, `look` the palette. Built alone to `court.js` (global `SLCourt`, Pixi inside, about 160 KB gzipped), fetched only when V2 is on (`src/app/court2.ts`). The slow-mo replay plugs in as `replayHook` |
+| `classic` | new | The entries that build each root script with the same global as before (`BB`, `BBEngine`, `Coach`, `Board`, `SLStore`, `SLCourt`) |
 
 The ported V1 modules start with `// @ts-nocheck` and get types as they are touched; new code is strictly typed.
 `tests/modorder.mjs` checks what `@ts-nocheck` would hide: every name is defined or imported, and no module reads a value
@@ -75,6 +76,14 @@ Behind the switch, a new game against the computer can be Possessions (5, 7, 10,
 
 Node tests run as before (`node tests/feel.js`). Browser tests no longer need a web server: run them with the shared helper,
 `node -r ./tests/serve.js tests/browser.js`, which serves the repo inside Playwright.
+
+## The V2 court
+
+With Try V2 on, `playOut` records each possession in the contract and keeps the Recording on the replay object without ever saving it
+(it is not enumerable). The watch screen then plays it on the V2 court; with no Recording (an older saved game, a friend's replay from
+the server) or no WebGL it plays the V1 board. `node -r ./tests/serve.js tests/court.js` checks it: V1 untouched, a full V2 game, real
+possessions on all 9 sizes, Reduce Motion and the frame budget. `tests/court/index.html?s=three&t=5.8` previews one moment (run
+`node tests/court/gen.js` first for the samples).
 
 ## Known follow-ups
 
