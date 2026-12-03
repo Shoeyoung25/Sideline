@@ -54,7 +54,7 @@ function sweep(N) {
 }
 if (require.main === module) {
   const C = require('../coach.js'), snap = () => JSON.stringify([C.PLAYS.map(p => p.id), C.LOOKS, C.COVERS.map(c => c.id), C.TABLE, C.ROLES, C.KIND, require('../engine.js').REAL]), before = snap();
-  const N = +process.argv[2] || 2000, t0 = Date.now(), r = sweep(N);
+  const N = +process.argv[2] || 3000, t0 = Date.now(), r = sweep(N);
   if (snap() !== before) { console.log('FAIL turning the V2 engine on and off again left the V1 playbook, looks or table changed'); process.exitCode = 1; return; }
   if (process.argv.includes('--json')) { console.log(JSON.stringify(r)); return; }
   let bad = 0;
