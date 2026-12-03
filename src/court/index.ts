@@ -8,3 +8,4 @@ export { Camera } from './camera';
 export { rig, ballInHands } from './rig';
 export { drawBody } from './body';
 export { LOOK, BODY_SCALE, shade } from './look';
+export { replayHook } from './replay';
