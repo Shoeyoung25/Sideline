@@ -41,7 +41,7 @@ export class Recorder {
   private whistle: any = null;
   private done: any = null;
   private T: number[] = []; private P: number[] = []; private B: number[] = [];
-  private shotAt: { i: number; t: number }[] = []; private passAt: { i: number; t: number }[] = []; private catchAt: { i: number; t: number }[] = [];
+  private shotAt: { i: number; t: number; g?: number }[] = []; private passAt: { i: number; t: number }[] = []; private catchAt: { i: number; t: number }[] = [];
   private contestAt: { i: number; t: number }[] = [];
   off = 0;
   /** Pass this as opt.watch to Coach.run (it is bound). */
@@ -139,7 +139,11 @@ export class Recorder {
       fl.z0 = dunk ? 10.3 : fl.shot.type === 'rim' ? hgt + 1.8 : hgt * 1.2 + 0.4; fl.z1 = 10;
       fl.shot.entry = dunk ? 80 : fl.shot.type === 'rim' ? 55 : 45;
       fl.apex = Math.round(arcApex(fl.z0, 10, Math.max(1, d), fl.shot.entry) * 100) / 100;
-      this.shotAt.push({ i: from, t });
+      if (f.apex != null) { // the V2 engine made the arc, the rim result and the gather itself: pass them on as they are
+        fl.z0 = f.z0; fl.apex = f.apex; fl.shot.entry = f.entry; if (f.result) fl.shot.result = f.result as ShotResult;
+        if (f.g0 != null) fl.shot.gather = Math.round(f.g0 * 1000) / 1000; fl.derived = false;
+      }
+      this.shotAt.push({ i: from, t, g: fl.shot.gather != null ? Math.max(0.1, t - fl.shot.gather) : 0 });
       const c = fl.shot.contestBy; if (c >= 0) { this.ev({ t, k: 'contest', i: c, j: from }); this.contestAt.push({ i: c, t }); }
     } else if (kind === 'ft') {
       fl.shot = { type: 'ft', pts: 1, make: !!f.make, result: f.make ? (hash01(this.seed, id) < 0.6 ? 'swish' : 'rim-in') : (hash01(this.seed, id + 7) < 0.5 ? 'front-rim' : 'back-rim'), quality: 0, openFt: 99, open: 100, contestBy: -1, blockedBy: -1, label: 'free throw', release: t, entry: 45 };
@@ -199,6 +203,7 @@ export class Recorder {
     const st = sim.t, b = sim.ball;
     if (p.stun > 0) return [A('stun'), 0];
     if (p.scrUntil > st) return [A('screen'), 0];
+    const G = (sim as any).gath; if (G && G.i === p.i && G.at > G.g0) return [A('shoot'), Math.round(Math.max(0, Math.min(0.55, 0.55 * (st - G.g0) / (G.at - G.g0))) * 100) / 100]; // V2: in the gather and rise
     if (b.fly && b.fly.type === 'shot' && b.fly.shooter === p.i) { const u = (t - (this.cur ? this.cur.t0 : t)); return [A('shoot'), Math.min(1, 0.6 + u)]; } // release onward (gather and rise are filled in by finish())
     if (this.contestAt.some((c) => c.i === p.i && t - c.t < 0.6)) return [A('contest'), Math.min(1, (t - this.contestAt.filter((c) => c.i === p.i).pop()!.t) / 0.6)];
     if (this.catchAt.some((c) => c.i === p.i && t - c.t >= 0 && t - c.t < 0.2)) return [A('catch'), 0];
@@ -221,7 +226,8 @@ export class Recorder {
       for (let k = 0; k < N; k++) { const dt = T[k] - t; if (dt < -before || dt > after) continue; const o = (k * 10 + i) * F; this.P[o + 5] = A(a); this.P[o + 6] = Math.round(Math.max(0, Math.min(1, (dt + before) / (before + after))) * 100) / 100; }
     };
     this.passAt.forEach((p) => { if (p.i >= 0) mark(p.i, p.t, 0.15, 0.1, 'pass'); });
-    this.shotAt.forEach((s) => { if (s.i >= 0) mark(s.i, s.t, SHOT_BEFORE, SHOT_AFTER, 'shoot'); }); // phase 0..1: see shotPhase() in the contract
+    // phase 0..1, release at 0.55: see shotPhase() in the contract. A V2 shot's motion starts at its real gather.
+    this.shotAt.forEach((s) => { if (s.i >= 0) mark(s.i, s.t, s.g || SHOT_BEFORE, s.g ? s.g * SHOT_AFTER / SHOT_BEFORE : SHOT_AFTER, 'shoot'); });
     // hindsight marks can cut a moving state short: hold each moving state MIN_HOLD again, after them
     for (let i = 0; i < 10; i++) {
       let cur = -1, since = 0;
