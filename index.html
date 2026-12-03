@@ -357,6 +357,41 @@ html.kb #overlay { padding-bottom: var(--kb, 0px); } /* the iPhone app's keyboar
 .sheetghost .sheet { animation: sinkOut 230ms var(--ease) forwards; overflow: hidden; } @keyframes ghostOut { to { background-color: rgba(8,9,12,0); } } @keyframes sinkOut { to { transform: translateY(100%); } }
 @media (prefers-reduced-motion: reduce), (orientation: landscape) and (max-height: 560px) { .hand.arc .pc { transform: none; } .hand.arc .pc.on { transform: translateY(-9px) rotate(-2deg); } }
 @media (prefers-reduced-motion: reduce) { .sheetghost { display: none; } } /* sideways the tray is too short for a fanned hand, so the cards stay flat */
+
+/* V2: Possessions + live 4th quarter (src/app/quarter.ts) */
+.lenpick .seg + .seg { margin-top: 8px; }
+.planpg .pc { color: var(--ink); } .planpg .pc.on { color: var(--white); }
+.planpg .box.tap h3 { font: 800 15px/1.2 var(--f); text-transform: none; letter-spacing: 0; color: var(--ink); }
+.tobox { background: var(--ink); border-radius: 18px; padding: 14px; box-shadow: 0 0 0 2px var(--go); } .tobox .btn { margin-top: 12px; }
+.q4clock { display: inline-flex; align-items: stretch; background: var(--ink); border-radius: 12px; overflow: hidden; box-shadow: 0 3px 0 rgba(0,0,0,.3); font-variant-numeric: tabular-nums; }
+.q4clock .gc { font: 900 22px/1 var(--f); font-stretch: 78%; color: var(--white); padding: 7px 9px 5px; min-width: 58px; text-align: center; }
+.q4clock .gc.late { color: var(--hi); }
+.q4clock .sc { font: 900 15px/1 var(--f); font-style: normal; color: var(--ink); background: var(--hi); display: flex; align-items: center; justify-content: center; min-width: 30px; padding: 0 6px; }
+.q4clock .sc:empty { display: none; }
+.q4banner { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%) rotate(-3deg); z-index: 4; background: var(--hi); color: var(--ink); font: 900 18px/1.15 var(--f); text-transform: uppercase; text-align: center; padding: 12px 16px; border-radius: 14px; box-shadow: 0 5px 0 var(--ink); max-width: 86%; animation: rise var(--base) var(--ease) backwards; }
+.tobtn:disabled { opacity: .45; filter: grayscale(.6); }
+.reveal { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 18px; background: rgba(11,21,49,.72); cursor: pointer; }
+.reveal .rv { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 420px; }
+.reveal .rc { flex: 1; min-width: 0; background: var(--card); color: var(--ink); border-radius: 14px; padding: 12px 10px; box-shadow: 0 5px 0 var(--lip); animation: flipIn 420ms var(--spring) backwards; }
+.reveal .rc + .vs + .rc { animation-delay: 160ms; }
+.reveal .rc.me { background: var(--ink); color: var(--white); box-shadow: 0 0 0 3px var(--go), 0 5px 0 #000; }
+.reveal .rc small { display: block; font: 800 10px/1 var(--f); text-transform: uppercase; letter-spacing: .08em; opacity: .7; margin-bottom: 6px; }
+.reveal .rc b { display: block; font: 900 17px/1.1 var(--f); text-transform: uppercase; overflow-wrap: anywhere; }
+.reveal .vs { font: 900 16px/1 var(--f); color: var(--white); font-style: normal; }
+.reveal .verdict { margin: 0; font: 800 15px/1.3 var(--f); color: var(--white); text-align: center; background: var(--ink); padding: 9px 14px; border-radius: 12px; max-width: 420px; animation: rise var(--base) var(--ease) 380ms backwards; }
+.reveal .verdict.good { box-shadow: inset 0 0 0 2px var(--go); } .reveal .verdict.bad { box-shadow: inset 0 0 0 2px var(--red); }
+@keyframes flipIn { from { transform: rotateY(80deg) scale(.9); opacity: 0; } }
+.grade { display: flex; align-items: center; gap: 9px; margin: 2px 0 8px; font: 600 12.5px/1.3 var(--f); color: var(--ink2); }
+.grade b, .tg2 b { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font: 900 15px/1 var(--f); background: var(--ink3); color: var(--white); }
+.g-A { background: var(--green) !important; } .g-B { background: #3f8f5e !important; } .g-C { background: #8a8c96 !important; } .g-D { background: #c06a2b !important; } .g-F { background: var(--red) !important; }
+.splits .bxr span.up { color: var(--green); font-weight: 900; } .splits .bxr span.dn { color: var(--red); font-weight: 900; }
+.charts { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.chartw { display: flex; flex-direction: column; align-items: center; gap: 6px; } .chartw small { font: 800 11px/1 var(--f); color: rgba(255,253,248,.8); text-transform: uppercase; letter-spacing: .06em; }
+.chart { border-radius: 10px; display: block; }
+.tripgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 7px; margin-top: 10px; }
+.tg2 { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 7px 2px 6px; border: 0; border-radius: 12px; background: var(--card); color: var(--ink); font: 800 12px/1 var(--f); box-shadow: 0 3px 0 var(--lip); cursor: pointer; }
+.tg2.op { background: rgba(255,253,248,.12); color: var(--white); box-shadow: none; }
+.tg2.nor { cursor: default; } .tg2 i { position: absolute; top: 2px; right: 4px; font: 900 8px/1 var(--f); font-style: normal; opacity: .65; }
 </style>
 </head>
 <body>
@@ -371,7 +406,7 @@ html.kb #overlay { padding-bottom: var(--kb, 0px); } /* the iPhone app's keyboar
    (bypassing the cache) which build is current, reloads if this page is older, and loads the game files
    under that build's name so a stale copy can never be used. */
 (function () {
-  var BUILD = 'Dec 3 20:00'; window.SIDELINE_BUILD = BUILD;
+  var BUILD = 'Dec 3 21:00'; window.SIDELINE_BUILD = BUILD;
   // Every file downloads at once and still runs in order (async = false), and nothing blocks the first paint.
   // The friend-game library starts first, so it has run before app.js needs it.
   function add(src) { var s = document.createElement('script'); s.src = src; s.async = false; document.body.appendChild(s); }
