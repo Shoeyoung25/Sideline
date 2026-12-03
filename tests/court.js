@@ -1,7 +1,7 @@
 // The V2 court (Try V2, src/court): plays in the real watch screen and on its own, on every phone size, with and without
 // Reduce Motion, and stays out of V1's way.
-// 1. V1 (Try V2 off): a game against the computer never downloads court.js, and the watch screen draws the V1 board.
-// 2. Try V2 on: a full game against the computer plays every possession on the V2 court (a WebGL canvas in the stage),
+// 1. Classic V1 (?v2=0, a test baseline only): a game against the computer never downloads court.js, and the watch screen draws the V1 board.
+// 2. V2 (the default): a full game against the computer plays every possession on the V2 court (a WebGL canvas in the stage),
 //    skipping and Next work, nothing errors, saved games never carry the recording, and leaving frees the court.
 // 3. Real engine possessions (a made three, a miss off the rim, a layup, a block, a turnover, a foul, a jumper) drawn on all
 //    9 screen sizes: no errors, the court fills its stage, every body is on screen at the shot.

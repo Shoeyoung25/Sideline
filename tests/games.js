@@ -29,12 +29,14 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
     if (v === 'teams' || v === 'reveal') await pg.locator('.foot .btn.go').click(); else if (v === 'off') { await pg.evaluate('__sl.run()'); k--; } else if (v === 'def') { await pg.getByText('Set it').click(); k--; } else if (v === 'watch') { await pg.evaluate('__sl.skip()'); await wait(40, pg); await pg.evaluate('__sl.next()'); } await wait(50, pg); } }
   async function newCpu(pg, lvl) { await pg.evaluate(`__sl.ui.setup={lvl:${lvl},n:5,teams:"deal"}; __sl.go("setup")`); await pg.locator('.foot .btn').click(); await wait(100, pg); }
 
-  // 1. the old single save carries over
+  // 1. the V2 launch (Dec 3 2026) starts fresh: a phone that played V1 has its saved games cleared once, then saves as usual
   await newCpu(A, 1); await playTrips(A, 2); await A.evaluate('__sl.go("home")');
-  const g1 = (await J('sl2.games'))[0]; await A.evaluate(g => { localStorage.removeItem('sl2.games'); localStorage.setItem('sl2.game', JSON.stringify(g)); delete g.gid; }, g1);
+  const g1 = (await J('sl2.games'))[0]; await A.evaluate(g => { localStorage.removeItem('sl2.games'); localStorage.setItem('sl2.game', JSON.stringify(g)); localStorage.setItem('sl2.v', '1'); delete g.gid; }, g1);
   await A.reload(); await A.waitForFunction('window.__sl'); await wait(200);
-  ok((await J('sl2.games')).length === 1 && (await J('sl2.game')) === null, 'old save carried over into the games list');
-  ok(await A.locator('.dock.home .btn.go', { hasText: 'Continue' }).count() === 1, 'home offers Continue');
+  const after = [await J('sl2.games'), await J('sl2.game'), await J('sl2.v')]; ok(!(after[0] && after[0].length) && after[1] === null && after[2] === 2, 'a V1 save is cleared once at the V2 launch ' + JSON.stringify(after).slice(0, 80));
+  ok(await A.locator('.dock.home .btn.go', { hasText: 'Continue' }).count() === 0, 'home has no Continue after the fresh start');
+  await newCpu(A, 1); await playTrips(A, 2); await A.evaluate('__sl.go("home")'); await A.reload(); await A.waitForFunction('window.__sl'); await wait(200);
+  ok((await J('sl2.games')).length === 1 && await A.locator('.dock.home .btn.go', { hasText: 'Continue' }).count() === 1, 'a game started after it is kept, and home offers Continue');
 
   // 2. a second game does not wipe the first
   await newCpu(A, 2); await playTrips(A, 1); await A.evaluate('__sl.go("home")'); await wait(100);

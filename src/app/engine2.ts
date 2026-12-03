@@ -1,13 +1,10 @@
-// The V2 engine switch (separate from "Try V2", which shows the new screens): the realism upgrades in src/engine/real.ts.
-// Off by default, and it stays off for everyone until Shuyang has played both engines and says yes. Open the site with
-// ?engine=2 to turn it on on this phone, ?engine=1 to go back. Each game keeps the engine it started with (G.rv).
-import { S as ST } from '@sl/store';
+// The V2 engine (the realism upgrades in src/engine/real.ts) is on for every new game since Dec 3 2026. Each game keeps the
+// engine it started with (G.rv), so a game saved before the switch finishes on the engine it began on. ?engine=1 in the
+// address starts games on the V1 engine for that page load only: a test baseline, not something players see or keep.
 import { C } from '@sl/coach';
 
-export var ENGINE_KEY = 'sl2.engine';
+export var ENGINE_KEY = 'sl2.engine'; // the old per-phone switch; no longer read (store.ts drops it)
 export function engine2(): boolean {
-  var q = typeof location !== 'undefined' ? /[?&]engine=([12])/.exec(location.search) : null;
-  if (q) ST.set(ENGINE_KEY, q[1] === '2');
-  return ST.get(ENGINE_KEY, false) === true;
+  return !(typeof location !== 'undefined' && /[?&]engine=1(?:&|$)/.test(location.search));
 }
 export function bootEngine(): void { C.v2.engine(engine2()); }

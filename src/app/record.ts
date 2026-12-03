@@ -39,7 +39,7 @@ VIEWS.record = function (sc, hud) {
       h('.sec', h('h3', { text: 'Against each friend' }), h('.glist', r.friends.map(function (f) {
         return h('.gr', h('.gmain', h('.gm', h('.gt', { text: f.name }), h('.gs', h('span', { text: OL.wl(f) + ' · ' + OL.streakText(f.streak) + ' · ' + when(f.last) })))));
       }))));
-  } else if (m.state !== 'unavailable') add(sc, h('.hero', h('p', { text: 'Your record starts with your first finished game against a friend. Both of you need Try V2 on for the game to count.' })));
+  } else if (m.state !== 'unavailable') add(sc, h('.hero', h('p', { text: 'Your record starts with your first finished game against a friend.' })));
   add(sc, accountBox(m), ui.err ? h('.banner', { role: 'alert', text: ui.err }) : null);
 };
 
