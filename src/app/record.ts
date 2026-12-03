@@ -21,7 +21,7 @@ export function recordStrip() {
   if (!isV2()) return null;
   var m = OL.account(); if (m.state === 'idle') { OL.ensure().then(function () { refreshRecord(); }); }
   var r = ui.rec || OL.cachedRecord(), txt = r && r.games ? OL.wl(r) + ' · ' + OL.streakText(r.streak) : m.state === 'unavailable' ? 'Records need the game server' : 'No friend games yet';
-  return h('.sec', h('button.gmain.recstrip', { onclick: function () { go('record'); }, 'aria-label': 'Your record: ' + txt + '. Open it' }, h('.gm', h('.gt', { text: 'Your record' }), h('.gs', h('span', { text: txt })))));
+  return h('.sec', h('.gr', h('button.gmain.recstrip', { onclick: function () { go('record'); }, 'aria-label': 'Your record: ' + txt + '. Open it' }, h('.gm', h('.gt', { text: 'Your record' }), h('.gs', h('span', { text: txt }))))));
 }
 
 VIEWS.record = function (sc, hud) {
@@ -51,10 +51,17 @@ function accountBox(m) {
     h('.row', h('.grow', inp), btn('Save', function () { OL.setName(inp.value).then(function (ok) { ui.err = ok ? '' : 'Could not save the name. Check your connection.'; render(); }); }, '.sm')),
     h('p.small', { text: m.state === 'apple' ? 'Signed in with Apple. Your record follows you to any phone you sign in on.' : 'A guest account on this phone, with no name, email or phone number. Sign in with Apple to keep your record if you change phones. Sideline asks Apple for nothing else.', style: 'margin-top:12px' }),
     h('.row', { style: 'margin-top:10px' },
-      m.state === 'guest' ? btn('Sign in with Apple', appleIn, '.go') : btn('Sign out', function () { confirmSheet('Sign out on this phone?', 'Your record stays with your Apple ID. This phone starts a new guest account.', 'Sign out', function () { OL.signOut().then(function () { OL.forgetRecord(); ui.rec = null; refreshRecord(); }); }); })),
+      m.state === 'guest' ? appleBtn() : btn('Sign out', function () { confirmSheet('Sign out on this phone?', 'Your record stays with your Apple ID. This phone starts a new guest account.', 'Sign out', function () { OL.signOut().then(function () { OL.forgetRecord(); ui.rec = null; refreshRecord(); }); }); })),
     h('.row', { style: 'margin-top:10px' }, btn('Delete account', deleteSheet, '.plain.sm.lnk')));
 }
 
+// Apple's own look for the button (black, the Apple mark, "Sign in with Apple"), as its design guidelines ask
+var APPLE_MARK = 'M16.4 12.6c0-2.5 2-3.7 2.1-3.8-1.2-1.7-3-1.9-3.6-2-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.2 2.5-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.3.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.8-1-2.8-4.1zM13.9 5.2c.7-.8 1.2-2 1-3.2-1 0-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3.1 1.1.1 2.2-.6 2.9-1.4z';
+function appleBtn() {
+  var b = h('button.btn.apple', { onclick: appleIn, 'aria-label': 'Sign in with Apple' });
+  b.innerHTML = '<svg viewBox="0 0 22 24" width="17" height="19" aria-hidden="true"><path fill="currentColor" d="' + APPLE_MARK + '"/></svg><span>Sign in with Apple</span>';
+  return b;
+}
 function appleIn() {
   ui.err = ''; OL.signInApple().then(function (o) {
     if (o.ok) { ui.err = ''; render(); return; }

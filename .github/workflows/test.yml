@@ -29,3 +29,30 @@ jobs:
           npm install --no-save playwright@1.63.0
           npx playwright install --with-deps chromium
       - run: npm test
+
+  # Accounts, friend records and sealed calls against the Firebase emulators: the database rules, then two phones playing
+  # a whole friend game and checking both records and Delete account (tests/dbrules.js, tests/online-e2e.js).
+  online:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - name: Browser
+        run: |
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Emulators, rules, two-phone game
+        run: |
+          mkdir -p "$RUNNER_TEMP/emu" && cp database.rules.json "$RUNNER_TEMP/emu/rules.json"
+          echo '{"database":{"rules":"rules.json"},"emulators":{"database":{"port":9000},"auth":{"port":9099},"singleProjectMode":true}}' > "$RUNNER_TEMP/emu/firebase.json"
+          cd "$RUNNER_TEMP/emu" && npx -y firebase-tools@13.35.1 emulators:exec --only database,auth --project sideline-ba3b3 \
+            "cd $GITHUB_WORKSPACE && node tests/dbrules.js && node -r ./tests/serve.js tests/online-e2e.js"

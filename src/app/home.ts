@@ -42,7 +42,7 @@ export function howSheet() {
     h('p', { text: 'Then both calls play out on the board. You watch, you learn what they do, you adjust.' }),
     h('.sec', h('h3', { text: 'Reading the board' }), ln('cut', 'Solid line: a player cuts.'), ln('pass', 'Dashed line: a pass.'), ln('drv', 'Zigzag: he dribbles.'), ln('scr', 'Flat end: he sets a screen.')),
     h('.sec', h('h3', { text: 'Defenses' }), C.SCHEMES.map(function (s) { return h('p', h('b', { text: s.name + '. ' }), s.note); })),
-    h('.sec', h('h3', { text: 'Privacy' }), h('p', 'No accounts, no ads, no tracking. Your games stay on this phone; a game with a friend is kept on the game server under its code. ', h('a', { href: HOME_URL + 'privacy.html', target: '_blank', rel: 'noopener', text: 'Privacy policy' }))),
+    h('.sec', h('h3', { text: 'Privacy' }), h('p', (isV2() ? 'No ads, no tracking. Your games stay on this phone; a game with a friend is kept on the game server under its code. Your record with friends sits under a guest account you can delete from Your record. ' : 'No accounts, no ads, no tracking. Your games stay on this phone; a game with a friend is kept on the game server under its code. '), h('a', { href: HOME_URL + 'privacy.html', target: '_blank', rel: 'noopener', text: 'Privacy policy' }))),
     h('.row', { style: 'margin-top:14px' }, btn('Lessons', function () { closeSheet(true); go('learn'); }), btn('Got it', function () { closeSheet(); })));
 }
 export function strokeOn(c, pts, kind) { // small sample of each notation mark

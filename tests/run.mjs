@@ -17,6 +17,7 @@ const QUICK = [
   ['feel', node('tests/feel.js')],
   ['store', node('tests/store.js')],
   ['handoff', node('tests/handoff.js')],
+  ['online: sealed calls, records', node('tests/online.js')],
   ['sim worker', node('tests/worker.js')],
   ['browser: games', web('tests/browser.js')],
   ['browser: beta bugs', web('tests/beta.js')],
