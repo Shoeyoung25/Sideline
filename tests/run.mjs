@@ -18,6 +18,7 @@ const QUICK = [
   ['store', node('tests/store.js')],
   ['handoff', node('tests/handoff.js')],
   ['sim worker', node('tests/worker.js')],
+  ['slow-mo replay', node('tests/replay.js', '120')],
   ['live 4th quarter', node('tests/quarter.js', '60')],
   ['browser: games', web('tests/browser.js')],
   ['browser: beta bugs', web('tests/beta.js')],
@@ -29,7 +30,7 @@ const SLOW = [
   ['reads', node('tests/reads.js')], ['open man', node('tests/openman.js')], ['openness', node('tests/openness.js')],
   ['browser: saved games', web('tests/games.js')], ['browser: lessons', web('tests/learn.js')], ['browser: motion', web('tests/motion.js')],
   ['browser: native', web('tests/native.js')], ['browser: defense court', web('tests/defcourt.js')], ['browser: editor', web('tests/editor.js')],
-  ['browser: visual', web('tests/visual.js')], ['browser: 4th quarter', web('tests/q4browser.js')], ['browser: V2 engine', web('tests/engine2web.js')]
+  ['browser: visual', web('tests/visual.js')], ['browser: 4th quarter', web('tests/q4browser.js')], ['slow-mo replay, 400 possessions', node('tests/replay.js', '400')], ['browser: V2 engine', web('tests/engine2web.js')]
 ];
 let failed = [];
 for (const [name, [cmd, args]] of all ? QUICK.concat(SLOW) : QUICK) {
