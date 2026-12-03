@@ -117,6 +117,8 @@ export function fixGame(g, BB) {
   if (typeof g.pos !== 'number') g.pos = g.hist.length;
   if (g.off !== 0 && g.off !== 1) g.off = (g.seed || 0) % 2;
   if ([0, 1, 2].indexOf(g.lvl) < 0) g.lvl = 1;
+  if (g.fmt !== 'q4' || g.n === 10) { delete g.fmt; delete g.q4; } // V2's Possessions + 4th quarter (a 10 possession game never has one); a damaged 4th drops the game like any damaged save
+  else if (g.q4 != null && !(isObj(g.q4) && /^(plan|live|to|done)$/.test(g.q4.stage) && typeof g.q4.clock === 'number' && Array.isArray(g.q4.to) && Array.isArray(g.q4.plans) && Array.isArray(g.q4.tos) && (g.q4.stage !== 'live' || (g.q4.plans[0] && g.q4.plans[1])))) return null;
   g.mode = 'cpu';
   return g;
 }

@@ -32,12 +32,13 @@ export function history() { var L = ls('sl2.log', []); return Array.isArray(L) ?
 export function logGame(g, me, code) {
   code = code || S.net.code; var id = g.gid || ('f-' + code + '-' + g.seed), a = g.score[me], b = g.score[1 - me], opp = g.mode === 'friend' ? 'Friend' : 'CPU';
   function scorers(t) { var pts = [0, 0, 0, 0, 0]; g.hist.forEach(function (x) { if (x.off === t && x.whoSlot >= 0) pts[x.whoSlot] += x.pts; }); return g.teams ? g.teams[t].map(function (pid, i) { return [tag(pid), pts[i]]; }).filter(function (x) { return x[1] > 0; }).sort(function (x, y) { return y[1] - x[1]; }) : []; }
-  var rec = { id: id, mode: g.mode, opp: opp, code: g.mode === 'friend' ? code : null, lvl: g.lvl, n: g.n, deal: !!g.deal, real: g.real ? g.real.slice() : null, at: g.at || null, end: Date.now(), score: [a, b],
+  var rec = { id: id, fmt: g.fmt === 'q4' ? 'q4' : undefined, mode: g.mode, opp: opp, code: g.mode === 'friend' ? code : null, lvl: g.lvl, n: g.n, deal: !!g.deal, real: g.real ? g.real.slice() : null, at: g.at || null, end: Date.now(), score: [a, b],
     res: g.ended ? 'ended' : a > b ? 'win' : a < b ? 'loss' : 'tie', endedBy: g.ended ? (g.ended.by === me ? 'you' : 'them') : null, trips: g.hist.map(function (x) { return [x.off === me ? 1 : 0, x.pts]; }),
     sc: [scorers(me), scorers(1 - me)], bx: g.teams && g.hist.some(function (x) { return x.bx; }) ? [boxRows(g, me), boxRows(g, 1 - me)] : null, five: g.teams ? [g.teams[me].map(tag), g.teams[1 - me].map(tag)] : null };
   var L = history().filter(function (r) { return r.id !== id; }); L.unshift(rec); lsSet('sl2.log', L.slice(0, MAXLOG));
 }
 export function route() { // where a game in this state belongs
   if (!S.G) { go('home'); return; }
+  if (S.G.phase !== 'final' && S.G.q4 && S.G.q4.stage !== 'done') { go(S.G.q4.stage === 'live' ? 'live' : 'plan'); return; } // the live 4th quarter
   if (S.G.phase === 'auction') go('auction'); else if (S.G.phase === 'final') go('final'); else go(S.G.off === S.ME ? 'off' : 'def');
 }

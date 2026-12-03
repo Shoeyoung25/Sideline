@@ -27,6 +27,8 @@ export function fbFocus(f) { // the go-to man: the coach's pick, or the best fit
 }
 export function situation(pos) {
   if (pos == null) pos = S.G.pos; var mine = Math.floor(pos / 2) + 1, ot = pos >= S.G.n * 2;
+  var q = S.G.q4; if (q && S.G.phase === 'final') return 'Possessions + 4th quarter'; if (q && pos >= q.pos0) { if (q.stage !== 'done' || pos < q.posEnd) return '4th quarter'; ot = true; } // after a live 4th, a tie goes to one more coached trip each
+  if (S.G.fmt === 'q4' && !q && S.G.n * 2 - pos <= 2) return 'Possession ' + Math.min(mine, S.G.n) + ' of ' + S.G.n + ' · then the 4th';
   return (S.G.mode === 'learn' ? 'Practice · ' : '') + (ot ? 'Overtime' : 'Possession ' + Math.min(mine, S.G.n) + ' of ' + S.G.n + (S.G.n * 2 - pos <= 2 ? ' · last one' : ''));
 }
 export function lastLine() {
@@ -146,6 +148,7 @@ export function pickOf(base) { // the play as the engine and the record need it
   return { play: play, pid: base.id, kind: C.kindOf(base), name: base.name + (roles ? ' (' + roles + ')' : ''), fb: { style: fb.style, focus: fo, need3: !!(ls && ls.final && ls.lead >= 3 && ui.shot === 'must3'), shot: ui.shot || 'best', free: ls2free('sl2.ofree') } };
 }
 export function submitOff() {
+  if (S.q4hook && S.q4hook.off()) return; // a play called in a 4th quarter timeout
   var pick = pickOf(findPlay(ui.pid)), seed = Math.floor(Math.random() * 1e9) + 1;
   if (S.G.mode === 'friend') { netAct(function (d) { return docPlan(d, S.ME, { pick: pick }, seed); }); return; }
   var call = C.aiDef(S.G, 1, S.G.lvl, C.rng(seed)), rep2 = playOut(S.G, pick, call, seed); S.G.unseen = rep2; saveCpu(); watch(rep2, afterWatch);

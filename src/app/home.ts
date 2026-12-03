@@ -11,6 +11,7 @@ import { C } from '@sl/coach';
 import { B } from '@sl/board';
 import { playerLine } from './cards';
 import { isV2, setV2 } from './v2';
+import { clk } from './quarter';
 
 // ---------- home ----------
 VIEWS.home = function (sc) {
@@ -23,7 +24,7 @@ VIEWS.home = function (sc) {
   function tile(ic, name, small, fn, extra) { return h('button.dk', { onclick: function () { buzz(); fn(); } }, svg(ICON[ic]), name, h('small', { text: small }), extra || null); }
   add(sc, title,
     h('.dock.home',
-      resume ? h('.resume', h('span.lab', { text: going.length > 1 ? 'Latest of ' + going.length : 'Your game' }), saved.teams ? h('.mini', { role: 'img', 'aria-label': 'You ' + saved.score[0] + ', CPU ' + saved.score[1] }, h('i', { text: 'You' }), h('b.me', { text: saved.score[0] }), h('b', { text: saved.score[1] }), h('i', { text: 'CPU' })) : null, h('span.lab', { text: saved.teams ? 'Possession ' + Math.min(saved.n, Math.floor(saved.pos / 2) + 1) + ' of ' + saved.n : 'Auction' })) : null,
+      resume ? h('.resume', h('span.lab', { text: going.length > 1 ? 'Latest of ' + going.length : 'Your game' }), saved.teams ? h('.mini', { role: 'img', 'aria-label': 'You ' + saved.score[0] + ', CPU ' + saved.score[1] }, h('i', { text: 'You' }), h('b.me', { text: saved.score[0] }), h('b', { text: saved.score[1] }), h('i', { text: 'CPU' })) : null, h('span.lab', { text: !saved.teams ? 'Auction' : saved.q4 && saved.q4.stage !== 'done' ? '4th quarter · ' + clk(saved.q4.clock) : 'Possession ' + Math.min(saved.n, Math.floor(saved.pos / 2) + 1) + ' of ' + saved.n })) : null,
       resume ? btn('Continue', function () { resumeCpu(saved.gid); }, '.go') : fresh ? btn('Start here', function () { tut.start(BB.LESSONS[0].id); }, '.go') : btn('Play', quick, '.go'),
       resume ? null : h('.sub', { text: fresh ? 'Lesson 1: ' + BB.LESSONS[0].name : 'A game against the computer' }),
       h('.menu', tile('board', 'Learn', nDone >= total ? 'All ' + total + ' done' : nDone + ' of ' + total + ' lessons', function () { go('learn'); }, h('span.pbar', h('i', { style: 'width:' + Math.round(nDone / total * 100) + '%' }))),

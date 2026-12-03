@@ -8,6 +8,7 @@ import { FIT } from './playbook';
 // What each play is worth against each look, in points per possession. Measured with matrix.js (900 possessions a cell, random teams).
 C.TABLE = { hpnr: [1.26, 1.35, 1.13, 1.33, 1.39, 1.37, 1.41, 1.07, 1.30], ppop: [1.09, 1.09, 1.23, 1.14, 1.26, 1.16, 1.24, 1.06, 1.23], horns: [1.20, 1.28, 1.21, 1.23, 1.43, 1.44, 1.36, 0.94, 1.38], pin: [1.33, 1.33, 1.33, 1.09, 1.32, 1.15, 1.18, 1.08, 1.33], flare: [1.13, 1.13, 1.13, 1.11, 1.27, 1.25, 1.19, 1.09, 1.13], dho: [1.18, 1.07, 1.02, 1.17, 1.41, 1.27, 1.25, 0.99, 1.13], weave: [1.13, 1.08, 1.11, 1.09, 1.37, 1.31, 1.23, 0.98, 1.12], gng: [1.30, 1.30, 1.30, 1.30, 1.40, 1.33, 1.27, 1.36, 1.30], back: [1.37, 1.37, 1.37, 1.37, 1.30, 1.34, 1.29, 1.30, 1.37], post: [1.23, 1.23, 1.23, 1.23, 1.09, 1.18, 1.17, 1.15, 1.23], iso: [1.09, 1.09, 1.09, 1.09, 1.29, 1.17, 1.17, 1.00, 1.09], dnk: [1.19, 1.19, 1.19, 1.18, 1.41, 1.32, 1.21, 1.11, 1.19] };
 export var KTAB = { pnr: [1.18, 1.24, 1.19, 1.23, 1.36, 1.32, 1.34, 1.02, 1.30], screen: [1.23, 1.23, 1.23, 1.10, 1.29, 1.20, 1.19, 1.08, 1.23], drive: [1.15, 1.11, 1.10, 1.13, 1.37, 1.27, 1.21, 1.02, 1.13], cut: [1.33, 1.33, 1.33, 1.33, 1.35, 1.33, 1.28, 1.33, 1.33], post: [1.23, 1.23, 1.23, 1.23, 1.09, 1.18, 1.17, 1.15, 1.23] };
+C.v2 = C.v2 || {}; C.v2.KTAB = KTAB; // what each kind of action is worth against each look (the reveal's verdict for a drawn play)
 export var BASE = [1.21, 1.21, 1.20, 1.19, 1.33, 1.27, 1.25, 1.09, 1.23];
 // what kind of play a drawn play is, so the computer can react to it the way it reacts to the playbook
 C.kindOf = function (play) {
@@ -33,7 +34,7 @@ export function lookOdds(calls) { // what look is coming, judged from the last f
   var t = 0; w.forEach(function (x) { t += x; }); return w.map(function (x) { return x / t; });
 }
 // the last possession of the game: who leads, and by how much (from the defense's side)
-C.lateSpot = function (G) { var fin = !!G && G.total > 0 && G.pos === G.total - 1; return { final: fin, lead: G ? G.score[1 - G.off] - G.score[G.off] : 0 }; };
+C.lateSpot = function (G) { var fin = !!G && G.total > 0 && G.pos === G.total - 1 && !C.v2.preQ4(G); /* before a 4th quarter the last coached trip is not the last trip */ return { final: fin, lead: G ? G.score[1 - G.off] - G.score[G.off] : 0 }; };
 C.KINDS = ['pnr', 'screen', 'drive', 'cut', 'post'];
 // what the offense is likely to run next: a prior from its roster, then what it has actually run (a scouting report)
 C.kindOdds = function (G, team, lvl) {
