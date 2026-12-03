@@ -9,7 +9,9 @@ Sim.prototype.shotInfo = function (p, closeBy) {
   var hp = hoop(this.offTeam), h = w2h(this.offTeam, p.x, p.y), d = pd(p, hp), r = p.r, defs = this.defs();
   var isThree = d >= 23.75 || (Math.abs(h.hx) >= 22 && h.hy < 14.2);
   var near0 = 99, nr = null; for (var k0 = 0; k0 < 5; k0++) { var dk0 = pd(defs[k0], p) - (closeBy ? (defs[k0] === this.cbG ? this.cbC : closeBy) : 0); if (dk0 < near0) { near0 = dk0; nr = defs[k0]; } } // the closest body on the court, as you see it
-  var type = d < 5.5 || (d < 9 && near0 >= 5) ? 'rim' : isThree ? 'three' : d < 11 ? 'short' : 'mid'; // nobody near him eight feet out: he takes a step and lays it in
+  var type = d < 5.5 || (d < 9 && near0 >= 5) ? 'rim' : isThree ? 'three' : d < 11 ? 'short' : 'mid';
+  if (this.rv && type === 'mid' && d < 14) type = 'short'; // V2: the short mid-range runs to 14 ft, as the NBA's zones do (Cleaning the Glass)
+  if (this.rv && p.post && type === 'rim' && d > 2.8 && near0 < 3.5) type = 'short'; // V2: backed down with his man on him, a big shoots the hook or the turnaround, not a layup // nobody near him eight feet out: he takes a step and lays it in
   // OPENNESS, the first of two separate things: how much the defense bothers this shot. Each defender's pressure comes from how close
   // he is (what you see on the court), how long he is next to the shooter (height and leap), and how good he is at this contest
   // (perimeter defense on a jumper; rim protection, shot blocking and strength at the rim). Beaten men (stunned, trailing, behind
@@ -17,7 +19,7 @@ Sim.prototype.shotInfo = function (p, closeBy) {
   // openness as feet (an average defender of the same height standing d1 feet away), so every label and threshold reads one number.
   var rim0 = type === 'rim', n1 = null, n2 = null, P1 = 0, P2 = 0, k, dd, sk, pr, q, beaten = false;
   for (k = 0; k < 5; k++) {
-    q = defs[k]; dd = pd(q, p); if (closeBy) dd = Math.max(rim0 ? 0.9 : 1.3, dd - (q === this.cbG ? this.cbC : closeBy));
+    q = defs[k]; dd = pd(q, p); if (this.relD0 && this.relD0[k] > dd) dd += (this.relD0[k] - dd) * (rim0 ? E.V2.LATE_RIM : E.V2.LATE); /* V2: a man who ran at him during the gather is still arriving at release: he gets part of that ground, not all of it */ if (closeBy) dd = Math.max(rim0 ? 0.9 : 1.3, dd - (q === this.cbG ? this.cbC : closeBy));
     var st0 = q.stun > 0.15 ? (rim0 ? 0.6 : 0.3) : q.trailUntil > this.t ? (rim0 ? 0.5 * (1 - 0.5 * bg(q, 'hfd')) : 0.25) : 0;
     if (d > 2.5 && (q.x - p.x) * (hp.x - p.x) + (q.y - p.y) * (hp.y - p.y) < 0) st0 += rim0 ? 1.0 : 0.3; // on the wrong side of the shooter: he can still reach, just not square up
     if (!rim0) st0 = Math.min(st0, 0.45); // a jumper is contested from behind too: the man chasing over the screen gets a hand up from the side or the back, it just bothers it a little less
@@ -67,13 +69,13 @@ Sim.prototype.shotInfo = function (p, closeBy) {
     if (d1 < 4) pf = (E.FOUL_RIM + Math.min(0.1, r.fta * 0.011) + clamp((r.str - 75) * 0.0015, -0.03, 0.03) + 0.015 * bg(p, 'phy') - 0.012 * bg(n1, 'wal')) * (d1 < 2.5 ? 1 : 0.6); // contact at the rim: the closer the contest, the likelier the whistle
   } else {
     var base;
-    if (type === 'three') base = E.THREE0 + (r.three - 80) * 0.006 + (Math.abs(h.hx) >= 20 && h.hy < 14.5 ? E.CORNER : 0) - Math.max(0, d - 24.5) * E.DEEP3 + clamp(d - 24.5, 0, 4) * E.DEEP3 * 0.6 * Math.min(1, bg(p, 'lim')) /* every foot past 24.5 costs about a point and a half (NBA: about 37% at 24 to 25 ft, 33% at 28, under 30% from 30 and out); range shooters keep most of it */ - (this.d && this.d.style === 'zone' ? this.zoneCover(p) * (1 - 0.3 * bg(p, 'zon')) - 0.016 * Math.max(0, (this.d.zn || 1) - 1) : 0); // every man a zone keeps low is one fewer on the shooters // zone closeouts arrive late but arrive: the model's rotations are slower than a real zone's
+    if (type === 'three') base = (this.rv ? E.V2.B3 : 0) + E.THREE0 + (r.three - 80) * 0.006 + (Math.abs(h.hx) >= 20 && h.hy < 14.5 ? E.CORNER : 0) - Math.max(0, d - 24.5) * E.DEEP3 + clamp(d - 24.5, 0, 4) * E.DEEP3 * 0.6 * Math.min(1, bg(p, 'lim')) /* every foot past 24.5 costs about a point and a half (NBA: about 37% at 24 to 25 ft, 33% at 28, under 30% from 30 and out); range shooters keep most of it */ - (this.d && this.d.style === 'zone' ? this.zoneCover(p) * (1 - 0.3 * bg(p, 'zon')) - 0.016 * Math.max(0, (this.d.zn || 1) - 1) : 0); // every man a zone keeps low is one fewer on the shooters // zone closeouts arrive late but arrive: the model's rotations are slower than a real zone's
     else if (type === 'short') base = E.SHORT0 + (r.ins * 0.5 + r.mid * 0.5 - 75) * 0.004; // floaters and short pull-ups: touch from both sides of the card
     else base = E.MID0 + (r.mid - 76) * 0.006; // elite pull-up shooters make about half their mid-range shots
     var c = 0, pm0 = 0;
-    if (P <= 0) c = -0.03;
+    if (P <= 0) c = this.rv ? -E.V2.OPEN0 : -0.03; // V2: wide open threes run about .387 in the NBA (V1 .427)
     else { // a hand up costs a few points, a body in his chest costs a lot (NBA tracking: wide open threes go in about eight points more often than very tight ones)
-      c = (Math.pow(P, 1.2) * E.CONTEST + E.SMOT * clamp((P - 0.7) / 0.3, 0, 1)) * (type === 'short' ? 0.6 : 1) - 0.03 * open; // a body in his chest (smothered) costs extra on top of the hand
+      c = (Math.pow(P, 1.2) * E.CONTEST + E.SMOT * clamp((P - 0.7) / 0.3, 0, 1)) * (type === 'short' ? 0.6 : 1) - (this.rv ? E.V2.OPEN0 : 0.03) * open; // a body in his chest (smothered) costs extra on top of the hand
       var skr = type === 'three' ? r.three : type === 'mid' ? r.mid : (r.mid + r.ins) / 2; // shooting over a hand is a shooting skill: a quick, high release, and for a creator off the bounce, the handle to rise into it
       var fade = clamp((E.SKFADE - P) / 0.35, 0, 1); // skill beats a hand, not a body: a quick release still gets over a contest, but the closer he is the less it helps, and smothered takes it away
       c *= 1 - fade * (p.dribbled ? clamp((skr * 0.6 + r.hnd * 0.4 - 78) / 50, 0, 0.35) : clamp((skr - 80) / 80, 0, 0.15));
@@ -94,6 +96,7 @@ Sim.prototype.shotInfo = function (p, closeBy) {
     if (type === 'short' && d1 < 3) pf = 0.07 + Math.min(0.06, r.fta * 0.006);
     else if (d1 < 2.2) pf = type === 'three' ? 0.012 : 0.03; // a closeout that lands on the shooter
   }
+  if (this.rv) pf = this.foulZone(type, d1, r, n1, d); // V2: free throws drawn by zone
   if (this.sc < 4.5) pm -= (99 - r.cmp) / 99 * 0.06 * (1 - 0.6 * Math.min(1, bg(p, 'clu'))); // rushed shots punish shaky players
   pm -= E.BADGE_BASE; // the average player's badges are already in the base numbers: this keeps league scoring where it was
   if (this.clutch || this.sc < 4.5) pm += add(p, 'clu', 0.02 * bg(p, 'clu'));
@@ -127,6 +130,7 @@ Sim.prototype.shotInfo = function (p, closeBy) {
 Sim.prototype.shoot = function (p) {
   var s = this.shotInfo(p), o = this.o, hp = hoop(this.offTeam), self = this;
   if ((this.need3Now() && s.type !== 'three') || (this.must2Now() && s.type === 'three')) { o.beats = null; o.opt = null; o.late = null; o.defer = null; o.think = 0.05; p.driving = false; p.lay = false; return; } // a two does not help: get it back out to the line
+  if (this.rv && !this.relNow) { this.gather(p, s); return; } // V2: the gather and the rise come first; the shot is judged at release
   if (this.ball.h === p.i) this.commitWhy(p, 'sh');
   if (s.dnS) this.spotNote(s.dnS.z, s.dnS.G, 26, s.dnS.G.name + ' was told to fight for that spot, and he is there when ' + p.name + ' rises.', p);
   if (s.knS) this.knowNote(s.knS, p, 1);
@@ -153,7 +157,7 @@ Sim.prototype.shoot = function (p) {
     this.ev(and1 ? p.name + ' scores through the foul by ' + s.n1.name + '! ' + (made ? 'And one: he makes the free throw.' : 'He misses the free throw.') : p.name + ' is fouled by ' + s.n1.name + (s.pts === 3 ? ' on the three' : '') + '. ' + made + ' of ' + nft + ' free throws.', got ? 'score' : 'miss');
     this.finish('ft', got, true); return;
   }
-  this.lastShot = { at: s.at, i: p.i, who: p.name, type: s.type, dunk: dunk, pm: s.pm, d1: s.d1, by: s.n1 ? s.n1.name : '', byI: s.n1 ? s.n1.i : -1, dr: s.dr, nr: s.nr ? s.nr.name : '', open: s.open, beaten: s.beaten, nrI: s.nr ? s.nr.i : -1 };
+  this.lastShot = { at: s.at, i: p.i, who: p.name, type: s.type, dunk: dunk, pm: s.pm, d1: s.d1, by: s.n1 ? s.n1.name : '', byI: s.n1 ? s.n1.i : -1, dr: s.dr, nr: s.nr ? s.nr.name : '', open: s.open, beaten: s.beaten, nrI: s.nr ? s.nr.i : -1, dist: s.dist };
   var make = this.rand() < s.pm; this.box[p.i][4]++;
   this.st.shots.push({ type: s.type, make: make ? 1 : 0, who: p.name, d1: s.d1, dr: s.dr, op: s.open, cost: s.cost, pu: p.dribbled ? 1 : 0, dist: s.dist, pm: s.pm, corner: s.corner ? 1 : 0 });
   var lp = o.lastPass; this.astBy = make && lp && lp.to === p.slot && this.t - lp.t < 4.5 ? lp.from : -1;
@@ -164,6 +168,7 @@ Sim.prototype.shoot = function (p) {
   if (blocked) this.box[s.n1.i][7]++;
   this.ball.h = -1;
   this.ball.fly = { type: 'shot', fx: p.x, fy: p.y, tx: hp.x, ty: hp.y, t0: this.t, dur: 0.5 + s.dist / 42, make: make, pts: s.pts, shooter: p.i, label: label, blocked: blocked ? s.n1.name : null, bdg: bdg, open: s.dr >= 6, over: s.n1 && s.d1 < 4.5 && p.r.hgt - s.n1.r.hgt >= 4 ? s.n1.name : s.n1 && s.d1 < 3.2 && s.type === 'rim' && p.r.str - s.n1.r.str >= 14 ? '>' + s.n1.name : '' };
+  if (this.rv) this.flight2(this.ball.fly, p, s, dunk); // V2: the true arc, and how it meets the rim
   if (this.ball.fly.over) this.tag(15, p);
   this.crashAndBox(p);
 };
@@ -199,13 +204,14 @@ Sim.prototype.resolveRebound = function () {
     var dd = dist(p.x, p.y, bx, by), prox = 1 / (1 + Math.pow(dd / 5.5, 2));
     var tf = p.team === self.offTeam ? (o.crash[p.slot] ? 0.6 + 0.03 * (o.nCrash - 3) : 0.2) : (1.3 - 0.1 * d.nLeak) * (d.style === 'zone' ? 0.8 : 1);
     if (p.team !== self.offTeam && d.leak[p.slot]) tf = 0.02;
-    var v = Math.pow((p.r.reb * 0.85 + p.r.str * 0.15) / 70, 2.4) * (1 + ((p.r.hgt || 79) - 79) * 0.015 + ((p.r.vert || 75) - 75) * 0.004) * prox * tf * (p.stun > 0 ? 0.6 : 1) * (p.team === self.offTeam ? (1 + 0.14 * bg(p, 'cra')) * (1 + 0.1 * bg(p, 'brk')) : (1 + 0.1 * bg(p, 'box')) * (1 + 0.08 * bg(p, 'clo'))) + 0.0005;
+    var v = Math.pow((p.r.reb * 0.85 + p.r.str * 0.15) / 70, 2.4) * (1 + ((p.r.hgt || 79) - 79) * 0.015 + ((p.r.vert || 75) - 75) * 0.004) * prox * tf * (p.stun > 0 ? 0.6 : 1) * (p.team === self.offTeam && self.rv ? self.orbK() : 1) * (p.team === self.offTeam ? (1 + 0.14 * bg(p, 'cra')) * (1 + 0.1 * bg(p, 'brk')) : (1 + 0.1 * bg(p, 'box')) * (1 + 0.08 * bg(p, 'clo'))) + 0.0005;
     w.push(v); tot += v;
   });
   var roll = this.rand() * tot, pick = 0;
   for (var k = 0; k < 10; k++) { roll -= w[k]; if (roll <= 0) { pick = k; break; } }
   var p = this.P[pick];
   this.ball.reb = null; this.ball.h = p.i; this.ball.x = p.x; this.ball.y = p.y; this.ball.z = 0; p.dribbled = false; p.catchT = this.t; this.box[p.i][1]++;
+  if (this.rv) (this.st.rb = this.st.rb || []).push([this.lastShot && this.lastShot.dist != null ? Math.round(this.lastShot.dist) : -1, p.team === this.offTeam ? 1 : 0, this.lastShot ? this.lastShot.type : '']);
   if (p.team === this.offTeam) {
     this.orebT = this.t;
     this.st.oreb++; this.ev(p.name + ' grabs the offensive rebound.' + (this.note(p, 'cra') || this.note(p, 'brk')), 'i');
@@ -220,6 +226,7 @@ Sim.prototype.resolveRebound = function () {
 };
 
 Sim.prototype.finish = function (type, pts, inbound) {
+  if (this.rv) this.endPos = this.P.map(function (q) { return [q.x, q.y]; }); // V2: where everyone is when the trip ends (the next trip starts from here)
   this.done = { type: type, pts: pts || 0, label: type === 'to' ? (this.doneLabel || 'Turnover') : '' }; this.doneLabel = ''; this.inbound = !!inbound;
   this.ball.fly = null; this.ball.reb = null;
   if (inbound) { this.ball.h = -1; var hp = hoop(this.offTeam); this.ball.x = hp.x; this.ball.y = hp.y; this.ball.z = 0; }
@@ -238,6 +245,7 @@ Sim.prototype.loseBall = function (txt, by, label, tx, ty, dur) {
 // how much this defender leans toward the family of actions the offense keeps running (0 to 1): the coach's scouting, read with IQ
 Sim.prototype.famQ = function (D, k) { var f = this.d && this.d.fam; if (!f || !f.q || !D || (k && f.k !== k && !(k === 'scr' && (f.k === 'pnr' || f.k === 'screen')))) return 0; return f.q * clamp((D.r.diq - 60) / 35, 0.15, 1); };
 Sim.prototype.offFoul = function (w) {
+  if (this.gath) return false; // V2: he is already in his shooting motion
   var p = this.P[w.p], by = w.by >= 0 ? this.P[w.by] : null; if (!p || p.team !== this.offTeam || this.ball.fly || this.ball.reb) return false;
   if (w.k === 'charge' && !(p.driving && by && pd(by, p) < 4.5 && by.stun <= 0.1)) return false; if (w.k === 'travel' && this.holder() !== p) return false; // a charge needs him still going into a set man; a travel needs the ball still in his hands
   this.box[p.i][6]++; this.st[w.k] = (this.st[w.k] || 0) + 1; this.offs().forEach(function (q) { q.driving = false; });

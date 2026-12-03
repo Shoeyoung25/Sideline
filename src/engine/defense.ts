@@ -54,6 +54,7 @@ Sim.prototype.applyOne = function (H, r) {
 
 Sim.prototype.updDefense = function (dt) {
   if ((this.ball.fly && this.ball.fly.type === 'shot') || this.ball.reb) return;
+  if (this.d.trans) { this.updDefTrans(dt); return; } // V2: getting back in transition
   var d = this.d, o = this.o, off = this.offTeam, hp = hoop(off), H = this.holder(), self = this, t = this.t, j;
   var bx = this.ball.x, by = this.ball.y;
   this.applyRule(H);

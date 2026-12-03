@@ -63,7 +63,7 @@ Sim.prototype.decide = function (onlyGood) {
   var thr = force ? -9 : (this.sc > 12.5 ? 1.24 : this.sc > 8.5 ? 1.07 : this.sc > 5.5 ? 0.99 : 0.88) + (this.sc > 5 ? (o.pace === 'quick' ? -0.13 : o.pace === 'patient' ? 0.08 : 0) : 0) - Math.min(0.3, 0.09 * o.drives + 0.06 * o.fails + 0.02 * Math.min(4, o.passes));
   var rq = readQ(H), sq = shotQ(H), hero = clamp((72 - H.r.oiq) * 0.004, 0, 0.08); // low IQ overrates his own shot
   var si0 = this.shotInfo(H), sel = o.sel, sb = selB(sel, si0.type), must2 = this.must2Now() && si0.type === 'three';
-  if ((si0.type === 'mid' || si0.type === 'short') && H.dribbled && si0.d1 >= (this.sc > 6 ? 3.2 : 2.6)) sb += E.PULLUP + Math.max(0, (si0.type === 'mid' ? H.r.mid : (H.r.mid + H.r.ins) / 2) - 75) * 0.006; // shot makers take the pull-up the defense gives them: the habit of real scorers, not a pure points sum
+  if ((si0.type === 'mid' || si0.type === 'short') && H.dribbled && si0.d1 >= (this.rv && si0.type === 'short' ? this.puRoom(si0) - 0.2 : this.sc > 6 ? 3.2 : 2.6)) sb += (this.rv ? (si0.type === 'short' ? E.V2.PULLUP : -E.V2.MIDCUT) : 0) + E.PULLUP + Math.max(0, (si0.type === 'mid' ? H.r.mid : (H.r.mid + H.r.ins) / 2) - 75) * 0.006; // shot makers take the pull-up the defense gives them: the habit of real scorers, not a pure points sum
   else if (si0.type === 'three' && H.dribbled && si0.d1 >= (this.sc > 6 ? 3.4 : 2.8)) sb += Math.max(0, H.r.three - 80) * 0.008 + 0.04 * bg(H, 'arc'); // and the great shooters pull up from three
   var need3 = this.need3Now();
   if (!need3) sb += tend(H, si0.type);

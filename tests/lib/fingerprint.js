@@ -7,7 +7,9 @@ const dir = path.resolve(process.argv[2] || path.join(__dirname, '..', '..')), N
 require(path.join(dir, 'data.js')); const E = require(path.join(dir, 'engine.js')), C = require(path.join(dir, 'coach.js')), BB = globalThis.BB;
 const h = crypto.createHash('sha256'), add = (x) => h.update(JSON.stringify(x));
 function shape(o, d) { if (d > 1 || o == null || (typeof o !== 'object' && typeof o !== 'function')) return typeof o; return Object.keys(o).sort().map((k) => k + ':' + (typeof o[k] === 'function' ? 'f' : shape(o[k], d + 1))).join(','); }
-add({ BB: Object.keys(BB).sort().join(','), E: shape(E, 0), C: shape(C, 0), Sim: Object.keys(E.Sim.prototype).sort().join(',') });
+// the V2 engine upgrades sit behind a switch (E.REAL, off here) and list the names they add, so the shapes compare like for like
+const V2 = E.V2_API || { E: [], Sim: [], C: [] }, skip = (L) => (o) => { const c = Object.assign(Object.create(null), o); L.concat(['V2_API']).forEach((k) => { delete c[k]; }); return c; };
+add({ BB: Object.keys(BB).sort().join(','), E: shape(skip(V2.E)(E), 0), C: shape(skip(V2.C || [])(C), 0), Sim: Object.keys(skip(V2.Sim)(E.Sim.prototype)).sort().join(',') });
 let pts = 0;
 for (let i = 0; i < N; i++) {
   const teams = C.deal(100 + i), G = { teams, off: i % 2, score: [i % 7, i % 5], hist: [], hot: {}, calls: [[], []], pos: i % 14, total: 14, lvl: i % 3 };

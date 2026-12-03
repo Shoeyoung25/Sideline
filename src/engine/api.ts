@@ -8,4 +8,8 @@ import { E } from './core';
 // the engine object (declared in core.ts so every part can reach it while the engine loads)
 Object.assign(E, { Sim: Sim, h2w: h2w, w2h: w2h, hoop: hoop, CW: CW, CL: CL, RIMY: RIMY, BADGE_IDS: BADGE_IDS, BADGE_BASE: 0.025, TO_K: 1.6, ZC: 0.008, ZRIM: 0.014, FREE: 0.05,
   RIM0: 0.70, RIMC: 0.16, RIMK: 0.30, WALL: 0.3, TAG: 0.35, SHORT0: 0.47, MID0: 0.42, THREE0: 0.344, SKFADE: 0.9, SMOT: 0.04, CORNER: 0.085, CONTEST: 0.155, PULLUP: 0.3, FOUL_RIM: 0.28, DEEP3: 0.016, CLOSE0: 0.18, XPASS: 0.15, SWING: 1.08, SWD: 22, AND1: 0.4, TEND: 0.9, HAB3: 0.15, HABM: 0.07, KICK: 0, PLAYB: 0.1, BREAK: 1.18, CONT: 1.1, STICK: 0.25, OGATE: 0.85, OSLOPE: 0.004, OFLOOR: 0.78,
-  CLOCK: 24, WALK: 3.5, LOWMAN: 1, CHARGE: 0.14, TRAVEL: 0.028, MOVSCR: 0.014, TIP: 0.4, AWAY: 0.25, STRIP: 7, FAM: 0.4, SPOTS: 3, SPOTCOST: 0.005, JUMP: 0.15, DENY: 0.08, DENYD1: 1.5, DENYRIM: 1.0, GAMBLE: 0.75, SCRSEE: 0.35, OVERPLAY: 0.09 }); // shot and foul constants, calibrated by tests/balance.js
+  CLOCK: 24, WALK: 3.5, LOWMAN: 1, CHARGE: 0.14, TRAVEL: 0.028, MOVSCR: 0.014, TIP: 0.4, AWAY: 0.25, STRIP: 7, FAM: 0.4, SPOTS: 3, SPOTCOST: 0.005, JUMP: 0.15, DENY: 0.08, DENYD1: 1.5, DENYRIM: 1.0, GAMBLE: 0.75, SCRSEE: 0.35, OVERPLAY: 0.09 });
+// The V2 engine switch (off: the game plays exactly like Classic V1) and its constants. See real.ts and tests/engine2.js.
+E.REAL = false;
+E.V2 = { REL_CS: 0.66, REL_SK: 0.007, REL_MIN: 0.4, REL_MAX: 0.75, REL_LEFT: 0.15, REL_PU: 0.36, REL_RIM: 0.1, REL_DUNK: 0.2, REL_POST: 0.3, ENTRY: 45, LATE: 0.75, LATE_RIM: 0.85, PU_MID: 0.15, PU_D1S: 2.2, PULLUP: 0.1, FLOAT: 0.3, KICKS: 0.15, PUSH_BACK: 2, OPEN0: -0.005, MIDCUT: 0.1, TRANS_MAX: 5, TRANS_BAR: 1.32, TRANS3: 0.2, B3: 0.015, TRANS_DRV: 0.12, SPR0: 15, SPRK: 8,
+  ORB_RIM: 1.9, ORB_SHORT: 1, ORB_MID: 0.9, ORB_THREE: 1.25, FOUL_RIM: 0.2, FOUL_SHORT: 0.1, FOUL_MID: 0.12, FOUL_THREE: 0.03 }; // shot and foul constants, calibrated by tests/balance.js

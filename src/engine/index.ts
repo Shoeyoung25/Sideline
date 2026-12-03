@@ -12,5 +12,6 @@ import './movement';
 import './freethrows';
 import './calls';
 import './frame';
+import './real';
 import './api';
 export { E } from './core';
