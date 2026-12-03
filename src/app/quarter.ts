@@ -14,7 +14,7 @@ import { allPlays, findPlay, ls2free, permFor, pickOf } from './offense';
 import { defaultCall } from './defense';
 import { watch } from './watch';
 import { isV2 } from './v2';
-import { canCourt, maybeRecorder, v2On, warmCourt } from './court2';
+import { attachRec, canCourt, maybeRecorder, v2On, warmCourt } from './court2';
 
 // ---------- clocks ----------
 export function clk(s) { s = Math.max(0, s); if (s < 60) return s.toFixed(1); var m = Math.floor(s / 60), r = Math.floor(s - m * 60); return m + ':' + (r < 10 ? '0' : '') + r; }
@@ -118,7 +118,7 @@ VIEWS.live = function (sc, hud) {
   if (q.cpuTO) banner = q.cpuTO === 2 ? who(t) + ' timeout: drawing up the last shot' : who(t) + ' timeout to stop your run';
   var pick = mine && q.oneOff ? q.oneOff : C.v2.q4Pick(q.plans[t], q4trips(t)), call = q.plans[1 - t].def.call;
   var rc = maybeRecorder(q.seed), res = C.v2.q4Run(G, pick, call, q.seed, { resume: q.resume, watch: rc ? rc.watch : null }), rec = rc ? rc.finish() : null, ids = G.teams[0].concat(G.teams[1]), names = ids.map(tag), fi = 0;
-  var rep = { id: G.pos + ':' + q.seed, off: t, pos: G.pos, pre: G.score.slice(), res: res, pname: pick.name, dtxt: C.callText(call, G.teams[t]), dpts: C.cleanSpots(call.pts), q4: 1 };
+  var rep = { id: G.pos + ':' + q.seed, off: t, pos: G.pos, pre: G.score.slice(), res: res, pname: pick.name, dtxt: C.callText(call, G.teams[t]), dpts: C.cleanSpots(call.pts), q4: 1 }; if (rec) attachRec(rep, rec); // rewatching this trip from the final screen plays on the V2 court too
   hudGame(hud, '4th quarter', null, (mine ? 'Your ball' : 'Their ball') + ' · timeouts ' + q.to[S.ME] + '–' + q.to[1 - S.ME]);
   sc.classList.add('scene');
   var cv = h('canvas', { role: 'img', 'aria-label': 'The 4th quarter playing live. The story is read below.' }), gclock = h('b.gc', { text: clk(q.clock) }), sclock = h('i.sc', { text: '' }),
@@ -157,7 +157,7 @@ VIEWS.live = function (sc, hud) {
     var SL = window.SLCourt, host = h('div.court2', { style: 'width:' + f.w + 'px;height:' + B.size(f.w, f.depth) + 'px;margin:0 auto;position:relative' }); cv.replaceWith(host);
     var roster = ids.map(function (id, i) { var p = C.P(id); return { name: names[i], hgt: p.r.hgt || 78, wgt: p.r.wgt || 215, team: i < 5 ? 0 : 1, num: (i % 5) + 1, mine: (i < 5 ? 0 : 1) === S.ME }; });
     var cp = SL.courtPlayer(host, { rec: rec, frames: res.frames, log: res.log, pts: res.pts }, { roster: roster, mine: S.ME, speed: 1.15, depth: f.depth, name: f.noName ? '' : S.T && S.T.name, tags: B.TAG, label: 'The 4th quarter playing live. The story is read below.', calm: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches),
-      replay: SL.replayHook || null, replayCtx: { score: rep.pre.slice(), possLeft: 9, clockLeft: q.clock, sinceLast: q4slow }, onReplay: function (played) { q4slow = played ? 0 : q4slow + 1; }, trait: trait }, cbs);
+      replay: SL.replayHook || null, replayCtx: { score: rep.pre.slice(), possLeft: res.clock <= 1 ? 1 : Math.ceil(res.clock / 14) + 1, clockLeft: res.clock, sinceLast: q4slow }, onReplay: function (played) { q4slow = played ? 0 : q4slow + 1; }, trait: trait }, cbs);
     S.player = cp; cp.start();
     cp.ready.then(function (ok) { if (ok || gen !== liveGen || S.player !== cp) return; cp.destroy(); S.player = null; host.replaceWith(cv); if (!ended) playV1(); }); // the GPU said no: the V1 board
   }, banner ? 900 : 0);
