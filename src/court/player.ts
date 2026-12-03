@@ -2,7 +2,7 @@
    It answers to the watch screen exactly like the V1 recording player (Board.player): the same callbacks for the story
    feed, the timeline, the man with the ball, the shot clock, sounds and the end, and the same start / speed / skip / stop.
    It never changes the play: it only reads the Recording (and the V1 frames for the shot clock and the coach's notes). */
-import { Application, Container, Graphics, Text } from 'pixi.js';
+import { Application, Container, EventsTicker, Graphics, Text, Ticker } from 'pixi.js';
 import type { Recording } from '@sl/contract';
 import { Camera } from './camera';
 import { Motion, RIM } from './motion';
@@ -25,13 +25,19 @@ export interface CourtMeta {
   calm?: boolean;            // Reduce Motion
   label?: string;            // the canvas's accessible name
   replay?: ReplayHook | null;
+  replayCtx?: Omit<ReplayCtx, 'reducedMotion'>;
+  onReplay?: (played: boolean) => void; // told once per run whether a slow-mo played
 }
 export interface CourtCallbacks {
   log?: (text: string, kind: string) => void; prog?: (p: number) => void; hold?: (i: number) => void;
   clock?: (s: number) => void; done?: () => void; fx?: (kind: string, v?: any) => void;
 }
-/** The slow-mo replay (its own thread builds it): asked once the play ends; when it wants the moment, it plays over the court. */
-export interface ReplayHook { pick: (rec: Recording) => { flight: number } | null; play: (host: HTMLElement, rec: Recording, flight: number, roster: Roster[]) => { done: Promise<any>; stop: () => void } }
+/** The slow-mo replay (its own thread builds it): asked once the play ends; when it wants the moment, it plays over the court
+ *  (host is the court's stage, position: relative). stop() must end it at once; the court then goes on without waiting for done. */
+export interface ReplayOpts { calm: boolean; speed: number; mine: number }
+/** What the replay needs to judge a moment: the score before this trip, trips left (this one included), trips since the last slow-mo. */
+export interface ReplayCtx { score: number[]; possLeft: number; sinceLast: number; clockLeft?: number; reducedMotion: boolean }
+export interface ReplayHook { pick: (rec: Recording, ctx?: ReplayCtx) => { flight: number } | null; play: (host: HTMLElement, rec: Recording, flight: number, roster: Roster[], opts: ReplayOpts) => { done: Promise<any>; stop: () => void } }
 
 const FPS = 15, LEAD = 0.45;
 
@@ -41,11 +47,13 @@ export function courtPlayer(host: HTMLElement, data: CourtData, meta: CourtMeta,
   const rec = data.rec, M = new Motion(rec, meta.roster), calm = !!meta.calm, mineTeam = meta.mine;
   const frames = (data.frames || []).map((s) => s.split(',').map(Number)), dur = M.dur;
   const app = new Application(), cam = new Camera();
-  let W = 0, Hh = 0, t = -LEAD, tReal = 0, last = 0, raf = 0, speed = meta.speed || 1, stopped = true, done = false, ended = false, endAt = 0, logAt = 0, lastHolder = -2, slowUntil = 0, inited = false, destroyed = false;
+  let fired = false, run = 0, W = 0, Hh = 0, t = -LEAD, tReal = 0, last = 0, raf = 0, speed = meta.speed || 1, stopped = true, done = false, ended = false, endAt = 0, logAt = 0, lastHolder = -2, slowUntil = 0, inited = false, destroyed = false;
   let frameDt = 1 / 60, pendingStart = false, cheerT = -1, rimT = -1, shotsSeen = new Set<number>(), replaying: { done: Promise<any>; stop: () => void } | null = null;
   const L: any = {}, perf = { frames: 0, ms: 0, worst: 0, zoom: 1, render: 0 };
   const bodies: Body[] = Array.from({ length: 10 }, () => ({} as Body)), tmpBody = {} as Body;
-  const evIdx = { k: 0 };
+  // the end, said once per run: after the play (and its replay), or at once on Skip
+  function finishOnce() { if (fired || destroyed) return; fired = true; if (cb.done) cb.done(); }
+  let rimShot: ShotMark | null = null;
 
   // ---- one call-out at a time: the newest, most important thing, said once, near who did it ----
   type Note = { txt: string; i: number; t0: number; pri: number; tone: 'navy' | 'go' | 'red' };
@@ -55,18 +63,20 @@ export function courtPlayer(host: HTMLElement, data: CourtData, meta: CourtMeta,
   const ready = app.init({ antialias: true, resolution: Math.min(2, window.devicePixelRatio || 1), autoDensity: true, backgroundAlpha: 0, width: 10, height: 10, autoStart: false, sharedTicker: false, preference: 'webgl' }).then(() => {
     if (destroyed) { app.destroy(true); return false; }
     app.ticker.stop();
+    try { EventsTicker.removeTickerListener(); Ticker.system.stop(); const ev = (app.renderer as any).events; if (ev && ev.destroy) ev.destroy(); } catch (e) { /* no event system */ } // nothing on the court is touched: no input loop, no listeners
+    (app.canvas as HTMLCanvasElement).style.touchAction = '';
     const cv = app.canvas as HTMLCanvasElement; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', meta.label || 'The possession playing out.'); cv.style.display = 'block'; cv.style.width = '100%'; cv.style.height = '100%';
     host.appendChild(cv);
     L.world = app.stage.addChild(new Container());       // floor, stands and floor marks: in feet, moved by the camera
     L.floor = L.world.addChild(buildFloor(meta.depth || 47, { name: meta.name }));
     L.cheer = L.world.addChild(new Graphics());
-    L.marks = L.world.addChild(new Graphics());          // screens, the handler's ring, the shot chart mark, the make rings
     L.shadows = L.world.addChild(new Graphics());
+    L.marks = L.world.addChild(new Graphics());          // screens, the handler's ring, the shot chart mark, the make rings
     L.hoopBack = app.stage.addChild(new Graphics());
     L.trail = app.stage.addChild(new Graphics());
     L.bodies = app.stage.addChild(new Graphics());
     L.nums = app.stage.addChild(new Container());
-    L.num = meta.roster.map((r, i) => { const tx = new Text({ text: String(r.num || (i % 5) + 1), style: { fontFamily: 'Archivo, system-ui, sans-serif', fontWeight: '900', fontSize: 12, fill: (i < 5 ? 0 : 1) === mineTeam ? LOOK.mine.num : LOOK.theirs.num, stroke: { color: (i < 5 ? 0 : 1) === mineTeam ? LOOK.mine.jersey : LOOK.theirs.jersey, width: 3, join: 'round' } } }); tx.anchor.set(0.5); tx.resolution = 2; return L.nums.addChild(tx); });
+    L.num = meta.roster.map((r, i) => { const tx = new Text({ text: String(r.num || (i % 5) + 1), style: { fontFamily: 'Archivo, system-ui, sans-serif', fontWeight: '900', fontSize: 12, fill: (i < 5 ? 0 : 1) === mineTeam ? LOOK.mine.num : LOOK.theirs.num, stroke: { color: (i < 5 ? 0 : 1) === mineTeam ? LOOK.mine.jersey : LOOK.theirs.jersey, width: 3, join: 'round' } } }); tx.anchor.set(0.5); tx.resolution = 3; return L.nums.addChild(tx); });
     L.hoop = app.stage.addChild(new Graphics());
     L.ballHi = app.stage.addChild(new Graphics());       // the ball when it is above the rim
     L.name = app.stage.addChild(new Text({ text: '', style: { fontFamily: 'Archivo, system-ui, sans-serif', fontWeight: '900', fontSize: 11, fill: LOOK.chalk, stroke: { color: LOOK.navy, width: 3 }, letterSpacing: 0.5 } })); L.name.anchor.set(0.5, 0); L.name.resolution = 2;
@@ -74,7 +84,7 @@ export function courtPlayer(host: HTMLElement, data: CourtData, meta: CourtMeta,
     L.call = app.stage.addChild(new Text({ text: '', style: { fontFamily: 'Archivo, system-ui, sans-serif', fontWeight: '900', fontSize: 11, fill: LOOK.chalk, letterSpacing: 0.6 } })); L.call.resolution = 2;
     L.stick = app.stage.addChild(new Graphics());
     L.stickT = app.stage.addChild(new Text({ text: '', style: { fontFamily: 'Archivo, system-ui, sans-serif', fontWeight: '900', fontSize: 12, fill: LOOK.navy, letterSpacing: 0.4 } })); L.stickT.resolution = 2; L.stickT.anchor.set(0.5);
-    inited = true; fit(); (window as any).__courtL = L;
+    inited = true; fit(); if ((window as any).__courtDebug) (window as any).__courtL = L;
     if (typeof ResizeObserver !== 'undefined') { L.ro = new ResizeObserver(() => { fit(); if (stopped) draw(); }); L.ro.observe(host); }
     if (pendingStart) api.start(); else draw();
     return true;
@@ -115,8 +125,8 @@ export function courtPlayer(host: HTMLElement, data: CourtData, meta: CourtMeta,
     // floor marks
     const mk: Graphics = L.marks; mk.clear();
     for (let i = 0; i < 10; i++) { const b = bodies[i]; if (b.act === 'screen') { const a = [b.x + Math.cos(b.f) * 1.4, b.y + Math.sin(b.f) * 1.4], sd = [-Math.sin(b.f) * 1.6, Math.cos(b.f) * 1.6]; mk.moveTo(a[0] - sd[0], a[1] - sd[1]).lineTo(a[0] + sd[0], a[1] + sd[1]).stroke({ width: 0.35, color: LOOK.handler, alpha: 0.85, cap: 'round' }); } }
-    if (ball.holder >= 0 && !ended) { const hb = bodies[ball.holder]; mk.circle(hb.x, hb.y, 2.05).stroke({ width: 0.3, color: LOOK.handler, alpha: 0.95 }); }
-    if (rimT >= 0 && lastShot && lastShot.make && !calm) { const age = (tReal - rimT) / 0.8; for (let q = 0; q < 3; q++) { const ag = age - q * 0.15; if (ag > 0 && ag < 1) mk.circle(RIM.x, RIM.y, 1.6 + ag * (lastShot.pts >= 3 ? 15 : 10)).stroke({ width: 0.5 * (1 - ag), color: LOOK.go, alpha: 0.9 * (1 - ag) }); } }
+    if (ball.holder >= 0 && !ended) { const hb = bodies[ball.holder]; mk.circle(hb.x, hb.y, 2.3).stroke({ width: 0.34, color: LOOK.handler, alpha: 0.95 }); }
+    if (rimT >= 0 && rimShot && rimShot.make && !calm) { const age = (tReal - rimT) / 0.8, big = rimShot.pts >= 3; for (let q = 0; q < 3; q++) { const ag = age - q * 0.15; if (ag > 0 && ag < 1) mk.circle(RIM.x, RIM.y, 1.6 + ag * (big ? 15 : 10)).stroke({ width: 0.5 * (1 - ag), color: LOOK.go, alpha: 0.9 * (1 - ag) }); } }
     if (ended && lastShot) { // the shot chart mark: a ball where it went in from, an X where it did not
       const ea = calm ? 1 : Math.min(1, (tReal - endAt) / 0.35), r = 1.0 * (calm ? 1 : 0.6 + 0.4 * ea);
       if (lastShot.make) mk.circle(lastShot.x, lastShot.y, r).fill({ color: LOOK.go, alpha: ea }).stroke({ width: 0.25, color: LOOK.navy, alpha: ea });
@@ -128,7 +138,7 @@ export function courtPlayer(host: HTMLElement, data: CourtData, meta: CourtMeta,
     shd.ellipse(ball.x + 0.2 + ball.z * 0.12, ball.y + 0.3 + ball.z * 0.18, 0.45, 0.32).fill({ color: 0x000000, alpha: Math.max(0.06, 0.3 - ball.z * 0.02) });
     drawCheer(L.cheer, cheerT >= 0 && !calm ? Math.max(0, Math.min(1, (tReal - cheerT) * 3) * (1 - Math.max(0, tReal - cheerT - 1.6))) : 0, tReal);
     // the hoop behind, then bodies sorted far to near (lower to higher), the ball among them, then the board and rim
-    const net = lastShot && lastShot.make && tt >= lastShot.t1 ? tt - lastShot.t1 : 0, rattle = lastShot && !lastShot.make && tt >= lastShot.t1 && lastShot.result !== 'airball' && lastShot.result !== 'blocked' ? tt - lastShot.t1 : 0;
+    const hit = M.shots.filter((q) => tt >= q.t1 && q.result !== 'airball' && q.result !== 'blocked').pop(), net = hit && hit.make && !calm ? tt - hit.t1 : 0, rattle = hit && !hit.make && !calm ? tt - hit.t1 : 0; // Reduce Motion: the net and rim hold still
     drawHoop(L.hoopBack, cam, 0, 0, false);
     const g: Graphics = L.bodies; g.clear(); const gh: Graphics = L.ballHi; gh.clear(); const tr: Graphics = L.trail; tr.clear();
     // a short comet behind a ball in the air, so a pass reads as a pass
@@ -145,19 +155,19 @@ export function courtPlayer(host: HTMLElement, data: CourtData, meta: CourtMeta,
     }
     if (!ballDone) drawBall(high ? gh : g, ball, tt);
     drawHoop(L.hoop, cam, net, rattle, true);
-    for (const lb of labels) { const tx: Text = L.num[lb.i]; tx.x = lb.x; tx.y = lb.y; if (tx.style.fontSize !== Math.round(lb.size)) tx.style.fontSize = Math.round(lb.size); tx.visible = lb.size >= 7; }
+    for (const lb of labels) { const tx: Text = L.num[lb.i]; tx.x = lb.x; tx.y = lb.y; tx.scale.set(lb.size / 12); tx.visible = lb.size >= 7; } // one text texture each, scaled: no text re-render per frame
     // the name of the man with the ball (or the shooter while it is in the air), under him
     notes(tt);
     const who = ball.holder >= 0 ? ball.holder : sh && tt < sh.t1 + 0.6 ? sh.shooter : -1;
-    const stickerOn = !!(sh && tt >= sh.t0 - 0.05 && tt < sh.t1 + 0.35 && !ended);
-    const calling = !!(note && tReal - note.t0 < 1.0 && !ended && note.i >= 0);
+    const stickerOn = !!(sh && tt >= sh.t0 - 0.05 && tt < sh.t1 + 0.2 && !ended);
+    const calling = !!(note && tReal - note.t0 < 1.0 && note.i >= 0);
     L.name.visible = who >= 0 && !ended && !stickerOn && !calling; // one label at a time: the sticker at the shot, else a call-out, else the name
-    if (who >= 0) { const b = bodies[who], q = cam.project(b.x, b.y, 0), nm = (meta.roster[who] ? meta.roster[who].name : '').toUpperCase(); if (L.name.text !== nm) L.name.text = nm; L.name.x = Math.max(L.name.width / 2 + 3, Math.min(W - L.name.width / 2 - 3, q.x)); L.name.y = Math.min(Hh - 16, q.y + 2.4 * q.s); L.name.style.fontSize = Math.max(10, Math.min(13, q.s * 1.3)); }
+    if (who >= 0) { const b = bodies[who], q = cam.project(b.x, b.y, 0), nm = (meta.roster[who] ? meta.roster[who].name : '').toUpperCase(); if (L.name.text !== nm) L.name.text = nm; L.name.x = Math.max(L.name.width / 2 + 3, Math.min(W - L.name.width / 2 - 3, q.x)); L.name.y = Math.min(Hh - 16, q.y + 2.4 * q.s); const ns = Math.round(Math.max(10, Math.min(13, q.s * 1.3))); if (L.name.style.fontSize !== ns) L.name.style.fontSize = ns; }
     // the openness sticker: the only label at the shot
     const sk: Graphics = L.stick; sk.clear(); L.stickT.visible = false;
-    if (sh && tt >= sh.t0 - 0.05 && tt < sh.t1 + 0.35 && !ended) {
+    if (sh && tt >= sh.t0 - 0.05 && tt < sh.t1 + 0.2 && !ended) {
       const o = sh.open, word = sh.result === 'blocked' ? 'BLOCKED' : o >= 85 ? 'WIDE OPEN' : o >= 55 ? 'OPEN' : o >= 30 ? 'CONTESTED' : 'SMOTHERED', col = sh.result === 'blocked' || o < 55 ? LOOK.tight : LOOK.open;
-      const q = cam.project(sh.x, sh.y, 0); L.stickT.text = word; L.stickT.style.fontSize = Math.max(11, Math.min(14, q.s * 1.4));
+      const q = cam.project(sh.x, sh.y, 0); if (L.stickT.text !== word) L.stickT.text = word; const fz = Math.round(Math.max(11, Math.min(14, q.s * 1.4))); if (L.stickT.style.fontSize !== fz) L.stickT.style.fontSize = fz;
       const w = L.stickT.width + 14, h = L.stickT.height + 6, age = Math.min(1, (tt - sh.t0 + 0.05) / 0.18), sc = calm ? 1 : 0.7 + 0.3 * Math.min(1, age * 1.4) + (age < 1 ? 0.08 * Math.sin(age * Math.PI) : 0);
       // beside the shooter where it covers the fewest bodies (below, then above, then the side away from the edge)
       const pts = bodies.map((b) => cam.project(b.x, b.y, b.H * 0.6)), rimQ = cam.project(RIM.x, RIM.y, RIM.z), cands = [[0, 3.4], [0, -3.6], [-1, 0], [1, 0], [0, 5.2]];
@@ -173,11 +183,11 @@ export function courtPlayer(host: HTMLElement, data: CourtData, meta: CourtMeta,
     }
     // one call-out at a time, over the player it is about
     const cb2: Graphics = L.callBox; cb2.clear(); L.call.visible = false;
-    if (note && tReal - note.t0 < 1.0 && !ended && note.i >= 0) {
-      const b = bodies[note.i], q = cam.project(b.x, b.y, b.H + b.z + 1), txt = note.txt.toUpperCase(); if (L.call.text !== txt) L.call.text = txt;
-      const w = L.call.width + 14, h = L.call.height + 7, x = Math.max(4, Math.min(W - w - 4, q.x - w / 2)), y = Math.max(4, q.y - h - 4 * (1 - Math.min(1, (tReal - note.t0) / 0.15)));
-      cb2.roundRect(x, y + 2, w, h, 6).fill({ color: 0x000000, alpha: 0.6 }); cb2.roundRect(x, y, w, h, 6).fill(note.tone === 'go' ? LOOK.go : note.tone === 'red' ? LOOK.tight : LOOK.navy);
-      L.call.visible = true; L.call.x = x + 7; L.call.y = y + 3.5; L.call.style.fill = note.tone === 'navy' ? LOOK.chalk : LOOK.navy;
+    if (calling && !stickerOn) { // never two labels at once: the sticker wins at the shot
+      const n = note!, b = bodies[n.i], q = cam.project(b.x, b.y, b.H + b.z + 1), txt = n.txt.toUpperCase(); if (L.call.text !== txt) L.call.text = txt;
+      const w = L.call.width + 14, h = L.call.height + 7, x = Math.max(4, Math.min(W - w - 4, q.x - w / 2)), y = Math.max(4, q.y - h - (calm ? 0 : 4 * (1 - Math.min(1, (tReal - n.t0) / 0.15))));
+      cb2.roundRect(x, y + 2, w, h, 6).fill({ color: 0x000000, alpha: 0.6 }); cb2.roundRect(x, y, w, h, 6).fill(n.tone === 'go' ? LOOK.go : n.tone === 'red' ? LOOK.tight : LOOK.navy);
+      L.call.visible = true; L.call.x = x + 7; L.call.y = y + 3.5; const cf = n.tone === 'navy' ? LOOK.chalk : LOOK.navy; if (L.callFill !== cf) { L.callFill = cf; L.call.style.fill = cf; }
     }
     const tr0 = performance.now(); app.renderer.render(app.stage); perf.render += performance.now() - tr0;
     // tell the screen
@@ -200,18 +210,18 @@ export function courtPlayer(host: HTMLElement, data: CourtData, meta: CourtMeta,
   // call-outs from the recording's events and the coach's notes the engine writes into each V1 frame
   let seenTo = -1;
   function notes(tt: number) {
-    if (ended) return;
+    if (ended && seenTo >= dur) return; // the last events (a foul, a turnover) land on the final instant: still say them
     for (const e of M.eventsBetween(seenTo, tt)) {
       if (e.k === 'screen' && e.i >= 0) say({ txt: 'Screen', i: e.i, t0: tReal, pri: 1, tone: 'navy' });
       else if (e.k === 'steal' && e.i >= 0) say({ txt: 'Stolen!', i: e.i, t0: tReal, pri: 3, tone: 'red' });
-      else if (e.k === 'block' && e.i >= 0) say({ txt: 'Blocked!', i: e.i, t0: tReal, pri: 3, tone: 'red' });
-      else if (e.k === 'foul' && e.i >= 0) say({ txt: 'Foul', i: e.i, t0: tReal, pri: 3, tone: 'go' });
+      else if (e.k === 'block' && (e.j >= 0 || e.i >= 0)) say({ txt: 'Blocked!', i: e.j >= 0 ? e.j : e.i, t0: tReal, pri: 3, tone: 'red' });
+      else if (e.k === 'foul' && (e.j >= 0 || e.i >= 0)) say({ txt: 'Foul', i: e.j >= 0 ? e.j : e.i, t0: tReal, pri: 3, tone: 'go' });
       else if (e.k === 'turnover') say({ txt: e.note && e.note.length < 18 ? e.note : 'Turnover', i: e.i >= 0 ? e.i : M.holder(e.t - 0.05), t0: tReal, pri: 3, tone: 'red' });
       if (e.k === 'release') { const s = M.shots.find((q) => Math.abs(q.t0 - e.t) < 1e-3); if (s && !shotsSeen.has(s.flight.id)) { shotsSeen.add(s.flight.id); if (!ended) { slowUntil = tReal + (calm ? 0 : 0.56); emit('shot'); if (s.result === 'blocked') emit('block'); } } }
-      if (e.k === 'rim') { rimT = tReal; const s = M.shots.find((q) => q.flight.id === e.flight); if (s && s.make) cheerT = tReal; }
+      if (e.k === 'rim') { const s = M.shots.find((q) => q.flight.id === e.flight); if (s) { rimT = tReal; rimShot = s; if (s.make) cheerT = tReal; } }
     }
     seenTo = tt;
-    const fr = frameAt(tt); if (!fr || !meta.tags) return;
+    const fr = frameAt(tt); if (!fr || !meta.tags || ended) return;
     for (let k = 0; k < 3; k++) { const c = fr[44 + k * 3], who = fr[45 + k * 3], age = fr[46 + k * 3] / 10; if (!c || age > 0.3 || who < 0 || who > 9) continue; const txt = meta.tags[c] || (c >= 30 && meta.trait ? meta.trait(who, c) : ''); if (txt) say({ txt, i: who, t0: tReal, pri: c >= 30 ? 1 : 2, tone: c >= 30 ? 'go' : 'navy' }); }
   }
 
@@ -224,9 +234,12 @@ export function courtPlayer(host: HTMLElement, data: CourtData, meta: CourtMeta,
     draw();
     if (ended && tReal - endAt >= Motion.TAIL && !done) {
       done = true; stopped = true; // drawing stops on a still screen
-      const hook = meta.replay; let pick: { flight: number } | null = null; try { pick = hook ? hook.pick(rec) : null; } catch (e) { pick = null; }
-      if (hook && pick) { try { replaying = hook.play(host, rec, pick.flight, meta.roster); replaying.done.catch(() => 0).then(() => { replaying = null; if (cb.done && !destroyed) cb.done(); }); return false; } catch (e) { replaying = null; } }
-      if (cb.done) cb.done(); return false;
+      const hook = meta.replay; let pick: { flight: number } | null = null; try { pick = hook ? hook.pick(rec, meta.replayCtx ? Object.assign({ reducedMotion: calm }, meta.replayCtx) : undefined) : null; } catch (e) { pick = null; }
+      if (hook && meta.onReplay) { try { meta.onReplay(!!pick); } catch (e) { /* the screen's business */ } }
+      if (hook && pick) {
+        try { const my = run, rp = hook.play(host, rec, pick.flight, meta.roster, { calm, speed, mine: mineTeam }); replaying = rp; rp.done.catch(() => 0).then(() => { if (replaying === rp) replaying = null; if (my === run) finishOnce(); }); return false; } catch (e) { replaying = null; }
+      }
+      finishOnce(); return false;
     }
     return true;
   }
@@ -240,7 +253,8 @@ export function courtPlayer(host: HTMLElement, data: CourtData, meta: CourtMeta,
     ready,
     start(manual?: boolean) { // manual: no screen clock, the caller steps it with tick()
       if (!inited) { pendingStart = true; return; }
-      pendingStart = false; stopped = false; done = false; ended = false; t = -LEAD; tReal = 0; slowUntil = 0; logAt = 0; lastHolder = -2; seenTo = -1; note = null; cheerT = -1; rimT = -1; shotsSeen = new Set(); cam.reset();
+      if (replaying) { replaying.stop(); replaying = null; } run++; fired = false;
+      pendingStart = false; stopped = false; done = false; ended = false; t = -LEAD; tReal = 0; slowUntil = 0; logAt = 0; lastHolder = -2; seenTo = -1; note = null; cheerT = -1; rimT = -1; rimShot = null; shotsSeen = new Set(); cam.reset();
       last = performance.now(); cancelAnimationFrame(raf); if (!manual) raf = requestAnimationFrame(loop); else stopped = true;
     },
     stop() { stopped = true; pendingStart = false; cancelAnimationFrame(raf); if (replaying) { replaying.stop(); replaying = null; } },
@@ -250,7 +264,7 @@ export function courtPlayer(host: HTMLElement, data: CourtData, meta: CourtMeta,
       t = dur; ended = true; endAt = tReal - Motion.TAIL; note = null; cheerT = -1; rimT = -1; cam.reset();
       if (!inited) { pendingStart = false; } else { while (logAt < data.log.length) { if (cb.log) cb.log(data.log[logAt][1], data.log[logAt][2]); logAt++; } draw(); }
       while (logAt < data.log.length) { if (cb.log) cb.log(data.log[logAt][1], data.log[logAt][2]); logAt++; }
-      if (!done) { done = true; stopped = true; cancelAnimationFrame(raf); if (cb.done) cb.done(); }
+      done = true; stopped = true; cancelAnimationFrame(raf); finishOnce(); // Skip ends it now, replay or not
     },
     /** Play on by exactly dt seconds without the screen's clock (clips and tests). */
     tick(dt: number) { if (!inited || done) return; advance(dt); },

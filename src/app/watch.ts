@@ -10,7 +10,8 @@ import { HOME_URL, dropTurn, markSeen, onDoc, shareOut } from './friend';
 import { sfx } from './sound';
 import { B } from '@sl/board';
 import { E } from '@sl/engine';
-import { attachRec, canCourt, loadCourt, maybeRecorder, v2On } from './court2';
+import { attachRec, canCourt, maybeRecorder, v2On, warmCourt } from './court2';
+var watchGen = 0, slowAgo = 9; // trips since the last slow-mo replay (this phone, this session)
 
 // ---------- playing a possession out ----------
 export function playOut(g, pick, call, seed, opt) {
@@ -80,18 +81,17 @@ VIEWS.watch = function (sc, hud) {
   if (side) dock.classList.add('grow'); // held sideways the tray is a full-height column: room for the five and the whole story
   else if (f.depth > cap) { stage.style.flex = '0 1 ' + Math.round((parseFloat(getComputedStyle(stage).paddingTop) || 0) + B.size(f.w, cap)) + 'px'; f.depth = cap; f.noName = true; dock.classList.add('grow'); }
   var cbs = { log: logLine, prog: prog, hold: hold, clock: function (sx) { var n = Math.max(0, Math.ceil(sx)); if (clock.textContent !== String(n)) { clock.textContent = n; clock.classList.toggle('late', n > 0 && n <= 5); } }, done: finish, fx: function (k, v) { sfx(k, v); if (k === 'make' || k === 'block') haptic(k); } };
-  function playV1() { if (S.V !== 'watch' || ui.rep !== rep) return; S.player = B.player(cv, { frames: r.frames, log: r.log, off: rep.off, pts: r.pts }, { names: names, mine: S.ME, spots: rep.dpts || [], speed: fast ? 2.2 : 1, w: f.w, depth: f.depth, noName: f.noName, trait: function (i, code) { var p = C.P(ids[i]); return (p.r.tn && p.r.tn[E.BADGE_IDS[code - 30]]) || ''; } }, cbs); S.player.start(); }
+  function playV1() { if (S.V !== 'watch' || ui.rep !== rep || gen !== watchGen) return; S.player = B.player(cv, { frames: r.frames, log: r.log, off: rep.off, pts: r.pts }, { names: names, mine: S.ME, spots: rep.dpts || [], speed: fast ? 2.2 : 1, w: f.w, depth: f.depth, noName: f.noName, trait: function (i, code) { var p = C.P(ids[i]); return (p.r.tn && p.r.tn[E.BADGE_IDS[code - 30]]) || ''; } }, cbs); S.player.start(); }
   if (S.player && S.player.destroy) { S.player.destroy(); S.player = null; } // a V2 court holds a WebGL canvas: free it before the next one
-  if (v2On() && rep.rec && canCourt()) { // Try V2: the Studio Ink court, once court.js is here (V1 meanwhile never waits on it: it plays V1 if loading fails)
-    loadCourt().then(function (SL) {
-      if (S.V !== 'watch' || ui.rep !== rep) return;
-      if (!SL) { playV1(); return; }
-      var host = h('div.court2', { style: 'width:' + f.w + 'px;height:' + B.size(f.w, f.depth) + 'px;margin:0 auto;position:relative' }); cv.replaceWith(host);
-      var roster = ids.map(function (id, i) { var p = C.P(id); return { name: names[i], hgt: p.r.hgt || 78, wgt: p.r.wgt || 215, team: i < 5 ? 0 : 1, num: (i % 5) + 1, mine: (i < 5 ? 0 : 1) === S.ME }; });
-      S.player = SL.courtPlayer(host, { rec: rep.rec, frames: r.frames, log: r.log, pts: r.pts }, { roster: roster, mine: S.ME, speed: fast ? 2.2 : 1, depth: f.depth, name: f.noName ? '' : S.T && S.T.name, tags: B.TAG, label: 'The possession playing out. The story is read below.', calm: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches), replay: SL.replayHook || null,
-        trait: function (i, code) { var p = C.P(ids[i]); return (p.r.tn && p.r.tn[E.BADGE_IDS[code - 30]]) || ''; } }, cbs);
-      S.player.start();
-    });
+  var gen = ++watchGen; // a newer render of this screen wins; an older one never starts a player
+  if (v2On() && rep.rec && canCourt()) { // Try V2: the Studio Ink court
+    if (!window.SLCourt) { warmCourt(); setTimeout(function () { if (gen === watchGen) playV1(); }, 0); return; } // not here yet: this trip plays on the V1 board, never a blank stage
+    var SL = window.SLCourt, host = h('div.court2', { style: 'width:' + f.w + 'px;height:' + B.size(f.w, f.depth) + 'px;margin:0 auto;position:relative' }); cv.replaceWith(host);
+    var roster = ids.map(function (id, i) { var p = C.P(id); return { name: names[i], hgt: p.r.hgt || 78, wgt: p.r.wgt || 215, team: i < 5 ? 0 : 1, num: (i % 5) + 1, mine: (i < 5 ? 0 : 1) === S.ME }; });
+    var cp = SL.courtPlayer(host, { rec: rep.rec, frames: r.frames, log: r.log, pts: r.pts }, { roster: roster, mine: S.ME, speed: fast ? 2.2 : 1, depth: f.depth, name: f.noName ? '' : S.T && S.T.name, tags: B.TAG, label: 'The possession playing out. The story is read below.', calm: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches), replay: SL.replayHook || null, replayCtx: { score: rep.pre.slice(), possLeft: Math.max(1, (S.G.total || 0) - rep.pos), sinceLast: slowAgo }, onReplay: function (played) { slowAgo = played ? 0 : slowAgo + 1; },
+      trait: function (i, code) { var p = C.P(ids[i]); return (p.r.tn && p.r.tn[E.BADGE_IDS[code - 30]]) || ''; } }, cbs);
+    S.player = cp; cp.start();
+    cp.ready.then(function (ok) { if (ok || gen !== watchGen || S.player !== cp) return; cp.destroy(); S.player = null; host.replaceWith(cv); playV1(); }); // the GPU said no: the V1 board
     return;
   }
   setTimeout(playV1, 0);

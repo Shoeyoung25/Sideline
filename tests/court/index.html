@@ -16,9 +16,10 @@ var side = innerWidth > innerHeight && innerHeight < 560, w = side ? Math.round(
 if (!side) st.style.height = Math.round(w / 53 * (depth + 4)) + 'px';
 document.getElementById('pl').textContent = S.play + ' (' + S.k + ')';
 var feed = document.getElementById('feed'), log = [];
-window.P = SLCourt.courtPlayer(st, { rec: S.rec, frames: S.frames, log: S.log, pts: S.pts }, { roster: S.roster, mine: 0, depth: depth, name: 'Sideline', calm: Q.get('calm') === '1',
+window.__courtDebug = true;
+window.P = SLCourt.courtPlayer(st, { rec: S.rec, frames: S.frames, log: S.log, pts: S.pts }, { roster: S.roster, mine: 0, depth: depth, name: 'Sideline', calm: Q.get('calm') === '1', replay: Q.get('hook') ? { pick: function () { return { flight: 0 }; }, play: function (host) { var d = document.createElement('div'); d.id = 'mockrep'; host.appendChild(d); window.REPLAYS = (window.REPLAYS || 0) + 1; return { done: new Promise(function () {}), stop: function () { d.remove(); } }; } } : null,
   tags: { 1: 'screened', 2: 'switch', 3: 'beats him', 4: 'cut off', 5: 'double!', 6: 'open', 7: 'denied', 8: 'trap!' } },
-  { log: function (t) { var d = document.createElement('div'); d.textContent = t; feed.prepend(d); }, fx: function (k) { log.push(k); }, done: function () { document.body.dataset.done = '1'; } });
+  { log: function (t) { var d = document.createElement('div'); d.textContent = t; feed.prepend(d); }, fx: function (k) { log.push(k); }, done: function () { window.DONES = (window.DONES || 0) + 1; document.body.dataset.done = '1'; } });
 window.FX = log;
 P.ready.then(function () { if (Q.get('t') != null) P.seek(+Q.get('t')); else P.start(Q.get('clip') === '1'); document.body.dataset.ready = '1'; });
 </script></body></html>

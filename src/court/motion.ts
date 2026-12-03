@@ -17,7 +17,7 @@ import type { Action, Flight, Recording, SimEvent } from '@sl/contract';
 
 export const HZ = 60;
 export const RIM = { x: 0, y: 5.25, z: 10 };
-const CL = 94, TAU = Math.PI * 2;
+const CL = 94, TAU = Math.PI * 2, TURN = 11;
 
 export interface Body {
   x: number; y: number; z: number;
@@ -52,11 +52,14 @@ export class Motion {
   private B: Float32Array;       // per row, per player: x y z f v ap gp cel
   private A: Uint8Array;         // per row, per player: action index
   private K = 8;
+  private drawn: Flight[] = [];
 
   constructor(rec: Recording, roster: Roster[]) {
     this.rec = rec; this.off = rec.off; this.roster = roster; this.events = rec.events;
     this.dur = rec.dur; this.n = Math.max(2, Math.floor(rec.dur * HZ) + 1);
     this.B = new Float32Array(this.n * 10 * this.K); this.A = new Uint8Array(this.n * 10);
+    // a blocked shot is recorded as a flight to the rim that ends at the block: draw it stopping a few feet out of the hand
+    this.drawn = rec.flights.map((f) => f.shot && f.shot.result === 'blocked' ? Object.assign({}, f, { tx: f.fx + (f.tx - f.fx) * Math.min(1, 4 / Math.max(4, Math.hypot(f.tx - f.fx, f.ty - f.fy))), ty: f.fy + (f.ty - f.fy) * Math.min(1, 4 / Math.max(4, Math.hypot(f.tx - f.fx, f.ty - f.fy))), z1: f.z0 + 1.6, apex: f.z0 + 2.2 }) : f);
     rec.flights.forEach((f) => { if (f.kind === 'shot' && f.shot) { const p = this.w(f.fx, f.fy); this.shots.push({ flight: f, shooter: f.from, t0: f.t0, t1: f.t1, x: p.x, y: p.y, make: f.shot.make, result: f.shot.result, open: f.shot.open, contestBy: f.shot.contestBy, blockedBy: f.shot.blockedBy, type: f.shot.type, pts: f.shot.pts }); } });
     this.build();
   }
@@ -76,7 +79,7 @@ export class Motion {
     const SHOOT = ACTIONS.indexOf('shoot'), CONTEST = ACTIONS.indexOf('contest');
     for (let i = 0; i < 10; i++) {
       const H = (this.roster[i] ? this.roster[i].hgt : 78) / 12;
-      let face = NaN, v = 0, gp = i * 1.7, lx = NaN, ly = NaN;
+      let face = NaN, lastF = NaN, v = 0, gp = i * 1.7, lx = NaN, ly = NaN;
       for (let s = 0; s < this.n; s++) {
         const t = s / HZ, ft = t * hz, k = Math.floor(ft), u = ft - k;
         const a = this.track(k - 1, i), b = this.track(k, i), c = this.track(k + 1, i), d = this.track(k + 2, i);
@@ -111,6 +114,9 @@ export class Motion {
         // gait: a stride grows with height and speed; the phase moves with the ground covered, so feet stay planted
         const an = ACTIONS[act], stride = (an === 'sprint' ? 8.6 : an === 'run' || an === 'drive' || an === 'cut' ? 7.2 : an === 'slide' ? 3.0 : an === 'closeout' ? 3.6 : an === 'backpedal' ? 3.8 : 4.8) * H / 6.6;
         if (z === 0) gp += sp / HZ / stride * TAU;
+        // no whipping round: at most TURN radians a second (a contest or a shot squares up quickly, not in one frame)
+        if (!isNaN(lastF)) { const d = wrap(f - lastF), mx = TURN / HZ; if (d > mx) f = wrap(lastF + mx); else if (d < -mx) f = wrap(lastF - mx); }
+        lastF = f; face = f;
         const o = (s * 10 + i) * K;
         this.B[o] = p.x; this.B[o + 1] = p.y; this.B[o + 2] = z; this.B[o + 3] = f; this.B[o + 4] = v; this.B[o + 5] = ap; this.B[o + 6] = gp; this.B[o + 7] = 0;
         this.A[s * 10 + i] = act;
@@ -147,10 +153,13 @@ export class Motion {
   holder(t: number): number {
     if (this.flightAt(t)) return -1;
     const r = this.ballRow(clamp(t, 0, this.dur));
+    if (r.h < 0) { const nf = this.nextFlight(t); if (nf && nf.from >= 0) return nf.from; } // still in his hands until it leaves them
     return r.h;
   }
   /** The flight in the air at time t, if any. */
-  flightAt(t: number): Flight | null { const F = this.rec.flights; for (let k = 0; k < F.length; k++) if (t >= F[k].t0 && t < F[k].t1) return F[k]; return null; }
+  flightAt(t: number): Flight | null { const F = this.drawn; for (let k = 0; k < F.length; k++) if (t >= F[k].t0 && t < F[k].t1) return F[k]; return null; }
+  /** A flight that starts within the next few hundredths of a second (the recording can leave the ball with nobody just before a release). */
+  private nextFlight(t: number): Flight | null { const F = this.drawn; for (let k = 0; k < F.length; k++) if (F[k].t0 >= t && F[k].t0 - t < 0.06) return F[k]; return null; }
 
   /** The ball at time t. `hand` gives the holder's hand point (from the rig) when the drawing knows it. */
   ball(t: number, hand?: (i: number) => { x: number; y: number; z: number } | null): BallState {
@@ -173,6 +182,7 @@ export class Motion {
       }
     }
     const tt = clamp(t, 0, this.dur), r = this.ballRow(tt);
+    if (r.h < 0) { const nf = this.nextFlight(tt); if (nf && nf.from >= 0) r.h = nf.from; }
     if (r.h >= 0) {
       const hp = hand ? hand(r.h) : null;
       if (hp) return { x: hp.x, y: hp.y, z: hp.z, holder: r.h, flight: null, spin: 0, kind: 'held' };

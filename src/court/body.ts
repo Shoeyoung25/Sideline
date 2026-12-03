@@ -21,6 +21,11 @@ function hull(pts: P2[]): P2[] {
   for (let i = pts.length - 1; i >= 0; i--) { while (up.length >= 2 && c(up[up.length - 2], up[up.length - 1], pts[i]) <= 0) up.pop(); up.push(pts[i]); }
   up.pop(); lo.pop(); return lo.concat(up);
 }
+/** The ink line: the same convex shape pushed out by d pixels and filled (much cheaper than stroking it with round joins). */
+function grow(h: P2[], d: number): number[] {
+  let cx = 0, cy = 0; for (const p of h) { cx += p[0]; cy += p[1]; } cx /= h.length || 1; cy /= h.length || 1;
+  const a: number[] = []; for (const p of h) { const dx = p[0] - cx, dy = p[1] - cy, l = Math.hypot(dx, dy) || 1; a.push(p[0] + dx / l * d, p[1] + dy / l * d); } return a;
+}
 function flat(h: P2[]): number[] { const a: number[] = []; for (const p of h) a.push(p[0], p[1]); return a; }
 const lerp3 = (a: V3, b: V3, u: number): V3 => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
 
@@ -43,7 +48,7 @@ export function drawBody(g: Graphics, cam: Camera, b: Body, J: Joints, kit: Kit,
   function limb(A: V3, B: V3, ra: number, rb: number, col: number, colD: number) {
     const c = cap(A, B, ra, rb);
     add((c.a.d + c.b.d) / 2, (pass) => {
-      if (!pass) { g.poly(flat(c.h)).stroke({ width: olw * 2, color: ol, join: 'round' }); return; }
+      if (!pass) { g.poly(grow(c.h, olw)).fill(ol); return; }
       g.poly(flat(c.h)).fill(col);
       // shade the side away from the light (upper left), a lit edge on the near side
       const dx = c.b.x - c.a.x, dy = c.b.y - c.a.y, l = Math.hypot(dx, dy) || 1; let nx = -dy / l, ny = dx / l; if (nx + ny < 0) { nx = -nx; ny = -ny; }
@@ -64,7 +69,7 @@ export function drawBody(g: Graphics, cam: Camera, b: Body, J: Joints, kit: Kit,
       const pts: P2[] = [], toe: P2 = [foot[0] + F[0] * 0.62 * K, foot[1] + F[1] * 0.62 * K], heel: P2 = [foot[0] - F[0] * 0.28 * K, foot[1] - F[1] * 0.28 * K];
       for (const p of [toe, heel]) for (const w of [-1, 1]) for (const zz of [0, 0.24]) { const q = P([p[0] + S[0] * w * 0.17 * K, p[1] + S[1] * w * 0.17 * K, foot[2] + zz]); pts.push([q.x, q.y]); }
       const hh = hull(pts), d = P(foot).d;
-      add(d + 0.02, (pass) => { if (!pass) { g.poly(flat(hh)).stroke({ width: olw * 2, color: ol, join: 'round' }); return; } g.poly(flat(hh)).fill(kit.shoe); const a = P([heel[0], heel[1], foot[2] + 0.04]), bq = P([toe[0], toe[1], foot[2] + 0.04]); g.moveTo(a.x, a.y).lineTo(bq.x, bq.y).stroke({ width: Math.max(0.8, 0.09 * a.s * K), color: kit.sole, alpha: 0.9, cap: 'round' }); });
+      add(d + 0.02, (pass) => { if (!pass) { g.poly(grow(hh, olw)).fill(ol); return; } g.poly(flat(hh)).fill(kit.shoe); const a = P([heel[0], heel[1], foot[2] + 0.04]), bq = P([toe[0], toe[1], foot[2] + 0.04]); g.moveTo(a.x, a.y).lineTo(bq.x, bq.y).stroke({ width: Math.max(0.8, 0.09 * a.s * K), color: kit.sole, alpha: 0.9, cap: 'round' }); });
     }
     const sh = J.sh[sd], el = J.el[sd], hand = J.hands[sd];
     limb(sh, el, 0.21 * build, 0.16 * build, skin, skinD);
@@ -77,7 +82,7 @@ export function drawBody(g: Graphics, cam: Camera, b: Body, J: Joints, kit: Kit,
     for (let k = 0; k < 2; k++) ring(lerp3(J.hips[k], J.knees[k], 0.78), 0.3 * build, 0.3 * build, 10, pts);
     const hh = hull(pts), d = Math.max(P(lerp3(J.hips[0], J.knees[0], 0.5)).d, P(lerp3(J.hips[1], J.knees[1], 0.5)).d, P(hipC).d) + 0.08;
     add(d, (pass) => {
-      if (!pass) { g.poly(flat(hh)).stroke({ width: olw * 2, color: ol, join: 'round' }); return; }
+      if (!pass) { g.poly(grow(hh, olw)).fill(ol); return; }
       g.poly(flat(hh)).fill(kit.shorts);
       const wb: P2[] = []; ring([hipC[0], hipC[1], J.hipZ + 0.2], 0.38 * build, H * 0.07 + 0.3 * build, 14, wb);
       g.poly(flat(wb)).stroke({ width: Math.max(1, 0.13 * P(hipC).s * K), color: kit.trim, alpha: 0.95 });
@@ -88,7 +93,7 @@ export function drawBody(g: Graphics, cam: Camera, b: Body, J: Joints, kit: Kit,
   const tp: P2[] = []; ring(waist, 0.36 * build, H * 0.085 + 0.22 * build, 14, tp); ring(chest, 0.45 * build, shW + 0.12 * build, 14, tp); ring(top, 0.38 * build, shW - 0.05, 14, tp);
   const trunk = hull(tp), chestQ = P(chest);
   add(chestQ.d, (pass) => {
-    if (!pass) { g.poly(flat(trunk)).stroke({ width: olw * 2, color: ol, join: 'round' }); return; }
+    if (!pass) { g.poly(grow(trunk, olw)).fill(ol); return; }
     g.poly(flat(trunk)).fill(kit.jersey);
     let cx = 0, cy = 0; for (const p of trunk) { cx += p[0]; cy += p[1]; } cx /= trunk.length; cy /= trunk.length;
     const half = trunk.filter((p) => (p[0] - cx) + (p[1] - cy) > -1.5); if (half.length > 3) g.poly(flat(hull(half.concat([[cx, cy]])))).fill({ color: kit.shade, alpha: 0.5 });
@@ -98,7 +103,7 @@ export function drawBody(g: Graphics, cam: Camera, b: Body, J: Joints, kit: Kit,
   });
   // neck and head, with hair (a cap seen from above) and ears
   const hq = P(J.head), r = 0.39 * hq.s * K;
-  { const nk = cap([shC[0], shC[1], J.shZ - 0.1], [J.head[0], J.head[1], J.head[2] - 0.3], 0.16, 0.14); add(hq.d + 0.05, (pass) => { if (!pass) { g.poly(flat(nk.h)).stroke({ width: olw * 2, color: ol }); return; } g.poly(flat(nk.h)).fill(skinD); }); }
+  { const nk = cap([shC[0], shC[1], J.shZ - 0.1], [J.head[0], J.head[1], J.head[2] - 0.3], 0.16, 0.14); add(hq.d + 0.05, (pass) => { if (!pass) { g.poly(grow(nk.h, olw)).fill(ol); return; } g.poly(flat(nk.h)).fill(skinD); }); }
   add(hq.d - 0.05, (pass) => {
     if (!pass) { g.circle(hq.x, hq.y, r + olw).fill(ol); return; }
     g.circle(hq.x, hq.y, r).fill(skin);
@@ -109,7 +114,7 @@ export function drawBody(g: Graphics, cam: Camera, b: Body, J: Joints, kit: Kit,
     // the face catches the light: the front of the head in skin, so the hair reads as a cap and you can see which way he looks
     const fr = P([J.head[0] + F[0] * 0.24 * K, J.head[1] + F[1] * 0.24 * K, J.head[2] - 0.1]); g.circle(fr.x, fr.y, r * 0.58).fill(skin);
     const nose = P([J.head[0] + F[0] * 0.42 * K, J.head[1] + F[1] * 0.42 * K, J.head[2] - 0.12]); g.circle(nose.x, nose.y, r * 0.16).fill(skinD);
-    if (hair === 3) { const band: P2[] = []; ring([J.head[0], J.head[1], J.head[2] + 0.1], 0.39, 0.39, 14, band); g.poly(flat(band)).stroke({ width: Math.max(1, 0.12 * hq.s * K), color: kit.trim }); }
+    if (hair === 3) { const band: P2[] = []; ring([J.head[0], J.head[1], J.head[2] + 0.1], 0.39, 0.39, 14, band); g.poly(flat(band)).stroke({ width: Math.max(1, 0.12 * hq.s * K), color: LOOK.chalk }); } // a white headband: an orange one would read as the ball
   });
   parts.sort((a, bq) => bq.d - a.d);
   for (const p of parts) p.draw(0);

@@ -14,9 +14,7 @@ const ARC_R = 23.75, ARC_X = 22;
 export function buildFloor(depth: number, opts: { name?: string }): Container {
   const c = new Container(), g = new Graphics(), rnd = seq(11);
   const y1 = Math.max(depth + 6, 50);
-  // the arena around the floor
-  g.rect(-60, -40, 120, y1 + 80).fill(LOOK.out);
-  // out of bounds band, then the maple
+  // out of bounds band, then the maple (the arena around it is the stands' own backdrop, drawn under this)
   g.rect(-28.5, -4.5, 57, y1 + 6).fill(0x162457);
   g.rect(-25, 0, 50, 94).fill(LOOK.floor);
   // boards run the length of the floor, 1.25 ft apart in two tones, with a few long grain streaks
@@ -47,10 +45,11 @@ export function buildFloor(depth: number, opts: { name?: string }): Container {
   // the gym's name, painted across the far half when it is on screen
   if (opts.name) {
     const t = new Text({ text: opts.name.toUpperCase(), style: { fontFamily: 'Archivo, system-ui, sans-serif', fontWeight: '900', fontSize: 40, fill: LOOK.chalk, letterSpacing: 6 } });
-    t.alpha = 0.22; t.anchor.set(0.5); t.scale.set(0.07); t.x = 0; t.y = 60; c.addChild(t);
+    t.alpha = 0.18; t.anchor.set(0.5); t.scale.set(0.06); t.x = 0; t.y = Math.min(38, depth - 4); c.addChild(t);
   }
   // the stands: courtside seats and rows of fans seen from above, behind the baseline and down both sides
   const s = new Graphics(), tones = [0x2a2f45, 0x3a3f58, 0x1c2033, 0xff7a1a, 0xe8e2d6, 0x3e5bb5, 0x5a4a3c, 0x7b2d2d, 0x23356e];
+  s.rect(-60, -40, 120, y1 + 80).fill(LOOK.out);
   s.rect(-60, -40, 120, 35.5).fill(LOOK.stands);
   s.rect(-60, -4.5, 31.5, y1 + 40).fill(LOOK.stands); s.rect(28.5, -4.5, 31.5, y1 + 40).fill(LOOK.stands);
   const seat = (x: number, y: number) => { const col = tones[Math.floor(rnd() * tones.length)]; s.ellipse(x, y + 0.15, 0.78, 0.56).fill({ color: col, alpha: 0.9 }); s.circle(x, y - 0.05, 0.34).fill({ color: rnd() < 0.5 ? 0x3b2c25 : 0x5b4033, alpha: 0.95 }); };

@@ -1,7 +1,7 @@
 // @ts-nocheck
 /* The V2 court on the watch screen, behind "Try V2" (V1 stays the default).
    court.js (the Studio Ink court with PixiJS inside) is fetched only the first time a V2 possession is watched; until it is
-   there, or if it fails, or the possession has no recording (an older saved game, a friend game's replay from the server),
+   there (it is fetched ahead, when a V2 game starts), or if it fails, or the possession has no recording (an older saved game, a friend game's replay from the server),
    the V1 player plays it as before. */
 import { isV2 } from './v2';
 import { Recorder } from '@sl/sim';
@@ -28,5 +28,12 @@ export function loadCourt() {
   return loading;
 }
 
-/** Can this browser draw the V2 court? (WebGL) */
-export function canCourt() { try { var c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } }
+var gl = null;
+/** Can this browser draw the V2 court? (WebGL; asked once, and the test context is let go at once: phones allow only a few) */
+export function canCourt() {
+  if (gl !== null) return gl;
+  try { var c = document.createElement('canvas'), x = c.getContext('webgl2') || c.getContext('webgl'); gl = !!x; var lose = x && x.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); } catch (e) { gl = false; }
+  return gl;
+}
+/** Fetch court.js ahead of the first possession (once V2 is on and a game is going), so the first trip never waits. */
+export function warmCourt() { if (v2On() && !window.SLCourt && canCourt()) loadCourt(); }

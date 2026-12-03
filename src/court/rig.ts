@@ -36,14 +36,14 @@ export function rig(b: Body, dribble: number): Joints {
     else if (st === 'shoot') { const a = b.ap; hand = a < 0.3 ? at(H * 0.12, sd * 0.3, shZ - H * 0.08 + a * H * 0.3) : a < 0.55 ? at(H * 0.08, sd * 0.25, shZ + H * 0.34) : at(H * 0.22, sd * 0.22, shZ + H * 0.3); }
     else if (st === 'contest') hand = sd > 0 ? at(H * 0.16, sd * 0.2, shZ + H * 0.37) : at(H * 0.05, sd * H * 0.2, shZ - H * 0.05);
     else if (st === 'closeout') hand = sd > 0 ? at(H * 0.14, sd * 0.25, shZ + H * 0.3) : at(H * 0.05, sd * H * 0.22, shZ - H * 0.1);
-    else if (st === 'stance' || st === 'slide' || st === 'backpedal') hand = at(H * 0.2, sd * H * 0.2, shZ - H * 0.14);
+    else if (st === 'stance' || st === 'slide' || st === 'backpedal') hand = at(H * 0.17, sd * H * 0.17, shZ - H * 0.14);
     else if (st === 'screen') hand = at(H * 0.12, -sd * H * 0.05, shZ - H * 0.14);
     else if (st === 'boxout') hand = at(-H * 0.02, sd * H * 0.26, shZ - H * 0.1);
     else if (st === 'post') hand = sd > 0 ? at(H * 0.12, sd * H * 0.15, shZ - H * 0.3) : at(-H * 0.12, sd * H * 0.22, shZ - H * 0.12);
     else if (st === 'pass') hand = at(H * (0.14 + 0.16 * Math.sin(Math.min(1, b.ap) * Math.PI)), sd * H * 0.09, shZ - H * 0.06);
     else if (st === 'catch') hand = at(H * 0.2, sd * H * 0.08, shZ - H * 0.08);
     else if (b.hold && (st === 'dribble' || st === 'drive' || st === 'idle')) hand = sd > 0 ? at(H * 0.1, sd * H * 0.17, shZ - H * (0.3 + 0.08 * dribble)) : at(H * 0.16, sd * H * 0.2, shZ - H * 0.15);
-    else if (moving && !still) hand = at(-sw * H * 0.14 * (0.6 + amp), sd * H * 0.15, shZ - H * 0.3);
+    else if (moving && !still) hand = at(-sw * H * 0.12 * (0.6 + amp), sd * H * 0.105, shZ - H * 0.32); // arms swing close to the body, not out like a starfish
     else hand = at(0.05, sd * H * 0.15, shZ - H * 0.33);
     const el: V3 = [(sh[0] + hand[0]) / 2 + S[0] * sd * 0.18 * K, (sh[1] + hand[1]) / 2 + S[1] * sd * 0.18 * K, (sh[2] + hand[2]) / 2 - 0.1];
     J.sh.push(sh); J.el.push(el); J.hands.push(hand);

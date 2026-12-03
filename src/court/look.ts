@@ -1,7 +1,7 @@
 /* Studio Ink: the V2 court's palette and line weights, in one place (the slow-mo replay draws with these too, so the two
    always match). Night navy and basketball orange as in the rest of the app; yellow only on the court, for the ball handler.
-   Your team wears home white with orange trim, the other team navy with light blue trim, so the two read apart at a glance
-   on the wood, at any size. */
+   Your team wears home white with orange trim, the other team red with white trim (red is the other team everywhere in the
+   app), so the two read apart at a glance on the wood and in the navy key, at any size. */
 export const LOOK = {
   out: 0x0b1531,          // around the floor (the app's night navy)
   stands: 0x0e1a3d,
@@ -10,7 +10,7 @@ export const LOOK = {
   line: 0xfffdf8,
   outline: 0x14151c,      // the ink line around every body
   mine: { jersey: 0xf6f3ec, shade: 0xcfc9bd, trim: 0xff7a1a, shorts: 0xe4ded2, sock: 0xffffff, shoe: 0xf2f2f2, sole: 0xff7a1a, num: 0x14151c },
-  theirs: { jersey: 0x1c2758, shade: 0x111938, trim: 0x8fb3ff, shorts: 0x161e46, sock: 0x0d1020, shoe: 0x14161f, sole: 0x8fb3ff, num: 0xf6f3ec },
+  theirs: { jersey: 0xc8323b, shade: 0x8f1f27, trim: 0xfffdf8, shorts: 0xa9262f, sock: 0xfffdf8, shoe: 0x14161f, sole: 0xfffdf8, num: 0xfffdf8 },
   skin: 0x9b7157, skinShade: 0x704f3c, skinLight: 0xbd8e70, // one neutral tone for everyone until a reviewed appearance table exists
   hair: 0x17110d,
   ball: 0xff7a1a, ballLine: 0x2a1407,

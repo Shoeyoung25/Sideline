@@ -87,9 +87,23 @@ async function budget(b, calm) {
   await ctx.close();
 }
 
+async function hooks(b) { // the slow-mo replay hook: asked at the end, Skip during it ends the trip once even if the replay never says done
+  const pg = await b.newPage({ viewport: { width: 390, height: 844 } }); await pg.goto('http://localhost:8765/tests/court/index.html?s=three&clip=1&hook=1'); await pg.waitForSelector('body[data-ready]');
+  for (let k = 0; k < 400; k++) { const r = await pg.evaluate('P.tick(1/30), window.REPLAYS || 0'); if (r) break; }
+  const mid = await pg.evaluate('[window.REPLAYS || 0, window.DONES || 0, !!document.getElementById("mockrep")]');
+  if (mid[0] !== 1 || mid[1] !== 0 || !mid[2]) fail('replay hook: expected one replay on screen and no end yet, got ' + JSON.stringify(mid));
+  await pg.evaluate('P.skip(); P.skip();'); const end = await pg.evaluate('[window.DONES || 0, !!document.getElementById("mockrep")]');
+  if (end[0] !== 1 || end[1]) fail('replay hook: Skip should end the trip exactly once and take the replay down, got ' + JSON.stringify(end));
+  // a foul with no shot: the call-out names the fouled player
+  await pg.goto('http://localhost:8765/tests/court/index.html?s=ft&clip=1'); await pg.waitForSelector('body[data-ready]'); let saw = '';
+  for (let k = 0; k < 400 && !saw; k++) saw = await pg.evaluate('P.tick(1/30), window.__courtL && __courtL.call.visible && /FOUL/.test(__courtL.call.text) ? __courtL.call.text : (document.body.dataset.done ? "end" : "")');
+  if (!/FOUL/.test(saw)) fail('a shooting foul never showed its call-out');
+  await pg.close(); console.log('replay hook and foul call-out checked');
+}
+
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  await game(b, false); await game(b, true); await samples(b); await budget(b, false); await budget(b, true);
+  await game(b, false); await game(b, true); await hooks(b); await samples(b); await budget(b, false); await budget(b, true);
   await b.close();
   console.log(bad.length ? bad.length + ' problems' : 'V2 court: all checks pass');
   process.exitCode = bad.length ? 1 : 0;
