@@ -8,7 +8,7 @@ import { C } from './core';
 export function simOf(G, seed, opt) {
   var sim = new E.Sim([G.teams[0].map(C.P), G.teams[1].map(C.P)], seed);
   sim.score = G.score.slice(); sim.hot = {}; if (G.hot) for (var k in G.hot) sim.hot[k] = G.hot[k];
-  sim.clutch = !!G.clutch; sim.lastOwn = !!G.total && G.pos >= G.total - 2; if (opt && opt.sharp) sim.sharp = opt.sharp; sim.begin(G.off);
+  sim.clutch = !!G.clutch; sim.lastOwn = !!G.total && G.pos >= G.total - 2 && !C.v2.preQ4(G); if (opt && opt.sharp) sim.sharp = opt.sharp; sim.begin(G.off);
   return sim;
 }
 C.STYLES = [{ id: 'motion', name: 'Motion', note: 'Pass, cut, screen away. Everyone touches it and the open man shoots.' }, { id: 'pnr', name: 'Pick and roll', note: 'Your go-to man gets a ball screen and makes the read.' },

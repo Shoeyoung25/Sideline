@@ -33,7 +33,7 @@ export function render(enter) {
   if (S.player && S.V !== 'watch') { S.player.stop(); S.player = null; }
   var sc = $('#screen'), hud = $('#hud'), keepY = enter ? 0 : sc.scrollTop; sc.innerHTML = ''; sc.className = ''; hud.innerHTML = ''; closeSheet(true);
   var old = document.querySelector('.foot'); if (old) old.remove();
-  var flip = !!S.G && (S.V === 'def' || (S.V === 'watch' && ui.rep && ui.rep.off !== S.ME)), gymId = gymNow(); B.theme(gymId, flip);
+  var flip = !!S.G && (S.V === 'def' || (S.V === 'watch' && ui.rep && ui.rep.off !== S.ME) || (S.V === 'live' && S.G.off !== S.ME)), gymId = gymNow(); B.theme(gymId, flip);
   (VIEWS[S.V] || VIEWS.home)(sc, hud);
   var ttl = hud.querySelector('.ttl'); if (ttl && !sc.querySelector('h1')) { ttl.setAttribute('role', 'heading'); ttl.setAttribute('aria-level', '1'); } // every screen has one title a screen reader can jump to
   var tip = enter && ui.tip && Date.now() - ui.tip < 2000 && (S.V === 'def' || S.V === 'off') && sc.querySelector('.stage'); if (enter) ui.tip = 0;

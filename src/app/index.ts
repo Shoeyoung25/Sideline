@@ -13,6 +13,7 @@ import './offense';
 import './draw';
 import './defense';
 import './watch';
+import './quarter';
 import './friend';
 import './gamelist';
 import './record';
