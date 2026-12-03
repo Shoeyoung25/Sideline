@@ -32,6 +32,38 @@ The feel baseline (`tests/feel.js`) is still V1's. Re-save it only after Shuyang
 
 No fatigue, by decision.
 
+## Review pass (Dec 3 2026): bugs, contests and shot decisions
+
+Shuyang played the V2 engine and saw players sprint back up the court as a possession began. A sweep of seeded games
+(`tests/transition.js`) found two causes, both in the open floor after a rebound or a steal:
+
+- **Defenders ran back up the floor.** In `updDefTrans` every defender behind the ball was matched to the nearest attacker and sent
+  to a spot 3 ft in front of him, even when that attacker was still standing at the far baseline. A defender who was already back
+  turned around and ran 10 to 25 ft the wrong way (about a third of all pushes). Now nobody guarding a man off the ball goes farther
+  from the basket than the ball (and 30 ft): get back first, then find your man as he comes.
+- **The outlet guard parked in the backcourt.** The guard always ran to a fixed spot near half court to take an outlet pass, but the
+  pass only came from a rebounder who could not handle it, and only if it was open on the first look. Otherwise he stood there for
+  the rest of the break. Now he comes to the ball's side a step ahead of the ball (never back past where he is), keeps asking for it
+  for a second, then runs ahead; a rebounder who can handle it brings it up himself and the guard fills the other lane.
+- Also: a break whose ball handler reached the top of the key with nothing there stood still until the 5 s limit (now it sets up at
+  once); the man dribbling it up ran stride for stride with the rim runner (now he is a step slower, `DRIBV`).
+
+**Contests.** At release, a defender's pressure now comes from where he was a beat before it (`HAND`, 0.2 s: his hand follows his
+body), not from where he started the gather. Before, a closing defender got back 75% of the ground he covered in the whole gather,
+so 9% of jumpers had a man within 3 ft but were scored 5+ ft open (now 1.7%, checked by `tests/engine2.js` as `ghost`). A closeout on
+a catch arrives under control about 0.7 ft farther out (`CLGAP`), not for a man chasing a shooter off a screen. A shooter who sees a
+man flying at him late in his gather may pump fake: the defender flies by (`pumpFake`).
+
+**Shot decisions.** Before he goes up, the man with the ball judges the look he will get at release, not the one in front of him: each
+defender is moved toward where he is running as far as his speed allows (`projDist`). The V1 "stops short of the help and floats one"
+fallback was taking contested 14 to 15 ft long twos early in the clock (long twos were 14% of shots against the NBA's 7.5%); a driver
+that far out now keeps going and looks again a step closer, and early in the clock a contested floater needs a better look. Handlers
+pull up from three a little more (`PU3`, `PU3D`): pull-up threes were 8% of threes (NBA about a third), now 13%.
+
+After the pass (3 seeds x 3000): points per possession 1.19, 3PA share .39 (was .38), 3P% .363, mid-range share .21 (short .19, long .02),
+mid FG% .43, rim FG% .62, transition 14% of trips at 1.29. `tests/engine2.js` now checks the wide-open 3P% band on the expected rate
+(only about 400 wide-open threes per sweep, so the made rate swings by 2 to 3 points with any reshuffle) and prints the made rate.
+
 ## Calibration (tests/engine2.js)
 
 `node tests/engine2.js 3000` plays 3 seeds of 3000 possessions with the switch on and checks each measure against a band

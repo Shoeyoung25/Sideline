@@ -11,7 +11,7 @@ Sim.prototype.move = function (dt) {
   if (H && this.d) this.defs().forEach(function (q) { if (q.mode === 'hedge' && q.modeUntil > t && pd(q, H) < 3.6) hedged = true; });
   for (var i = 0; i < 10; i++) {
     var p = this.P[i], v = (10 + p.r.spd / 99 * 6) * p.sp;
-    if (p.spr) { if (!this.d || !this.d.trans && dist(p.x, p.y, p.tx, p.ty) < 5) p.spr = false; else v = Math.max(v, E.V2.SPR0 + p.r.spd / 99 * E.V2.SPRK); } // V2: the sprint gear, only in the open floor (top speeds about 18 to 24 ft/s)
+    if (p.spr) { if (!this.d || !this.d.trans && dist(p.x, p.y, p.tx, p.ty) < 5) p.spr = false; else v = Math.max(v, E.V2.SPR0 + p.r.spd / 99 * E.V2.SPRK) * (p === H ? E.V2.DRIBV : 1); } // the man dribbling it up is a step slower than the men running the lanes // V2: the sprint gear, only in the open floor (top speeds about 18 to 24 ft/s)
     if (p.stun > 0) { p.stun -= dt; v *= 0.2; }
     if (p === H && hedged) v *= 0.45;
     if (p.scrUntil > t) v = 0;

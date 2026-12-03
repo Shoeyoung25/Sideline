@@ -225,8 +225,8 @@ Sim.prototype.live = function (H) {
   o.liveAt = t + 0.12;
   if (H.dribbled && this.sc > 2.5 && t - (H.catchT || 0) > 0.5 && !(o.endSh >= 0) && !(o.tr && o.tr.shot)) { // the pull-up: a shot maker on the move rises up when the defense gives him room
     var pu = this.shotInfo(H), pbad = (this.need3Now() && pu.type !== 'three') || (this.must2Now() && pu.type === 'three');
-    if (!pbad && pu.type !== 'rim' && pu.d1 >= (this.rv && pu.type === 'short' ? this.puRoom(pu) : this.sc > 6 ? 3.4 : 2.8)) { /* early in the clock a pull-up needs real room: a hand in his face is a bad shot with 15 seconds left */
-      var hab = pu.type === 'three' ? Math.max(0, H.r.three - 80) * 0.008 + 0.04 * bg(H, 'arc') : Math.max(0, (pu.type === 'mid' ? H.r.mid : (H.r.mid + H.r.ins) / 2) - 78) * 0.006 + 0.03 * bg(H, 'smo');
+    if (!pbad && pu.type !== 'rim' && pu.d1 >= (this.rv && pu.type === 'short' ? this.puRoom(pu) : this.rv && pu.type === 'three' ? (this.sc > 6 ? E.V2.PU3D : E.V2.PU3D - 0.4) : this.sc > 6 ? 3.4 : 2.8)) { /* early in the clock a pull-up needs real room: a hand in his face is a bad shot with 15 seconds left */
+      var hab = pu.type === 'three' ? Math.max(0, H.r.three - 80) * 0.008 + 0.04 * bg(H, 'arc') + (this.rv ? E.V2.PU3 * Math.max(0, H.r.three - 76) : 0) : Math.max(0, (pu.type === 'mid' ? H.r.mid : (H.r.mid + H.r.ins) / 2) - 78) * 0.006 + 0.03 * bg(H, 'smo');
       var iqP = Math.min(1, iqQ(H)), early = pu.type !== 'three' ? 0 : this.sc > 12.5 ? 1 : this.sc > 8 ? 0.5 : 0, pbar = 1.0 + 0.08 * (1 - iqP) + (pu.type === 'three' ? early * (0.08 + 0.14 * iqP) : this.sc > 12.5 ? 0.1 : this.sc > 8 ? 0.03 : 0) - selB(o.sel, pu.type) + (H.driving ? 0.04 : 0) - (this.rv && pu.type === 'short' ? E.V2.PU_MID : 0); /* V2: the drive that meets a wall pulls up (the NBA's mid-range) */ /* early in the clock a smart player hunts a better look than a pull-up three: it has to be worth a good possession, not just a shot he likes (the mid pull-up a drop gives is left alone) */
       if (pu.ev + hab * (1 - 0.5 * early) + 0.5 * tend(H, pu.type) * (1 - 0.5 * early) + this.readNoise(shotQ(H)) * 0.4 >= pbar) { if (this.extraPass(H, pu)) return true; o.opt = null; H.driving = false; this.ev(H.name + (pu.type === 'three' ? ' pulls up from three.' : ' stops and pulls up.'), 'play'); this.shoot(H); return true; }
     }
@@ -406,7 +406,8 @@ Sim.prototype.updOffense = function (dt) {
     var hpF = hoop(this.offTeam), drF = pd(H, hpF);
     if (drF > (this.rv ? 6 : 7) && drF < (this.rv ? 15 : 13)) {
       var GF = this.guardOf(H), wallF = this.defs().some(function (q) { return q !== GF && q.stun <= 0.1 && pd(q, hpF) < 5.5 && pd(q, hpF) < drF - 2; });
-      if (wallF || (this.rv && !this.beaten(H))) { H.floatTried = true; /* V2: a driver his man stayed in front of stops and rises too */ var fs = this.shotInfo(H); if (this.rv && this.floater(H, fs)) return; if (this.kickOut(H, fs.ev + 0.05)) return; if (fs.type !== 'rim' && fs.ev + this.readNoise(shotQ(H)) * 0.5 >= 0.66) { H.driving = false; this.ev(H.name + ' stops short of the help and floats one.', 'play'); o.beats = null; this.shoot(H); return; } }
+      var fs = (wallF || (this.rv && !this.beaten(H))) ? this.shotInfo(H) : null; if (fs && this.rv && fs.type === 'mid') fs = null; /* V2: still 14 ft out, that is a long two, not a floater: keep going and look again a step closer */
+      if (fs) { H.floatTried = true; /* V2: a driver his man stayed in front of stops and rises too */ if (this.rv && this.floater(H, fs)) return; if (this.kickOut(H, fs.ev + 0.05)) return; if (fs.type !== 'rim' && fs.ev + this.readNoise(shotQ(H)) * 0.5 >= 0.66 + (this.rv ? (this.sc > 12 ? 0.12 : this.sc > 8 ? 0.06 : 0) : 0)) { /* V2: early in the clock a contested floater is not the shot yet */ H.driving = false; this.ev(H.name + ' stops short of the help and floats one.', 'play'); o.beats = null; this.shoot(H); return; } }
     }
   }
   if (o.beats) { this.runBeats(); return; }
