@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sideline court art</title>
+<style>
+@font-face { font-family: 'Archivo'; src: url('../../fonts/archivo-latin.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; }
+:root { --navy: #0b1531; --chalk: #fffdf8; --go: #ff7a1a; --ink: #14151c; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; background: var(--navy); color: var(--chalk); font-family: 'Archivo', system-ui, sans-serif; overflow: hidden; }
+#wrap { display: flex; flex-direction: column; height: 100%; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#bug { display: flex; align-items: stretch; gap: 0; margin: 8px 10px 6px; border-radius: 10px; overflow: hidden; font-stretch: 78%; font-weight: 800; box-shadow: 0 3px 0 #050914; }
+#bug > * { display: flex; align-items: center; justify-content: center; padding: 6px 9px; }
+#bug .tm { background: var(--chalk); color: var(--ink); gap: 7px; flex: 1; font-size: 14px; }
+#bug .tm.them { background: #1b2552; color: var(--chalk); }
+#bug .tm b { font-size: 21px; font-weight: 900; }
+#bug .mid { background: var(--ink); flex-direction: column; min-width: 58px; font-size: 11px; line-height: 1.1; }
+#bug .mid .q { color: var(--go); }
+#bug .shot { background: var(--go); color: var(--ink); font-size: 19px; font-weight: 900; min-width: 38px; }
+#court { flex: 1; position: relative; min-height: 0; }
+#court canvas { position: absolute; inset: 0; }
+#tray { flex: 1; background: var(--chalk); color: var(--ink); border-radius: 16px 16px 0 0; padding: 10px 14px 12px; min-height: 92px; }
+#tray .call { display: flex; gap: 6px; font-weight: 900; font-stretch: 112%; font-size: 13px; text-transform: uppercase; margin-bottom: 6px; }
+#tray .call span { background: var(--ink); color: var(--chalk); border-radius: 6px; padding: 2px 7px; }
+#tray .call span.us { background: var(--go); color: var(--ink); }
+#feed { font-size: 13px; line-height: 1.35; }
+#feed div { opacity: .55; }
+#feed div:first-child { opacity: 1; font-weight: 800; }
+@media (orientation: landscape) and (max-height: 560px) {
+  #wrap { flex-direction: row; flex-wrap: wrap; }
+  #bug { position: absolute; z-index: 3; left: calc(env(safe-area-inset-left) + 8px); top: 6px; margin: 0; width: calc(58% - 16px); }
+  #court { flex: 0 0 58%; height: 100%; }
+  #tray { flex: 1; border-radius: 16px 0 0 16px; height: 100%; padding-top: 14px; }
+}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="bug"><div class="tm"><span>YOU</span><b class="sc">98</b></div><div class="mid"><span class="q">4TH</span><span>1:12</span></div><div class="tm them"><b>99</b><span>CPU</span></div><div class="shot">24</div></div>
+  <div id="court"></div>
+  <div id="tray"><div class="call"><span class="us">High pick and roll</span><span>vs Drop</span></div><div id="feed"></div></div>
+</div>
+<script src="pixi.min.js"></script>
+<script src="possession.js"></script>
+<script src="court.js"></script>
+</body>
+</html>
