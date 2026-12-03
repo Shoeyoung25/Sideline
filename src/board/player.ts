@@ -1,7 +1,7 @@
 // @ts-nocheck
 /* board.js: the recording player (split from board.js). */
 import { B, BLUE, CHALK, DARK, GO, GREEN, HAND, INK, ORANGE, RED, fit, label, view } from './core';
-var root: any = globalThis;
+var root: any = typeof window !== 'undefined' ? window : globalThis; // window on old Safari, which has no globalThis
 import { S } from './state';
 import { court } from './court';
 import { E } from '@sl/engine';

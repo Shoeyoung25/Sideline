@@ -4,7 +4,7 @@ import { B, BLUE, GO, GREY, INK, PRINT, fit, label } from './core';
 import { drawBeat, states } from './diagrams';
 import { ball, magnet, stroke } from './strokes';
 import { court } from './court';
-var root: any = globalThis;
+var root: any = typeof window !== 'undefined' ? window : globalThis; // window on old Safari, which has no globalThis
 
 // ---------- the drawing tool ----------
 // What the engine runs. Two rules a coach would expect are applied here so nobody has to know them:

@@ -1,2 +1,3 @@
+import { root } from './root';
 import { B } from '@sl/board';
-(globalThis as any).Board = B;
+root.Board = B;

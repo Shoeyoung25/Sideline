@@ -14,7 +14,7 @@ export interface CrashReport { at: number; build: string; msg: string; stack: st
 type Sink = (e: LogEvent | { k: 'crash'; crash: CrashReport }) => void;
 
 const MAX_EVENTS = 400, MAX_CRASH = 10, KEY = 'slx.crash';
-const g = globalThis as any;
+const g: any = typeof window !== 'undefined' ? window : globalThis; // window on old Safari, which has no globalThis
 const start = Date.now();
 const events: LogEvent[] = [];
 const sinks: Sink[] = [];

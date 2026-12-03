@@ -13,7 +13,7 @@
      v      the screens this step lives on. Leaving for home or the lesson list ends the lesson.
    To teach a new control, add a step to the lesson it belongs to (defense steps are in 'defense'). Keep each say short enough
    for a 320px phone (about 200 characters) and write it in the same plain voice as the rest of the app. No em dashes. */
-var root: any = globalThis;
+var root: any = typeof window !== 'undefined' ? window : globalThis; // window on old Safari, which has no globalThis
 import { BB } from '@sl/data';
 
 export function drawn(api) { var p = api.ui.draw; return p && p.beats.some(function (b) { return b.some(function (a) { return a.k !== 'opt'; }); }); }

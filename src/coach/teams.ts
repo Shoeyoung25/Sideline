@@ -3,7 +3,7 @@
 import { C } from './core';
 import { BB } from '@sl/data';
 import { groupOf } from './auction';
-var root: any = globalThis;
+var root: any = typeof window !== 'undefined' ? window : globalThis; // window on old Safari, which has no globalThis
 
 // ---------- real NBA teams ----------
 // A team's five: its two best guards, two best forwards and best big man by overall, from the players in the pool.

@@ -18,7 +18,7 @@ export class SimClient {
 
   constructor(o: SimClientOptions = {}) {
     this.url = o.url || 'sim-worker.js'; this.timeoutMs = o.timeoutMs || 4000;
-    const W = o.Worker || (globalThis as any).Worker;
+    const W = o.Worker || (typeof Worker !== 'undefined' ? Worker : null);
     if (!W) return;
     try {
       this.w = new W(this.url);

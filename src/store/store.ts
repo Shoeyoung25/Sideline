@@ -14,7 +14,7 @@
      sl2.seen.CODE  which replays of friend game CODE were watched
      sl2.setup      last quick-game settings; sl2.fb, sl2.ofree: offense fallback and leash; sl2.fast: replay speed
      sl2.learn      finished lessons; sideline.sound: sound on or off */
-var root: any = globalThis;
+var root: any = typeof window !== 'undefined' ? window : globalThis; // window on old Safari, which has no globalThis
 
 export var VERSION = 1;
 export var LEGACY = ['sideline.ai', 'sideline.err', 'sideline.fast', 'sideline.game', 'sideline.join', 'sideline.len', 'sideline.net', 'sideline.noinstall',

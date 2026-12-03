@@ -3,7 +3,7 @@
    Player stats: 2026-27 NBA per-game numbers (basketball-reference.com, pulled Nov 26 2026).
    Ratings: NBA 2K27 attributes (nba2klab.com, pulled Nov 27 2026) blended with this season's stats. See rate() and finalize().
    Badges: NBA 2K27 badge names and tier requirements, plus this game's own traits. See BDEF. Sources in research/sources.md. */
-var root: any = globalThis;
+var root: any = typeof window !== 'undefined' ? window : globalThis; // window on old Safari, which has no globalThis
 
 export var BB: any = root.BB = root.BB || {};
 

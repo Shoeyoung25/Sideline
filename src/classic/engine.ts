@@ -1,4 +1,5 @@
+import { root } from './root';
 import { E } from '@sl/engine';
 declare var module: any;
-(globalThis as any).BBEngine = E;
+root.BBEngine = E;
 if (typeof module !== 'undefined') module.exports = E;

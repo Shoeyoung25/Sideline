@@ -35,7 +35,7 @@ function fromGlobals(pkgs) {
     name: 'sideline-globals',
     enforce: 'pre',
     resolveId(id) { const pkg = pkgs.find((p) => id === p || id === ALIAS[p]); return pkg ? '\0global:' + pkg : null; },
-    load(id) { if (!id.startsWith('\0global:')) return null; const [name, g] = GLOBALS[id.slice(8)]; return `export var ${name} = globalThis.${g};`; }
+    load(id) { if (!id.startsWith('\0global:')) return null; const [name, g] = GLOBALS[id.slice(8)]; return `export var ${name} = (typeof window !== 'undefined' ? window : globalThis).${g};`; }
   };
 }
 
