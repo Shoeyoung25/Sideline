@@ -64,7 +64,7 @@ async function samples(b) {
       if (Math.abs(r.cv[0] - r.st[0]) > 1 || Math.abs(r.cv[1] - r.st[1]) > 1) fail(`${w}x${h} ${s.k}: canvas ${r.cv} does not fill the stage ${r.st}`);
       if (r.sw > w + 1) fail(`${w}x${h} ${s.k}: page scrolls sideways`);
       const off = await pg.evaluate(() => (window.__courtL ? window.__courtL.num.filter((t) => t.x < -4 || t.x > innerWidth + 4).length : 0));
-      if (off && w < h) fail(`${w}x${h} ${s.k}: ${off} players off screen at the shot`);
+      if (off) fail(`${w}x${h} ${s.k}: ${off} players off screen at the shot`);
       if (s.k === 'three' || w === 320 || w === 844) await (await pg.$('#stage')).screenshot({ path: `${OUT}/${s.k}-${w}x${h}.png` });
     }
     errs.forEach((e) => fail(`${w}x${h} page error: ${e}`));

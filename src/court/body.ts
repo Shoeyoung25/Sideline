@@ -93,7 +93,7 @@ export function drawBody(g: Graphics, cam: Camera, b: Body, J: Joints, kit: Kit,
     let cx = 0, cy = 0; for (const p of trunk) { cx += p[0]; cy += p[1]; } cx /= trunk.length; cy /= trunk.length;
     const half = trunk.filter((p) => (p[0] - cx) + (p[1] - cy) > -1.5); if (half.length > 3) g.poly(flat(hull(half.concat([[cx, cy]])))).fill({ color: kit.shade, alpha: 0.5 });
     const neck: V3 = [shC[0] + F[0] * 0.08 * K, shC[1] + F[1] * 0.08 * K, J.shZ], nr: P2[] = []; ring(neck, 0.2, 0.24, 12, nr);
-    g.poly(flat(nr)).stroke({ width: Math.max(0.9, 0.1 * P(neck).s * K), color: kit.trim, alpha: 0.95 });
+    g.poly(flat(nr)).stroke({ width: Math.max(0.7, 0.07 * P(neck).s * K), color: kit.shade, alpha: 0.9 }); // a quiet collar: an orange ring there would read as the ball
     for (let k = 0; k < 2; k++) { const ar: P2[] = []; ring([J.sh[k][0], J.sh[k][1], J.shZ - 0.28], 0.28, 0.12, 10, ar); g.poly(flat(ar)).stroke({ width: Math.max(0.7, 0.07 * chestQ.s * K), color: kit.trim, alpha: 0.8 }); }
   });
   // neck and head, with hair (a cap seen from above) and ears

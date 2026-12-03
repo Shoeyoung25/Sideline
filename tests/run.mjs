@@ -28,7 +28,7 @@ const SLOW = [
   ['reads', node('tests/reads.js')], ['open man', node('tests/openman.js')], ['openness', node('tests/openness.js')],
   ['browser: saved games', web('tests/games.js')], ['browser: lessons', web('tests/learn.js')], ['browser: motion', web('tests/motion.js')],
   ['browser: native', web('tests/native.js')], ['browser: defense court', web('tests/defcourt.js')], ['browser: editor', web('tests/editor.js')],
-  ['browser: visual', web('tests/visual.js')]
+  ['browser: visual', web('tests/visual.js')], ['browser: V2 court', web('tests/court.js')]
 ];
 let failed = [];
 for (const [name, [cmd, args]] of all ? QUICK.concat(SLOW) : QUICK) {

@@ -44,7 +44,7 @@ export class Camera {
       const place = () => { const hw = w / s / 2, hh = h / s / 2; x = hw * 2 >= 52.5 ? 0 : Math.max(-26.25 + hw, Math.min(26.25 - hw, (b.x0 + b.x1) / 2)); y = Math.max(TOP + hh, Math.min(opts.depth + 0.5 - hh, (b.y0 + b.y1) / 2)); };
       place();
       // never at the cost of the floor: all ten stay in the picture (a coach reads the whole play)
-      if (opts.all) { const m = 2.6; for (const p of opts.all) { s = Math.min(s, w / (2 * (Math.abs(p.x - x) + m)), h / (2 * (Math.abs(p.y - y) + m))); } s = Math.max(base, s); place(); }
+      if (opts.all) for (let it = 0; it < 3; it++) { const m = 2.6; for (const p of opts.all) { s = Math.min(s, w / (2 * (Math.abs(p.x - x) + m)), h / (2 * (Math.abs(p.y - y) + m))); } s = Math.max(base, s); place(); }
     }
     this.base = base; this.tgt.x = x; this.tgt.y = y; this.tgt.f = s * this.cz;
   }
