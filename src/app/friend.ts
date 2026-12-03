@@ -132,14 +132,15 @@ export function openSeal(d) {
     if (S.net.code !== code) { opening = ''; return; }
     var acct = OL.account();
     if (!sec && acct.state === 'unavailable' && acct.why === 'offline') { opening = ''; return; } // the private copy may be on the server: try again when back online
-    if (!sec || sec.stage !== st || sec.seat !== S.ME) { opening = ''; ui.recall = key; S.net.pend = S.net.pend.map(function (x, i) { return i === S.ME ? null : x; }); render();
+    var cur = S.net.doc && S.net.doc.pend && OL.needsOpening(S.net.doc.pend, S.ME) ? S.net.doc.pend : d.pend;
+    if (!sec || sec.stage !== st || sec.seat !== S.ME || !OL.open(cur, S.ME, sec, OL.roomKey(code), st)) { opening = ''; ui.recall = key; S.net.pend = S.net.pend.map(function (x, i) { return i === S.ME ? null : x; }); render();
       sheet(h('h2', { text: 'Make your call again' }), h('p', { text: 'Your last call was not saved on this phone, so it cannot be opened. Make it again. The other coach will see that you did.' }), h('div', { style: 'margin-top:14px' }, btn('OK', function () { closeSheet(); }, '.go'))); return; }
     netAct(function (x) {
       if (x.v !== DOCV_SEALED || stageOf(x.G) !== st || !OL.needsOpening(x.pend, S.ME)) return false;
       var r = OL.open(x.pend, S.ME, sec, OL.roomKey(code), st); if (!r) return false;
       if (x.G.phase === 'auction') bidsIn(x, [r.moves[0].b, r.moves[1].b]); else plansIn(x, r.moves, r.seed);
     });
-    setTimeout(function () { if (opening === key) opening = ''; }, 4000); // a failed write can try again on the next update
+    setTimeout(function () { if (opening !== key) return; opening = ''; var nd = S.net.doc; if (S.net.code === code && nd && nd.v === DOCV_SEALED && stageOf(nd.G) === st && OL.needsOpening(nd.pend, S.ME)) openSeal(nd); }, 4000); // the write did not go through (busy, offline): try again
   }).catch(function () { opening = ''; });
 }
 // Which seat the signed-in account holds in a game, or null (no account, not seated, or slow: then it opens as before).

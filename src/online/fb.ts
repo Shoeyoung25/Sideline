@@ -13,7 +13,7 @@ let emuDb = false, emuAuth = false;
 
 export function fbApp(): any {
   const fb = w().firebase; if (!fb || typeof fb.initializeApp !== 'function') return null;
-  try { return fb.apps && fb.apps.length ? fb.apps[0] : fb.initializeApp(FB); } catch (e) { return null; }
+  try { if (!(fb.apps && fb.apps.length)) fb.initializeApp(FB); return (fb.apps && fb.apps[0]) || null; } catch (e) { return null; }
 }
 export function fbDb(): any {
   const fb = w().firebase; if (!fb || typeof fb.database !== 'function' || !fbApp()) return null;
