@@ -24,7 +24,8 @@
       "@sl/contract": ["src/contract/index.ts"],
       "@sl/sim": ["src/sim/index.ts"],
       "@sl/telemetry": ["src/telemetry/index.ts"],
-      "@sl/court": ["src/court/index.ts"]
+      "@sl/court": ["src/court/index.ts"],
+      "@sl/online": ["src/online/index.ts"]
     }
   },
   "include": ["src"]

@@ -16,6 +16,7 @@ import './watch';
 import './quarter';
 import './friend';
 import './gamelist';
+import './record';
 import { boot } from './start';
 import { bootEngine } from './engine2';
 import { bootNative } from './native';

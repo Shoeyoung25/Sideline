@@ -5,10 +5,77 @@
     "rooms": {
       ".indexOn": ["t"],
       "$room": {
-        ".read": "$room.matches(/^t-[a-z0-9]{4,8}$/)",
-        ".write": "$room.matches(/^t-[a-z0-9]{4,8}$/) && newData.child('g').exists()",
-        "g": { ".validate": "newData.isString() && newData.val().length < 900000 && newData.val().beginsWith('{\"v\":')" },
-        "t": { ".validate": "newData.isNumber() && newData.val() <= now" },
+        "g": {
+          ".read": "$room.matches(/^t-[a-z0-9]{4,8}$/)",
+          ".write": "$room.matches(/^t-[a-z0-9]{4,8}$/) && newData.exists()",
+          ".validate": "newData.isString() && newData.val().length < 900000 && newData.val().beginsWith('{\"v\":')"
+        },
+        "t": {
+          ".read": "$room.matches(/^t-[a-z0-9]{4,8}$/)",
+          ".write": "$room.matches(/^t-[a-z0-9]{4,8}$/) && newData.exists() && (data.parent().child('g').exists() || newData.parent().child('g').exists())",
+          ".validate": "newData.isNumber() && newData.val() <= now"
+        },
+        "p": {
+          ".read": "$room.matches(/^t-[a-z0-9]{4,8}$/)",
+          "$seat": {
+            ".write": "auth != null && !data.exists() && newData.val() === auth.uid && data.parent().parent().child('g').exists() && (($seat === '0' && newData.parent().child('1').val() !== auth.uid) || ($seat === '1' && newData.parent().child('0').val() !== auth.uid))",
+            ".validate": "newData.isString()"
+          }
+        },
+        "c": {
+          "$stage": {
+            ".validate": "$stage.matches(/^[ap][0-9]{1,3}$/)",
+            "$seat": {
+              ".read": "auth != null && (root.child('rooms').child($room).child('p').child($seat).val() === auth.uid || ($seat === '0' && root.child('rooms').child($room).child('p/1').val() === auth.uid && data.parent().child('1').exists()) || ($seat === '1' && root.child('rooms').child($room).child('p/0').val() === auth.uid && data.parent().child('0').exists()))",
+              ".write": "auth != null && !data.exists() && newData.exists() && root.child('rooms').child($room).child('p').child($seat).val() === auth.uid",
+              ".validate": "($seat === '0' || $seat === '1') && newData.hasChildren(['m', 'k'])",
+              "m": { ".validate": "newData.isString() && newData.val().length <= 20000" },
+              "k": { ".validate": "newData.isString() && newData.val().length <= 64" },
+              "$other": { ".validate": false }
+            }
+          }
+        },
+        "f": {
+          ".read": "$room.matches(/^t-[a-z0-9]{4,8}$/)",
+          "$seat": {
+            ".write": "auth != null && !data.exists() && newData.exists() && root.child('rooms').child($room).child('p').child($seat).val() === auth.uid",
+            ".validate": "($seat === '0' || $seat === '1') && newData.hasChildren(['s0', 's1', 'lo', 'at'])",
+            "s0": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 1000" },
+            "s1": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 1000" },
+            "lo": { ".validate": "newData.val() === -1 || newData.val() === 0 || newData.val() === 1" },
+            "at": { ".validate": "newData.isNumber() && newData.val() <= now" },
+            "$other": { ".validate": false }
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    },
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && !newData.exists()",
+        "p": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.uid === $uid && newData.exists()",
+          ".validate": "newData.hasChildren(['n', 't'])",
+          "n": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20" },
+          "t": { ".validate": "newData.isNumber() && newData.val() <= now" },
+          "$other": { ".validate": false }
+        },
+        "g": {
+          "$entry": {
+            ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists()",
+            ".validate": "newData.hasChildren(['r', 'o', 'a', 'b', 'e', 'at']) && newData.child('r').isString() && newData.child('r').val().matches(/^t-[a-z0-9]{4,8}$/) && $entry.beginsWith(newData.child('r').val() + '_') && root.child('rooms').child(newData.child('r').val()).child('f/0').exists() && root.child('rooms').child(newData.child('r').val()).child('f/0/s0').val() === root.child('rooms').child(newData.child('r').val()).child('f/1/s0').val() && root.child('rooms').child(newData.child('r').val()).child('f/0/s1').val() === root.child('rooms').child(newData.child('r').val()).child('f/1/s1').val() && root.child('rooms').child(newData.child('r').val()).child('f/0/lo').val() === root.child('rooms').child(newData.child('r').val()).child('f/1/lo').val() && ((root.child('rooms').child(newData.child('r').val()).child('p/0').val() === $uid && newData.child('o').val() === root.child('rooms').child(newData.child('r').val()).child('p/1').val() && newData.child('a').val() === root.child('rooms').child(newData.child('r').val()).child('f/0/s0').val() && newData.child('b').val() === root.child('rooms').child(newData.child('r').val()).child('f/0/s1').val() && ((root.child('rooms').child(newData.child('r').val()).child('f/0/lo').val() === -1 && newData.child('e').val() === 0) || (root.child('rooms').child(newData.child('r').val()).child('f/0/lo').val() === 0 && newData.child('e').val() === 1) || (root.child('rooms').child(newData.child('r').val()).child('f/0/lo').val() === 1 && newData.child('e').val() === 2))) || (root.child('rooms').child(newData.child('r').val()).child('p/1').val() === $uid && newData.child('o').val() === root.child('rooms').child(newData.child('r').val()).child('p/0').val() && newData.child('a').val() === root.child('rooms').child(newData.child('r').val()).child('f/0/s1').val() && newData.child('b').val() === root.child('rooms').child(newData.child('r').val()).child('f/0/s0').val() && ((root.child('rooms').child(newData.child('r').val()).child('f/0/lo').val() === -1 && newData.child('e').val() === 0) || (root.child('rooms').child(newData.child('r').val()).child('f/0/lo').val() === 1 && newData.child('e').val() === 1) || (root.child('rooms').child(newData.child('r').val()).child('f/0/lo').val() === 0 && newData.child('e').val() === 2))))",
+            "r": { ".validate": "newData.isString()" },
+            "o": { ".validate": "newData.isString()" },
+            "n": { ".validate": "newData.isString() && newData.val().length <= 20" },
+            "a": { ".validate": "newData.isNumber()" },
+            "b": { ".validate": "newData.isNumber()" },
+            "e": { ".validate": "newData.isNumber()" },
+            "at": { ".validate": "newData.isNumber() && newData.val() <= now" },
+            "$other": { ".validate": false }
+          }
+        },
         "$other": { ".validate": false }
       }
     }

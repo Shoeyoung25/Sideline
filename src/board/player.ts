@@ -104,7 +104,7 @@ B.player = function (cv, rec, meta, cb) {
   var api = {
     start: function () { stopped = false; done = false; ended = false; fx = []; btrail = []; lastHolder = -2; cam.on = 0; cam.z = 1; t = -0.6; logAt = 0; trail = []; last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); },
     stop: function () { stopped = true; cancelAnimationFrame(raf); }, speed: function (v) { speed = v; },
-    skip: function () { t = (n + 9) / FPS; ended = true; endAt = tReal - 1; btrail = []; shotFrom = null; cam.on = 0; cam.z = 1; fx = []; while (logAt < rec.log.length) { if (cb.log) cb.log(rec.log[logAt][1], rec.log[logAt][2]); logAt++; } draw(); if (!done) { done = true; stopped = true; cancelAnimationFrame(raf); if (cb.done) cb.done(); } },
+    skip: function () { t = (n + 9) / FPS; ended = true; endAt = tReal - 1; btrail = []; shotFrom = null; shotSeen = -1; cam.on = 0; cam.z = 1; fx = []; while (logAt < rec.log.length) { if (cb.log) cb.log(rec.log[logAt][1], rec.log[logAt][2]); logAt++; } draw(); if (!done) { done = true; stopped = true; cancelAnimationFrame(raf); if (cb.done) cb.done(); } },
     still: function () { draw(); }
   };
   return api;
