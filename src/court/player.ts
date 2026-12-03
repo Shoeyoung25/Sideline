@@ -157,7 +157,15 @@ export function courtPlayer(host: HTMLElement, data: CourtData, meta: CourtMeta,
       const o = sh.open, word = sh.result === 'blocked' ? 'BLOCKED' : o >= 85 ? 'WIDE OPEN' : o >= 55 ? 'OPEN' : o >= 30 ? 'CONTESTED' : 'SMOTHERED', col = sh.result === 'blocked' || o < 55 ? LOOK.tight : LOOK.open;
       const q = cam.project(sh.x, sh.y, 0); L.stickT.text = word; L.stickT.style.fontSize = Math.max(11, Math.min(14, q.s * 1.4));
       const w = L.stickT.width + 14, h = L.stickT.height + 6, age = Math.min(1, (tt - sh.t0 + 0.05) / 0.18), sc = calm ? 1 : 0.7 + 0.3 * Math.min(1, age * 1.4) + (age < 1 ? 0.08 * Math.sin(age * Math.PI) : 0);
-      let x = q.x, y = q.y + 3.4 * q.s; if (y + h / 2 > Hh - 4) y = q.y - 3.6 * q.s; x = Math.max(w / 2 + 4, Math.min(W - w / 2 - 4, x));
+      // beside the shooter where it covers the fewest bodies (below, then above, then the side away from the edge)
+      const pts = bodies.map((b) => cam.project(b.x, b.y, b.H * 0.6)), rimQ = cam.project(RIM.x, RIM.y, RIM.z), cands = [[0, 3.4], [0, -3.6], [-1, 0], [1, 0], [0, 5.2]];
+      let x = q.x, y = q.y, best = 1e9;
+      for (const c of cands) {
+        let cx = c[0] ? q.x + c[0] * (w / 2 + 2.2 * q.s) : q.x, cy = q.y + c[1] * q.s; cx = Math.max(w / 2 + 4, Math.min(W - w / 2 - 4, cx)); cy = Math.max(h / 2 + 4, Math.min(Hh - h / 2 - 4, cy));
+        let cost = 0; for (let i = 0; i < 10; i++) { const dx = Math.max(0, Math.abs(pts[i].x - cx) - w / 2), dy = Math.max(0, Math.abs(pts[i].y - cy) - h / 2), r = 2.3 * q.s; if (dx < r && dy < r) cost += i === sh.shooter ? 3 : 1; }
+        if (Math.max(0, Math.abs(rimQ.x - cx) - w / 2) < rimQ.s * 1.2 && Math.max(0, Math.abs(rimQ.y - cy) - h / 2) < rimQ.s * 1.2) cost += 2; // never over the rim
+        cost += Math.abs(cx - q.x) / W * 0.5; if (cost < best) { best = cost; x = cx; y = cy; }
+      }
       sk.roundRect(x - w / 2 * sc, y - h / 2 * sc + 2, w * sc, h * sc, 6).fill(LOOK.navy); sk.roundRect(x - w / 2 * sc, y - h / 2 * sc, w * sc, h * sc, 6).fill(col).stroke({ width: 1.5, color: LOOK.navy });
       L.stickT.visible = true; L.stickT.x = x; L.stickT.y = y; L.stickT.scale.set(sc);
     }
