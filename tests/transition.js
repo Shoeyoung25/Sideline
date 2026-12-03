@@ -17,7 +17,7 @@ function sweep(seed) {
       const sim = new E.Sim([G.teams[0].map(C.P), G.teams[1].map(C.P)], 1000 + n); sim.score = G.score.slice(); sim.begin(off); sim.chain = G.chain || null; sim.use = C.v2.usage(G, off);
       sim.startPossession(off, C.offPlan(ai.play, G, false, ai.fb), C.defPlan(call, G.teams[def]));
       const kind = sim.startKind === 'push' ? 'push' : 'set', hp = E.hoop(off), d = (p) => Math.hypot(p.x - hp.x, p.y - hp.y), d0 = sim.P.map(d), worst = sim.P.map(() => 0); res[kind]++;
-      let g = 0; while (!sim.done && g++ < 4000 && sim.t < 3 && !sim.st.shots.length && !sim.ball.fly) { sim.step(1 / 30); sim.P.forEach((p, i) => { worst[i] = Math.max(worst[i], d(p) - d0[i]); }); }
+      let g = 0; while (!sim.done && g++ < 4000 && sim.t < 3 && !sim.st.shots.length && !(sim.ball.fly && sim.ball.fly.type === 'shot') && !sim.gath) { sim.step(1 / 30); sim.P.forEach((p, i) => { worst[i] = Math.max(worst[i], d(p) - d0[i]); }); }
       if (kind === 'push') ['off', 'def'].forEach((side) => { const tm = side === 'off' ? off : def, i = worst.findIndex((w, j) => w >= 6 && sim.P[j].team === tm); if (i >= 0) { res.bad[side]++; if (res.ex.length < 4) res.ex.push({ trip: n, side, player: sim.P[i].name, ft: +worst[i].toFixed(1) }); } });
       while (!sim.done && g++ < 4000) sim.step(1 / 30); if (!sim.done) sim.finish('to', 0, true);
       G.chain = sim.chainOut();

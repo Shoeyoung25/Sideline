@@ -23,7 +23,7 @@ The feel baseline (`tests/feel.js`) is still V1's. Re-save it only after Shuyang
 | Rebounds | one offensive rebound rate | by shot distance: misses at the rim come back far more than long twos; long threes bounce long | `orbK` |
 | Fouls | one foul rate | by zone: rim about 20% of shots, short 10%, long two 6%, three 1% | `foulZone` |
 | Shot diet | mid-range share .12 | about .21: short pull-ups and floaters when the help is late, long twos still discouraged | `puRoom`, `floater`, shooting.ts `short` type |
-| Transition | every trip starts set | a defensive rebound or steal can start a push: outlet, lanes, a rim runner and a trailer, early offense or a numbers drive; the defense sprints back and matches up | `chainOut`, `chainStart`, `updTrans`, `transRead`, `updDefTrans` |
+| Transition | every trip starts set | in the live 4th quarter only (Shuyang, Dec 3 2026: every other trip starts with a half-court inbound that cannot be stolen), a defensive rebound or steal can start a push: outlet, lanes, a rim runner and a trailer, early offense or a numbers drive; the defense sprints back and matches up | `chainOut`, `chainStart`, `updTrans`, `transRead`, `updDefTrans` |
 | Off-ball screens | 1.27 points per play | about 1.13 (NBA about 0.97 to 1.0): less stun, a moving catch costs, no rhythm bonus coming off a screen | defense.ts `applyScreen`, shooting.ts |
 | Usage | every player equal | a player who has taken many of his team's shots in the game is read and shoots a little worse | `C.v2.usage`, shooting.ts |
 | Coverages | nine looks | plus Ice (send him sideline, the big waits) and At the level | defense.ts, `src/coach/v2.ts` |
