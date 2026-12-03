@@ -4,3 +4,4 @@ native/www/
 .shots/
 tests/court/samples.js
 proto/replay/all-shots.json
+tests/court/many.js

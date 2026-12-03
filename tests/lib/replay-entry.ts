@@ -2,4 +2,5 @@
 export { runPossession } from '@sl/sim';
 export { C } from '@sl/coach';
 export { plan, shotInput, pickReplay, replayHook, timeline } from '../../src/court/replay/index';
-export { cast } from '../../src/court/replay/scene';
+export { cast, cameraPath, hudKeep, hudBand, hudSize } from '../../src/court/replay/scene';
+export { labelsFor } from '../../src/court/replay/index';

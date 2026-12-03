@@ -59,6 +59,33 @@ for (const inp of inputs) {
   }
   if (p.make !== (p.shown === 'swish' || p.shown === 'rim-in')) bad('make/miss shown wrong', seed, p.shown);
 }
+// the caption (SLOW-MO, who and how, the result) never covers the shooter, the defender, the ball or the rim, on every phone
+// size's stage: the camera keeps the action below it (text widths estimated a bit wider than real)
+{
+  const STAGES = [[320, 568], [360, 640], [375, 667], [360, 780], [390, 844], [412, 915], [430, 932], [768, 1024], [844, 390]].map(([w, h]) => { if (w > h && h < 560) return [Math.round(w * 0.58), h]; const d = Math.min(50, Math.max(30, (h - 170) / (w / 53) - 3)); return [w, Math.round(w / 53 * (d + 4))]; });
+  const measure = (font, text) => text.length * parseFloat(font.split(' ')[1]) * 0.64;
+  let frames = 0, covered = 0, before = 0; const eg = [], glide = [0, 0], sizeSum = [0, 0];
+  const hits = (r, keep) => { for (let k = 0; k < keep.length; k += 4) if (Math.min(r[2], keep[k + 2]) > Math.max(r[0], keep[k]) && Math.min(r[3], keep[k + 3]) > Math.max(r[1], keep[k + 1])) return true; return false; };
+  for (const inp of inputs.filter((_, k) => k % 3 === 0)) {
+    const p = R.plan(inp), tl = R.timeline(p), L = R.labelsFor(p, inp.flight);
+    for (const [W, H] of STAGES) {
+      const z = R.hudSize(W, L, measure), band = R.hudBand(W, L, measure), cam = R.cameraPath(p, tl, W, H, band), old = R.cameraPath(p, tl, W, H), r = [z.pad, z.pad, z.pad + z.w, z.pad + z.h];
+      let pc = null, po = null;
+      for (let tau = 0; tau <= tl.len; tau += 1 / 30) {
+        const s = tl.sOf(tau), cm = cam(tau), om = old(tau); frames++;
+        if (pc) { glide[1] = Math.max(glide[1], Math.abs(cm.cz - pc.cz) * cm.k + Math.abs(Math.log(cm.k / pc.k)) * H); glide[0] = Math.max(glide[0], Math.abs(om.cz - po.cz) * om.k + Math.abs(Math.log(om.k / po.k)) * H); }
+        pc = cm; po = om; sizeSum[0] += om.k; sizeSum[1] += cm.k;
+        if (hits(r, R.hudKeep(p, s, { cu: om.cu, cz: om.cz, k: om.k, W, H, dpr: 1 }))) before++;
+        if (hits(r, R.hudKeep(p, s, { cu: cm.cu, cz: cm.cz, k: cm.k, W, H, dpr: 1 }))) { covered++; if (eg.length < 3) eg.push(inp.seed + ' ' + W + 'x' + H + ' at ' + tau.toFixed(2) + 's'); }
+      }
+    }
+  }
+  console.log('replay caption: ' + frames + ' frames on 9 stage sizes; it covered a player, the ball or the rim on ' + before + ' with the old framing, ' + covered + ' now');
+  console.log('  camera: biggest move in one frame ' + glide[1].toFixed(0) + ' px (' + glide[0].toFixed(0) + ' without the caption band), players drawn at ' + Math.round(sizeSum[1] / sizeSum[0] * 100) + '% of the size on average');
+  if (glide[1] > glide[0] + 6) { fails['camera jumps to clear the caption'] = 1; ex['camera jumps to clear the caption'] = [glide.map((v) => v.toFixed(0)).join(' vs ')]; }
+  if (sizeSum[1] / sizeSum[0] < 0.9) { fails['players drawn too small to clear the caption'] = 1; ex['players drawn too small to clear the caption'] = [(sizeSum[1] / sizeSum[0]).toFixed(2)]; }
+  if (covered) { fails['caption covers a player, the ball or the rim'] = covered; ex['caption covers a player, the ball or the rim'] = eg; }
+}
 let picks = 0; for (const r of recs) if (R.pickReplay(r.rec, { score: [r.i % 9, r.i % 6], possLeft: 9, sinceLast: 9 })) picks++;
 console.log('replay: ' + n + ' real shots from ' + recs.length + ' possessions checked frame by frame; slow-mo picked on ' + picks + ' of ' + recs.length + ' possessions (' + Math.round(picks / recs.length * 100) + '%)');
 let total = 0; for (const k in fails) { total += fails[k]; console.log('FAIL', String(fails[k]).padStart(5), k, '  e.g.', ex[k].join(' | ')); }
