@@ -4,7 +4,7 @@
    ?style=ink|broadcast|token  ?freeze=<seconds>  ?replay=<seconds into replay>  ?still=1 (no loop) */
 (function () {
   'use strict';
-  var Q = new URLSearchParams(location.search), STYLE = Q.get('style') || location.hash.slice(1) || 'ink', CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var Q = new URLSearchParams(location.search), STYLE = Q.get('style') || location.hash.slice(1) || 'ink', HD = STYLE === 'hd', BC = STYLE === 'broadcast' || HD, CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var D = window.POSS, FPS = 15, NF = D.half.length, HOOP = [0, 5.25, 10];
   var DUR = (NF - 1) / FPS, T0 = 0.75; // skip the inbound walk-up
   var NAV = 0x14151c, CHALK = 0xfffdf8, GO = 0xff7a1a, HI = 0xffd23f;
@@ -12,7 +12,7 @@
     ink: { floor: 0xcf9354, floor2: 0xc4874a, key: 0x24418c, arc: 0xc08043, out: 0x101a3a, line: 0xfffdf8, mine: 0xfffdf8, mineTrim: 0xff7a1a, theirs: 0x1b2552, theirsTrim: 0x8fb3ff, limb: 0x9b7157, leg: 0x6e4e3b, outline: 0x14151c },
     broadcast: { floor: 0xd59a5c, floor2: 0xc98c50, key: 0x1d3a86, arc: 0xc68a4f, out: 0x0c1430, line: 0xfffdf8, mine: 0xf4f1ea, mineTrim: 0xff7a1a, theirs: 0x1a2350, theirsTrim: 0x6f8fe0, limb: 0x936a52, leg: 0x6a4b39, outline: 0x0b0d14 },
     token: { floor: 0x1e2f5e, floor2: 0x1a2a55, key: 0x253a78, arc: 0x213467, out: 0x0b1531, line: 0xdfe6ff, mine: 0xfffdf8, mineTrim: 0xff7a1a, theirs: 0x0b0f1c, theirsTrim: 0x9aa9d6, limb: 0x6d7aa3, leg: 0x4d5a85, outline: 0x060914 }
-  }[STYLE];
+  }[HD ? 'broadcast' : STYLE];
 
   // ---------------- 1. the possession, resampled to 60 Hz with facing, gait and action state ----------------
   function fr(k) { return D.half[Math.max(0, Math.min(NF - 1, k))]; }
@@ -103,7 +103,7 @@
       want.tgt = [sh0[0] * 0.42 + HOOP[0] * 0.58, sh0[1] * 0.42 + HOOP[1] * 0.58, 6.5];
       var dd = Math.hypot(want.tgt[0] - want.pos[0], want.tgt[1] - want.pos[1], want.tgt[2] - want.pos[2]); want.f = (sideways ? h * 1.15 : w * 1.25) * dd / 24;
       want.cx = w / 2; want.cy = h * 0.52;
-    } else if (STYLE === 'broadcast') {
+    } else if (BC) {
       var b = s.b, foc = [b[0] * 0.35, Math.max(8, Math.min(24, b[1] * 0.55 + 6)), 0];
       if (sideways) { want.pos = [foc[0] - 2, 64, 36]; want.tgt = [foc[0] * 0.7, foc[1] - 1, 0]; want.f = h * 2.6; }
       else { want.pos = [foc[0] * 0.5, 66, 42]; want.tgt = [foc[0] * 0.6, foc[1] - 2, 0]; want.f = w * 2.35; }
@@ -231,6 +231,72 @@
       });
     });
   }
+
+  // ---------------- 6b. high-detail bodies: solid shapes from any angle ----------------
+  // Each part is a set of 3D points; its silhouette is the convex hull of their projections, so a torso, a shoe or a
+  // head looks solid from the TV camera, from above and in the replay alike. Limbs are tapered capsules with a shaded side.
+  function hull(pts) { pts.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }); function cr2(o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); } var lo = [], up = [], i; for (i = 0; i < pts.length; i++) { while (lo.length >= 2 && cr2(lo[lo.length - 2], lo[lo.length - 1], pts[i]) <= 0) lo.pop(); lo.push(pts[i]); } for (i = pts.length - 1; i >= 0; i--) { while (up.length >= 2 && cr2(up[up.length - 2], up[up.length - 1], pts[i]) <= 0) up.pop(); up.push(pts[i]); } up.pop(); lo.pop(); return lo.concat(up); }
+  function flat(h) { var a = []; h.forEach(function (p) { a.push(p[0], p[1]); }); return a; }
+  function ringPts(c, F, S, a, b, n, out) { for (var k = 0; k < n; k++) { var t = k / n * Math.PI * 2, q = P3([c[0] + F[0] * Math.cos(t) * a + S[0] * Math.sin(t) * b, c[1] + F[1] * Math.cos(t) * a + S[1] * Math.sin(t) * b, c[2]]); out.push([q[0], q[1]]); } return out; }
+  function capPts(A, B, ra, rb) { var a = P3(A), b = P3(B), out = [], k, R1 = ra * a[2], R2 = rb * b[2]; for (k = 0; k < 10; k++) { var t = k / 10 * Math.PI * 2; out.push([a[0] + Math.cos(t) * R1, a[1] + Math.sin(t) * R1]); out.push([b[0] + Math.cos(t) * R2, b[1] + Math.sin(t) * R2]); } return { h: hull(out), a: a, b: b, R1: R1, R2: R2 }; }
+  function lerp3(a, b, u) { return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]; }
+  function shadeHex(c, f) { var r = (c >> 16) & 255, g2 = (c >> 8) & 255, b = c & 255; return (Math.min(255, Math.round(r * f)) << 16) | (Math.min(255, Math.round(g2 * f)) << 8) | Math.min(255, Math.round(b * f)); }
+  var HAIR = [0, 1, 2, 3, 4, 1, 0, 3, 2, 4]; // placeholder variety: short, buzz, high top, headband, longer
+  function drawPlayerHD(g, pl, i, J) {
+    var mine = i < 5, H = pl.H, build = Math.max(0.9, Math.min(1.18, D.players[i].wt / 225)), F = J.F, S = J.S, parts = [];
+    var jer = mine ? 0xf6f3ec : 0x1c2758, jerD = mine ? 0xcfc9bd : 0x111938, trim = mine ? GO : 0x7f9cf0, skin = LOOK.limb, skinD = shadeHex(LOOK.limb, 0.72), skinL = shadeHex(LOOK.limb, 1.22), sock = mine ? 0xffffff : 0x0d1020, shoe = mine ? 0xf2f2f2 : 0x14161f, sole = mine ? GO : 0x7f9cf0;
+    function add(d, draw) { parts.push({ d: d, draw: draw }); }
+    function limb(A, B, ra, rb, col, colD) { var c = capPts(A, B, ra, rb); add((c.a[3] + c.b[3]) / 2, function (pass) { if (!pass) { g.poly(flat(c.h)).stroke({ width: 2, color: LOOK.outline, join: 'round' }); return; } g.poly(flat(c.h)).fill(col); var dx = c.b[0] - c.a[0], dy = c.b[1] - c.a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l; if (nx < 0) { nx = -nx; ny = -ny; } var sh = capPts([0, 0, 0], [0, 0, 0], 0, 0); var o = []; for (var k = 0; k < 10; k++) { var t = k / 10 * Math.PI * 2; o.push([c.a[0] + nx * c.R1 * 0.38 + Math.cos(t) * c.R1 * 0.62, c.a[1] + ny * c.R1 * 0.38 + Math.sin(t) * c.R1 * 0.62]); o.push([c.b[0] + nx * c.R2 * 0.38 + Math.cos(t) * c.R2 * 0.62, c.b[1] + ny * c.R2 * 0.38 + Math.sin(t) * c.R2 * 0.62]); } g.poly(flat(hull(o))).fill({ color: colD, alpha: 0.85 }); g.moveTo(c.a[0] - nx * c.R1 * 0.5, c.a[1] - ny * c.R1 * 0.5).lineTo(c.b[0] - nx * c.R2 * 0.5, c.b[1] - ny * c.R2 * 0.5).stroke({ width: Math.max(0.8, Math.min(c.R1, c.R2) * 0.35), color: skinL, alpha: 0.45, cap: 'round' }); }); }
+    var lean = [J.sh[0][0] + J.sh[1][0] - J.hips[0][0] - J.hips[1][0], J.sh[0][1] + J.sh[1][1] - J.hips[0][1] - J.hips[1][1]];
+    var hipC = lerp3(J.hips[0], J.hips[1], 0.5), shC = lerp3(J.sh[0], J.sh[1], 0.5), shW = J.shW;
+    for (var sd = 0; sd < 2; sd++) {
+      var hip = J.hips[sd], knee = J.knees[sd], foot = J.feet[sd], ank = [foot[0] - F[0] * 0.05, foot[1] - F[1] * 0.05, foot[2] + 0.28], calf = lerp3(knee, ank, 0.35);
+      limb(hip, knee, 0.3 * build, 0.22 * build, skin, skinD);
+      limb(knee, calf, 0.21 * build, 0.235 * build, skin, skinD);
+      limb(calf, ank, 0.22 * build, 0.13, skin, skinD);
+      limb(lerp3(calf, ank, 0.55), ank, 0.16, 0.14, sock, shadeHex(sock, 0.8));
+      (function (foot) { var pts = [], toe = [foot[0] + F[0] * 0.62, foot[1] + F[1] * 0.62], heel = [foot[0] - F[0] * 0.28, foot[1] - F[1] * 0.28]; [toe, heel].forEach(function (p) { [-1, 1].forEach(function (w) { [0, 0.24].forEach(function (z) { var q = P3([p[0] + S[0] * w * 0.17, p[1] + S[1] * w * 0.17, foot[2] + z]); pts.push([q[0], q[1]]); }); }); }); var hh = hull(pts), d = P3(foot)[3]; add(d - 0.02, function (pass) { if (!pass) { g.poly(flat(hh)).stroke({ width: 2, color: LOOK.outline, join: 'round' }); return; } g.poly(flat(hh)).fill(shoe); var a = P3([heel[0], heel[1], foot[2] + 0.04]), b = P3([toe[0], toe[1], foot[2] + 0.04]); g.moveTo(a[0], a[1]).lineTo(b[0], b[1]).stroke({ width: Math.max(1, 0.09 * a[2]), color: sole, alpha: 0.9, cap: 'round' }); }); })(foot);
+      // arms: deltoid, upper arm, forearm, hand
+      var sh = J.sh[sd], el = J.el[sd], hand = J.hands[sd];
+      limb(sh, el, 0.21 * build, 0.16 * build, skin, skinD);
+      limb(el, lerp3(el, hand, 0.88), 0.155 * build, 0.12, skin, skinD);
+      (function (hand) { var q = P3(hand); add(q[3] - 0.01, function (pass) { if (!pass) { g.circle(q[0], q[1], 0.17 * q[2] + 1).fill(LOOK.outline); return; } g.circle(q[0], q[1], 0.17 * q[2]).fill(skin); }); })(hand);
+    }
+    // shorts: hip ring plus both legs above the knee
+    (function () { var pts = []; ringPts([hipC[0], hipC[1], J.hipZ + 0.18], F, S, 0.38 * build, H * 0.07 + 0.3 * build, 14, pts); for (var k = 0; k < 2; k++) { var c = lerp3(J.hips[k], J.knees[k], 0.78); ringPts(c, F, S, 0.3 * build, 0.3 * build, 10, pts); } var hh = hull(pts), d = Math.min(P3(lerp3(J.hips[0], J.knees[0], 0.5))[3], P3(lerp3(J.hips[1], J.knees[1], 0.5))[3], P3([hipC[0], hipC[1], J.hipZ])[3]) - 0.08; add(d, function (pass) { if (!pass) { g.poly(flat(hh)).stroke({ width: 2, color: LOOK.outline, join: 'round' }); return; } g.poly(flat(hh)).fill(mine ? 0xe4ded2 : 0x161e46); var wb = []; ringPts([hipC[0], hipC[1], J.hipZ + 0.2], F, S, 0.38 * build, H * 0.07 + 0.3 * build, 14, wb); g.poly(flat(wb)).stroke({ width: Math.max(1.2, 0.13 * P3(hipC)[2]), color: trim, alpha: 0.95 }); for (var k = 0; k < 2; k++) { var side = k ? 1 : -1, a = P3([hipC[0] + S[0] * side * (H * 0.07 + 0.3), hipC[1] + S[1] * side * (H * 0.07 + 0.3), J.hipZ + 0.15]), b = P3(lerp3(J.hips[k], J.knees[k], 0.78)); g.moveTo(a[0], a[1]).lineTo(b[0] + (b[0] - P3(J.knees[k])[0]) * 0, b[1]).stroke({ width: Math.max(1, 0.12 * a[2]), color: trim, alpha: 0.9, cap: 'round' }); } }); })();
+    // jersey: a solid trunk from the waist to the shoulders, tapered, with trim at the neck and arm holes and a number on the back
+    (function () { var pts = [], waist = [hipC[0] + lean[0] * 0.1, hipC[1] + lean[1] * 0.1, J.hipZ + 0.3], chest = lerp3(waist, [shC[0], shC[1], J.shZ], 0.62), top = [shC[0], shC[1], J.shZ - 0.05];
+      ringPts(waist, F, S, 0.36 * build, H * 0.085 + 0.22 * build, 14, pts); ringPts(chest, F, S, 0.45 * build, shW + 0.12 * build, 14, pts); ringPts(top, F, S, 0.38 * build, shW - 0.05, 14, pts);
+      var hh = hull(pts), d = P3(chest)[3], neck = [shC[0] + F[0] * 0.08, shC[1] + F[1] * 0.08, J.shZ];
+      add(d, function (pass) { if (!pass) { g.poly(flat(hh)).stroke({ width: 2, color: LOOK.outline, join: 'round' }); return; }
+        g.poly(flat(hh)).fill(jer);
+        // shaded side: the half of the trunk away from the key light
+        var sp = []; ringPts(waist, F, S, 0.3 * build, H * 0.07 + 0.18, 10, sp); ringPts(chest, F, S, 0.38, shW + 0.05, 10, sp); var cx = 0; sp.forEach(function (p) { cx += p[0]; }); cx /= sp.length; var half = sp.filter(function (p) { return p[0] > cx - 2; }); if (half.length > 3) g.poly(flat(hull(half))).fill({ color: jerD, alpha: 0.55 });
+        var nr = []; ringPts(neck, F, S, 0.2, 0.24, 12, nr); g.poly(flat(nr)).stroke({ width: Math.max(1, 0.1 * P3(neck)[2]), color: trim, alpha: 0.95 });
+        for (var k = 0; k < 2; k++) { var ar = []; ringPts([J.sh[k][0] + S[0] * (k ? -0.06 : 0.06), J.sh[k][1] + S[1] * (k ? -0.06 : 0.06), J.shZ - 0.28], F, S, 0.28, 0.12, 10, ar); g.poly(flat(ar)).stroke({ width: Math.max(0.8, 0.07 * P3(chest)[2]), color: trim, alpha: 0.8 }); }
+      });
+      var back = [chest[0] - F[0] * 0.42, chest[1] - F[1] * 0.42, chest[2] + 0.1], bq = P3(back), facing = F[0] * CAM.fw[0] + F[1] * CAM.fw[1];
+      L.back[i].visible = facing > 0.25 && bq[2] > 9; L.back[i].x = bq[0]; L.back[i].y = bq[1]; L.back[i].style.fontSize = Math.max(7, 0.85 * bq[2]); L.back[i].alpha = Math.min(1, (facing - 0.25) * 3); L.back[i].zIndex = 0; L.back[i].__d = d;
+    })();
+    // neck and head with hair
+    (function () { var hq = P3(J.head), r = 0.39 * hq[2], hs = HAIR[i]; var nk = capPts([shC[0], shC[1], J.shZ - 0.1], [J.head[0], J.head[1], J.head[2] - 0.3], 0.16, 0.14);
+      add(hq[3] + 0.05, function (pass) { if (!pass) { g.poly(flat(nk.h)).stroke({ width: 2, color: LOOK.outline }); return; } g.poly(flat(nk.h)).fill(skinD); });
+      add(hq[3] - 0.05, function (pass) {
+        if (!pass) { g.circle(hq[0], hq[1], r + 1.1).fill(LOOK.outline); return; }
+        g.circle(hq[0], hq[1], r).fill(skin);
+        for (var k = -1; k <= 1; k += 2) { var e = P3([J.head[0] + S[0] * k * 0.37, J.head[1] + S[1] * k * 0.37, J.head[2] - 0.02]); if (e[3] < hq[3] + 0.15) g.circle(e[0], e[1], r * 0.18).fill(skinD); }
+        var back2 = P3([J.head[0] - F[0] * (hs === 4 ? 0.14 : 0.08), J.head[1] - F[1] * (hs === 4 ? 0.14 : 0.08), J.head[2] + (hs === 2 ? 0.2 : 0.1)]), hr = r * (hs === 1 ? 0.88 : hs === 2 ? 0.95 : hs === 4 ? 1.02 : 0.92);
+        g.circle(back2[0], back2[1], hr).fill({ color: 0x17110d, alpha: hs === 1 ? 0.55 : 0.95 });
+        if (hs === 2) { var top2 = P3([J.head[0] - F[0] * 0.04, J.head[1] - F[1] * 0.04, J.head[2] + 0.38]); g.circle(top2[0], top2[1], r * 0.72).fill(0x17110d); }
+        // the face side catches the light: redraw the front of the head in skin so the hair reads as a cap
+        var fr2 = P3([J.head[0] + F[0] * 0.2, J.head[1] + F[1] * 0.2, J.head[2] - 0.1]); if (fr2[3] < hq[3]) g.circle(fr2[0], fr2[1], r * 0.62).fill(skin);
+        if (hs === 3) { var band = []; ringPts([J.head[0], J.head[1], J.head[2] + 0.1], F, S, 0.39, 0.39, 14, band); g.poly(flat(band)).stroke({ width: Math.max(1.2, 0.12 * hq[2]), color: mine ? 0xffffff : 0x7f9cf0 }); }
+      });
+    })();
+    parts.sort(function (a, b) { return b.d - a.d; });
+    parts.forEach(function (p) { p.draw(0); });
+    parts.forEach(function (p) { p.draw(1); });
+  }
   function drawToken(g, pl, i, J) {
     var mine = i < 5, base = P3([pl.x, pl.y, pl.z]), top = P3([pl.x, pl.y, 3.2 + pl.z]), R = (0.95 + (pl.H - 6) * 0.55) * top[2], col = mine ? 0xfffdf8 : 0x0b0f1c, rim = mine ? GO : 0x9aa9d6;
     // feet step under the disc: the gait, facing and stance read without a body
@@ -243,7 +309,7 @@
   }
   function shadow(g, pl, J) {
     var H = pl.H;
-    if (STYLE === 'broadcast') { // arena lights: four soft shadows fanning out
+    if (BC) { // arena lights: four soft shadows fanning out
       [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(function (d) { var tip = [pl.x + d[0] * H * 0.32, pl.y + d[1] * H * 0.32, 0.01]; var a = P3([pl.x, pl.y, 0.01]), b = P3(tip); g.moveTo(a[0], a[1]).lineTo(b[0], b[1]).stroke({ width: 0.9 * a[2], color: 0x000000, alpha: 0.11, cap: 'round' }); });
       var c0 = P3([pl.x, pl.y, 0]); g.ellipse(c0[0], c0[1], 1.25 * c0[2], 0.7 * c0[2]).fill({ color: 0x000000, alpha: 0.25 }); return;
     }
@@ -300,17 +366,17 @@
     order.forEach(function (o) {
       if (!ballDrawn && ballD > o.d + 0.5) { ballQ = drawBall(g, b, t); ballDrawn = true; }
       var J = rig(o.pl, o.i < 5 ? 0 : 1);
-      if (STYLE === 'token' && mode !== 'replay') drawToken(g, o.pl, o.i, J); else drawPlayer(g, o.pl, o.i, J);
+      if (STYLE === 'token' && mode !== 'replay') drawToken(g, o.pl, o.i, J); else if (HD) drawPlayerHD(g, o.pl, o.i, J); else drawPlayer(g, o.pl, o.i, J);
     });
     if (!ballDrawn) ballQ = drawBall(g, b, t);
     drawHoop(L.hoop, s);
     // labels: slot numbers on everyone, a name on the man with the ball
-    s.p.forEach(function (pl, i) { var tx = L.num[i], top = P3([pl.x, pl.y, (STYLE === 'token' && mode !== 'replay' ? 3.2 : pl.H * 0.8) + pl.z]); tx.x = top[0]; tx.y = top[1]; tx.style.fontSize = Math.max(8, Math.min(15, (STYLE === 'token' ? 1.15 : 0.62) * top[2])); tx.visible = mode !== 'replay' && STYLE !== 'broadcast' || (STYLE === 'broadcast' && mode !== 'replay' && false); });
+    s.p.forEach(function (pl, i) { var tx = L.num[i], top = P3([pl.x, pl.y, (STYLE === 'token' && mode !== 'replay' ? 3.2 : pl.H * 0.8) + pl.z]); tx.x = top[0]; tx.y = top[1]; tx.style.fontSize = Math.max(8, Math.min(15, (STYLE === 'token' ? 1.15 : 0.62) * top[2])); tx.visible = mode !== 'replay' && !BC; });
     var hold = s.h >= 0 ? s.h : (t >= tRel && t < tLand + 1 ? SHOOTER : -1);
     L.name.visible = hold >= 0 && mode !== 'replay';
     if (hold >= 0) { var hp = s.p[hold], nq = P3([hp.x, hp.y, 0]); L.name.text = D.players[hold].last.toUpperCase(); L.name.x = nq[0]; L.name.y = nq[1] + Math.max(10, 1.3 * nq[2]); }
     // ring on the ball handler (yellow, as in V1)
-    if (s.h >= 0 && mode !== 'replay') { var hpl = s.p[s.h], rq = P3([hpl.x, hpl.y, 0.02]); L.marks.ellipse(rq[0], rq[1], 1.9 * rq[2], 1.9 * rq[2] * (STYLE === 'broadcast' ? 0.55 : 1)).stroke({ width: Math.max(1.5, 0.22 * rq[2]), color: HI, alpha: 0.95 }); }
+    if (s.h >= 0 && mode !== 'replay') { var hpl = s.p[s.h], rq = P3([hpl.x, hpl.y, 0.02]); L.marks.ellipse(rq[0], rq[1], 1.9 * rq[2], 1.9 * rq[2] * (BC ? 0.55 : 1)).stroke({ width: Math.max(1.5, 0.22 * rq[2]), color: HI, alpha: 0.95 }); }
     // call-outs from the play by play: one at a time
     if (mode === 'live') {
       var drop = D.log.find(function (l) { return /drops back/.test(l[1]); }), screener = s.p.findIndex(function (pl) { return pl.scr; });
@@ -340,6 +406,7 @@
     var lc = document.createElement('canvas'); lc.width = lc.height = 256; var x = lc.getContext('2d'), gr = x.createRadialGradient(128, 118, 20, 128, 128, 180); gr.addColorStop(0, 'rgba(255,240,215,0.10)'); gr.addColorStop(0.55, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(4,7,20,0.62)'); x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
     L.light = app.stage.addChild(new PIXI.Sprite(PIXI.Texture.from(lc))); app.stage.setChildIndex(L.light, app.stage.getChildIndex(L.hoop) + 1);
     L.num = D.players.map(function (p, i) { var tx = new PIXI.Text({ text: String(i % 5 + 1), style: { fontFamily: 'Archivo', fontWeight: '900', fontSize: 11, fill: i < 5 ? (STYLE === 'token' ? NAV : NAV) : CHALK } }); tx.anchor.set(0.5); return app.stage.addChild(tx); });
+    L.back = D.players.map(function (p, i) { var tx = new PIXI.Text({ text: String(i % 5 + 1), style: { fontFamily: 'Archivo', fontWeight: '900', fontSize: 11, fill: i < 5 ? 0x1c2758 : 0xf6f3ec, stroke: { color: i < 5 ? 0xff7a1a : 0x7f9cf0, width: 1.5 } } }); tx.anchor.set(0.5); tx.visible = false; return L.bodies.parent.addChildAt(tx, L.bodies.parent.getChildIndex(L.bodies) + 1); });
     L.name = app.stage.addChild(new PIXI.Text({ text: '', style: { fontFamily: 'Archivo', fontWeight: '900', fontSize: 11, fill: CHALK, stroke: { color: NAV, width: 3 }, letterSpacing: 0.5 } })); L.name.anchor.set(0.5, 0);
     L.call = app.stage.addChild(new PIXI.Text({ text: '', style: { fontFamily: 'Archivo', fontWeight: '900', fontSize: 11, fill: CHALK, letterSpacing: 0.6 } })); L.callBox = app.stage.getChildAt(app.stage.getChildIndex(L.callBox)); app.stage.setChildIndex(L.callBox, app.stage.children.length - 2);
     L.bars = app.stage.addChild(new PIXI.Graphics());
