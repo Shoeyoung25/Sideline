@@ -4,6 +4,7 @@ import './playbook';
 import './defense';
 import './run';
 import './computer';
+import './v2';
 import './auction';
 import './teams';
 import './quarter';

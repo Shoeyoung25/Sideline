@@ -17,6 +17,7 @@ import { finalV2, gradeLine, keepRep, revealOf } from './quarter';
 // ---------- playing a possession out ----------
 export function playOut(g, pick, call, seed, opt) {
   opt = opt || {};
+  if (g.rv == null) g.rv = !!E.REAL; // a game keeps the engine it started on (and both phones of a friend game play it)
   g.clutch = !!g.total && g.pos >= g.total - 2 && Math.abs(g.score[0] - g.score[1]) <= 5 && !C.v2.preQ4(g); // before a live 4th the coached part is not crunch time
   var rc = opt.keep ? null : maybeRecorder(seed), ropt = rc ? Object.assign({}, opt, { watch: rc.watch }) : opt; // Try V2: record the possession for the new court (read only: the play is the same)
   var res = C.run(g, C.offPlan(pick.play, g, opt.noRead, pick.fb), opt.pd || C.defPlan(call, g.teams[1 - g.off]), seed, ropt), dtxt = call ? C.callText(call, g.teams[g.off]) : '';
@@ -26,7 +27,7 @@ export function playOut(g, pick, call, seed, opt) {
   g.hist.push({ pos: g.pos, at: res.shot && res.shot.at ? res.shot.at : null, sig: sg0 ? C.sigText(sg0) : '', keys: sg0 ? sg0.keys : [], bx: res.bx || [], ff: res.ff || null, off: g.off, pid: pick.pid, kind: pick.kind, name: pick.name, dtxt: dtxt, pts: res.pts, xp: res.xp || 0, st: res.type === 'to' ? 'to' : res.shot ? (res.shot.foul ? 'ft' : res.shot.type) : '', whoSlot: res.who >= 0 ? res.who % 5 : -1, sch: call ? call.sch : '', look: call ? C.lookOf(call) : -1, lkn: call ? (call.late === 'no3' ? 'No threes' : call.sch === 'zone' && call.zone === 'box1' ? 'Box and 1' : '') : '' }); if (g.hist.length > 40) g.hist.shift();
   log('trip', { mode: g.mode, play: C.PLAYS.some(function (p) { return p.id === pick.pid; }) ? pick.pid : 'drawn', kind: pick.kind, look: call ? call.lk : null, pts: res.pts, type: res.type, n: g.pos }); // codes only: never a drawn play's name
   if (opt.keep) return rep;
-  g.score = res.score; g.hot = res.hot;
+  g.score = res.score; g.hot = res.hot; if (res.chain !== undefined) g.chain = res.chain; // V2 engine: the next trip starts from how this one ended
   if (call) { g.calls = g.calls || [[], []]; g.calls[1 - g.off].push(call); if (g.calls[1 - g.off].length > 4) g.calls[1 - g.off].shift(); }
   g.pos++; g.off = 1 - g.off;
   if (g.pos >= g.total) { if (C.v2.preQ4(g) && !g.q4) C.v2.q4Start(g); else if (g.score[0] === g.score[1]) g.total += 2; else g.phase = 'final'; } // Possessions + 4th: the coached part ends in the game plan, not the final

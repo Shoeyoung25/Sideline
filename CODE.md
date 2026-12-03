@@ -42,6 +42,13 @@ or calls into another part of its package while loading before that part has loa
 `src/app/v2.ts`: `isV2()` says whether this phone has V2 turned on (Home, "Try V2", or `?v2=1` / `?v2=0` in the address). Off by
 default. Every V2 screen, format, court or engine upgrade checks it, so the live game stays V1 until V2 is switched on for everyone.
 
+## The V2 engine switch
+
+`src/engine/real.ts` (engine) and `src/coach/v2.ts` (coach) hold the wave 2 engine upgrades: shooting motion and true arcs,
+transition, shot diet, rebounds by distance, fouls by zone, Ice and At the level, named actions. Off by default; `?engine=2`
+turns it on for a phone (`src/app/engine2.ts`), `C.v2.engine(true)` in code, and a game keeps its engine in `G.rv`. Details,
+numbers and the calibration test (`tests/engine2.js`): `docs/ENGINE_V2.md`.
+
 ## V2 format: Possessions + live 4th quarter
 
 Behind the switch, a new game against the computer can be Possessions (5, 7, 10, as V1) or Possessions + 4th quarter (5+2, 7+3).

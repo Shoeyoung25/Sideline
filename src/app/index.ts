@@ -17,7 +17,9 @@ import './quarter';
 import './friend';
 import './gamelist';
 import { boot } from './start';
+import { bootEngine } from './engine2';
 import { bootNative } from './native';
 
+bootEngine(); // the V2 engine switch (off unless ?engine=2 turned it on on this phone)
 boot();
 bootNative();

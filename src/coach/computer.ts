@@ -85,6 +85,7 @@ C.aiDef = function (G, team, lvl, rand) {
   exp[1] += pw * (clamp((70 - dbig.r.spd) * 0.004, -0.03, 0.06) - clamp((hh.r.ins - 82) * 0.003, -0.02, 0.04));
   exp[2] += pw * (clamp((hh.c.vis - 84) * 0.007, -0.06, 0.07) - clamp((hh.r.ovr - 88) * 0.006, -0.03, 0.05));
   exp[8] += pw * (clamp((Math.max(hh.c.hdl, hh.c.spd) - 84) * 0.005, -0.03, 0.05) - clamp((avgS - 79) * 0.005, -0.03, 0.04)); // stay home against a team of shooters; not against a handler who beats his man off the screen
+  if (n > 9) C.v2.def(exp, pw, hh, dbig); // the V2 engine's two extra coverages (ice, at the level)
   // do not become predictable: a look they have just seen, and scored on, is worth less the next time
   var own = (G.calls && G.calls[team]) || [], run = 0; if (own.length) { var li = C.lookOf(own[own.length - 1]); for (k = own.length - 1; k >= 0 && C.lookOf(own[k]) === li; k--) run++; var lastH = theirs[theirs.length - 1]; exp[li] += 0.035 * run + (lastH && lastH.pts ? 0.03 * lastH.pts : -0.02); }
   // pick by softmax: the best look most often, a close second sometimes, so a human cannot simply read the computer
