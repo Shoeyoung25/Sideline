@@ -30,7 +30,7 @@ export function refocus(k) {
 }
 export function render(enter) {
   var fk = enter ? null : focusKey(document.activeElement);
-  if (S.player && S.V !== 'watch') { S.player.stop(); S.player = null; }
+  if (S.player && S.V !== 'watch') { if (S.player.destroy) S.player.destroy(); else S.player.stop(); S.player = null; }
   var sc = $('#screen'), hud = $('#hud'), keepY = enter ? 0 : sc.scrollTop; sc.innerHTML = ''; sc.className = ''; hud.innerHTML = ''; closeSheet(true);
   var old = document.querySelector('.foot'); if (old) old.remove();
   var flip = !!S.G && (S.V === 'def' || (S.V === 'watch' && ui.rep && ui.rep.off !== S.ME)), gymId = gymNow(); B.theme(gymId, flip);

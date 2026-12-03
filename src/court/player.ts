@@ -1,0 +1,248 @@
+/* The V2 court player: plays one recorded possession on the Studio Ink court, at 60 frames a second.
+   It answers to the watch screen exactly like the V1 recording player (Board.player): the same callbacks for the story
+   feed, the timeline, the man with the ball, the shot clock, sounds and the end, and the same start / speed / skip / stop.
+   It never changes the play: it only reads the Recording (and the V1 frames for the shot clock and the coach's notes). */
+import { Application, Container, Graphics, Text } from 'pixi.js';
+import type { Recording } from '@sl/contract';
+import { Camera } from './camera';
+import { Motion, RIM } from './motion';
+import type { Body, Roster, ShotMark } from './motion';
+import { rig, ballInHands } from './rig';
+import type { Joints } from './rig';
+import { drawBody } from './body';
+import { buildFloor, drawCheer, drawHoop } from './floor';
+import { LOOK } from './look';
+
+export interface CourtData { rec: Recording; frames?: string[]; log: [number, string, string][]; pts: number }
+export interface CourtMeta {
+  roster: Roster[];          // per player index (0..9)
+  mine: number;              // which team is the person watching (0 or 1)
+  speed?: number;
+  depth?: number;            // feet of floor to show from the baseline (the watch screen's fit)
+  name?: string;             // the gym's name, painted on the floor
+  tags?: Record<number, string>;     // V1 note codes -> words (Board's TAG table)
+  trait?: (i: number, code: number) => string;
+  calm?: boolean;            // Reduce Motion
+  label?: string;            // the canvas's accessible name
+  replay?: ReplayHook | null;
+}
+export interface CourtCallbacks {
+  log?: (text: string, kind: string) => void; prog?: (p: number) => void; hold?: (i: number) => void;
+  clock?: (s: number) => void; done?: () => void; fx?: (kind: string, v?: any) => void;
+}
+/** The slow-mo replay (its own thread builds it): asked once the play ends; when it wants the moment, it plays over the court. */
+export interface ReplayHook { pick: (rec: Recording) => { flight: number } | null; play: (host: HTMLElement, rec: Recording, flight: number, roster: Roster[]) => { done: Promise<any>; stop: () => void } }
+
+const FPS = 15, LEAD = 0.45;
+
+export interface CourtPlayer { seek(t: number): void; start(): void; stop(): void; speed(v: number): void; skip(): void; still(): void; destroy(): void; ready: Promise<boolean>; stats(): { frames: number; ms: number; worst: number; zoom: number; render: number } }
+
+export function courtPlayer(host: HTMLElement, data: CourtData, meta: CourtMeta, cb: CourtCallbacks): CourtPlayer {
+  const rec = data.rec, M = new Motion(rec, meta.roster), calm = !!meta.calm, mineTeam = meta.mine;
+  const frames = (data.frames || []).map((s) => s.split(',').map(Number)), dur = M.dur;
+  const app = new Application(), cam = new Camera();
+  let W = 0, Hh = 0, t = -LEAD, tReal = 0, last = 0, raf = 0, speed = meta.speed || 1, stopped = true, done = false, ended = false, endAt = 0, logAt = 0, lastHolder = -2, slowUntil = 0, inited = false, destroyed = false;
+  let pendingStart = false, cheerT = -1, rimT = -1, shotsSeen = new Set<number>(), replaying: { done: Promise<any>; stop: () => void } | null = null;
+  const L: any = {}, perf = { frames: 0, ms: 0, worst: 0, zoom: 1, render: 0 };
+  const bodies: Body[] = Array.from({ length: 10 }, () => ({} as Body)), tmpBody = {} as Body;
+  const evIdx = { k: 0 };
+
+  // ---- one call-out at a time: the newest, most important thing, said once, near who did it ----
+  type Note = { txt: string; i: number; t0: number; pri: number; tone: 'navy' | 'go' | 'red' };
+  let note: Note | null = null;
+  function say(n: Note) { if (note && note.txt === n.txt && note.i === n.i) return; if (note && tReal - note.t0 < 0.7 && note.pri > n.pri) return; note = n; }
+
+  const ready = app.init({ antialias: true, resolution: Math.min(2, window.devicePixelRatio || 1), autoDensity: true, backgroundAlpha: 0, width: 10, height: 10, autoStart: false, sharedTicker: false, preference: 'webgl' }).then(() => {
+    if (destroyed) { app.destroy(true); return false; }
+    app.ticker.stop();
+    const cv = app.canvas as HTMLCanvasElement; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', meta.label || 'The possession playing out.'); cv.style.display = 'block'; cv.style.width = '100%'; cv.style.height = '100%';
+    host.appendChild(cv);
+    L.world = app.stage.addChild(new Container());       // floor, stands and floor marks: in feet, moved by the camera
+    L.floor = L.world.addChild(buildFloor(meta.depth || 47, { name: meta.name }));
+    L.cheer = L.world.addChild(new Graphics());
+    L.marks = L.world.addChild(new Graphics());          // screens, the handler's ring, the shot chart mark, the make rings
+    L.shadows = L.world.addChild(new Graphics());
+    L.hoopBack = app.stage.addChild(new Graphics());
+    L.trail = app.stage.addChild(new Graphics());
+    L.bodies = app.stage.addChild(new Graphics());
+    L.nums = app.stage.addChild(new Container());
+    L.num = meta.roster.map((r, i) => { const tx = new Text({ text: String(r.num || (i % 5) + 1), style: { fontFamily: 'Archivo, system-ui, sans-serif', fontWeight: '900', fontSize: 12, fill: (i < 5 ? 0 : 1) === mineTeam ? LOOK.mine.num : LOOK.theirs.num, stroke: { color: (i < 5 ? 0 : 1) === mineTeam ? LOOK.mine.jersey : LOOK.theirs.jersey, width: 3, join: 'round' } } }); tx.anchor.set(0.5); tx.resolution = 2; return L.nums.addChild(tx); });
+    L.hoop = app.stage.addChild(new Graphics());
+    L.ballHi = app.stage.addChild(new Graphics());       // the ball when it is above the rim
+    L.name = app.stage.addChild(new Text({ text: '', style: { fontFamily: 'Archivo, system-ui, sans-serif', fontWeight: '900', fontSize: 11, fill: LOOK.chalk, stroke: { color: LOOK.navy, width: 3 }, letterSpacing: 0.5 } })); L.name.anchor.set(0.5, 0); L.name.resolution = 2;
+    L.callBox = app.stage.addChild(new Graphics());
+    L.call = app.stage.addChild(new Text({ text: '', style: { fontFamily: 'Archivo, system-ui, sans-serif', fontWeight: '900', fontSize: 11, fill: LOOK.chalk, letterSpacing: 0.6 } })); L.call.resolution = 2;
+    L.stick = app.stage.addChild(new Graphics());
+    L.stickT = app.stage.addChild(new Text({ text: '', style: { fontFamily: 'Archivo, system-ui, sans-serif', fontWeight: '900', fontSize: 12, fill: LOOK.navy, letterSpacing: 0.4 } })); L.stickT.resolution = 2; L.stickT.anchor.set(0.5);
+    inited = true; fit(); (window as any).__courtL = L;
+    if (typeof ResizeObserver !== 'undefined') { L.ro = new ResizeObserver(() => { fit(); if (stopped) draw(); }); L.ro.observe(host); }
+    if (pendingStart) api.start(); else draw();
+    return true;
+  }).catch(() => false);
+
+  function fit() {
+    const w = Math.max(10, Math.round(host.clientWidth || 340)), h = Math.max(10, Math.round(host.clientHeight || 300));
+    if (w === W && h === Hh) return; W = w; Hh = h; app.renderer.resize(w, h); cam.reset();
+  }
+
+  // ---- what happens when, from the recording ----
+  const shotOf = (tt: number): ShotMark | null => M.shots.find((s) => tt >= s.t0 - 0.35 && tt < s.t1 + 1.1) || null;
+  const lastShot = M.shots.length ? M.shots[M.shots.length - 1] : null;
+  function frameAt(tt: number) { return frames.length ? frames[Math.max(0, Math.min(frames.length - 1, Math.floor(tt * FPS)))] : null; }
+  function dribbleAt(i: number, tt: number) { const c = (tt * 2.3 + i * 0.37) % 1; return c < 0.5 ? c * 2 : 2 - c * 2; } // 0 in the hand .. 1 on the floor and back, about two bounces a second
+
+  function draw() {
+    if (!inited) return;
+    const t0p = performance.now();
+    const tt = ended ? dur + Math.min(Motion.TAIL, tReal - endAt) : Math.max(0, t);
+    // bodies, rigs and the ball
+    const J: Joints[] = [];
+    for (let i = 0; i < 10; i++) { M.body(i, tt, bodies[i]); J[i] = rig(bodies[i], dribbleAt(i, tt)); }
+    const ball = M.ball(tt, (h) => (h >= 0 && J[h] ? ((p) => ({ x: p[0], y: p[1], z: p[2] }))(ballInHands(bodies[h], J[h], dribbleAt(h, tt))) : null));
+    // a flight leaves from the passer's or shooter's hands and ends in the catcher's: ease the true arc into the hands
+    if (ball.flight) {
+      const fl = ball.flight, ease = (u: number) => u * u * (3 - 2 * u);
+      const handAt = (i: number, at: number) => { const b = M.body(i, at, tmpBody); return ballInHands(b, rig(b, 0), 0); };
+      if (fl.from >= 0 && tt - fl.t0 < 0.14) { const h = handAt(fl.from, fl.t0), u = ease(Math.max(0, (tt - fl.t0) / 0.14)); ball.x = h[0] + (ball.x - h[0]) * u; ball.y = h[1] + (ball.y - h[1]) * u; ball.z = h[2] + (ball.z - h[2]) * u; }
+      if (fl.to >= 0 && fl.t1 - tt < 0.12) { const h = handAt(fl.to, fl.t1), u = ease(Math.max(0, 1 - (fl.t1 - tt) / 0.12)); ball.x += (h[0] - ball.x) * u; ball.y += (h[1] - ball.y) * u; ball.z += (h[2] - ball.z) * u; }
+    }
+    // the camera: the half court, the ball in view, closer on a shot
+    const sh = shotOf(tt);
+    let box: { x0: number; y0: number; x1: number; y1: number } | null = null;
+    if (sh && !ended) { const s = bodies[sh.shooter], xs = [s.x, RIM.x], ys = [s.y, RIM.y]; if (sh.contestBy >= 0) { xs.push(bodies[sh.contestBy].x); ys.push(bodies[sh.contestBy].y); } box = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; }
+    cam.aim(W, Hh, { ball, box, depth: meta.depth || 47, calm }); cam.step(Math.min(0.1, (performance.now() - (draw as any).lastT || 16) / 1000)); (draw as any).lastT = performance.now();
+    const fs = cam.floorScale; L.world.scale.set(fs); L.world.x = cam.sx - cam.cx * fs; L.world.y = cam.sy - cam.cy * fs;
+    // floor marks
+    const mk: Graphics = L.marks; mk.clear();
+    for (let i = 0; i < 10; i++) { const b = bodies[i]; if (b.act === 'screen') { const a = [b.x + Math.cos(b.f) * 1.4, b.y + Math.sin(b.f) * 1.4], sd = [-Math.sin(b.f) * 1.6, Math.cos(b.f) * 1.6]; mk.moveTo(a[0] - sd[0], a[1] - sd[1]).lineTo(a[0] + sd[0], a[1] + sd[1]).stroke({ width: 0.35, color: LOOK.handler, alpha: 0.85, cap: 'round' }); } }
+    if (ball.holder >= 0 && !ended) { const hb = bodies[ball.holder]; mk.circle(hb.x, hb.y, 2.05).stroke({ width: 0.3, color: LOOK.handler, alpha: 0.95 }); }
+    if (rimT >= 0 && lastShot && lastShot.make && !calm) { const age = (tReal - rimT) / 0.8; for (let q = 0; q < 3; q++) { const ag = age - q * 0.15; if (ag > 0 && ag < 1) mk.circle(RIM.x, RIM.y, 1.6 + ag * (lastShot.pts >= 3 ? 15 : 10)).stroke({ width: 0.5 * (1 - ag), color: LOOK.go, alpha: 0.9 * (1 - ag) }); } }
+    if (ended && lastShot) { // the shot chart mark: a ball where it went in from, an X where it did not
+      const ea = calm ? 1 : Math.min(1, (tReal - endAt) / 0.35), r = 1.0 * (calm ? 1 : 0.6 + 0.4 * ea);
+      if (lastShot.make) mk.circle(lastShot.x, lastShot.y, r).fill({ color: LOOK.go, alpha: ea }).stroke({ width: 0.25, color: LOOK.navy, alpha: ea });
+      else { mk.moveTo(lastShot.x - r, lastShot.y - r).lineTo(lastShot.x + r, lastShot.y + r).moveTo(lastShot.x + r, lastShot.y - r).lineTo(lastShot.x - r, lastShot.y + r).stroke({ width: 0.55, color: LOOK.navy, alpha: ea, cap: 'round' }); mk.moveTo(lastShot.x - r, lastShot.y - r).lineTo(lastShot.x + r, lastShot.y + r).moveTo(lastShot.x + r, lastShot.y - r).lineTo(lastShot.x - r, lastShot.y + r).stroke({ width: 0.28, color: LOOK.chalk, alpha: ea, cap: 'round' }); }
+    }
+    // shadows: one key light high to the upper left; a jump lifts a player off his shadow
+    const shd: Graphics = L.shadows; shd.clear();
+    for (let i = 0; i < 10; i++) { const b = bodies[i], o = 0.16 * b.H + b.z * 0.5; shd.ellipse(b.x + o * 0.35, b.y + o * 0.5, 1.25, 1.45).fill({ color: 0x000000, alpha: Math.max(0.06, 0.17 - b.z * 0.025) }); }
+    shd.ellipse(ball.x + 0.2 + ball.z * 0.12, ball.y + 0.3 + ball.z * 0.18, 0.45, 0.32).fill({ color: 0x000000, alpha: Math.max(0.06, 0.3 - ball.z * 0.02) });
+    drawCheer(L.cheer, cheerT >= 0 && !calm ? Math.max(0, Math.min(1, (tReal - cheerT) * 3) * (1 - Math.max(0, tReal - cheerT - 1.6))) : 0, tReal);
+    // the hoop behind, then bodies sorted far to near (lower to higher), the ball among them, then the board and rim
+    const net = lastShot && lastShot.make && tt >= lastShot.t1 ? tt - lastShot.t1 : 0, rattle = lastShot && !lastShot.make && tt >= lastShot.t1 && lastShot.result !== 'airball' && lastShot.result !== 'blocked' ? tt - lastShot.t1 : 0;
+    drawHoop(L.hoopBack, cam, 0, 0, false);
+    const g: Graphics = L.bodies; g.clear(); const gh: Graphics = L.ballHi; gh.clear(); const tr: Graphics = L.trail; tr.clear();
+    // a short comet behind a ball in the air, so a pass reads as a pass
+    if (ball.flight && !calm) for (let k = 1; k < 10; k++) { const bt = M.ball(Math.max(ball.flight.t0, tt - k * 0.03)), q = cam.project(bt.x, bt.y, bt.z); tr.circle(q.x, q.y, 0.32 * q.s * (1 - k / 10)).fill({ color: LOOK.go, alpha: 0.45 * (1 - k / 10) }); }
+    const order = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].sort((a, b) => (bodies[a].z - bodies[b].z) || (a - b));
+    let ballDone = false; const high = ball.z > RIM.z + 0.2;
+    const labels: { i: number; x: number; y: number; size: number }[] = [];
+    for (const i of order) {
+      if (!ballDone && !high && ball.z < bodies[i].z + bodies[i].H * 0.5 && ball.holder < 0) { drawBall(g, ball, tt); ballDone = true; }
+      const kit = (i < 5 ? 0 : 1) === mineTeam ? LOOK.mine : LOOK.theirs;
+      const lab = drawBody(g, cam, bodies[i], J[i], kit, meta.roster[i] && meta.roster[i].hair != null ? meta.roster[i].hair! : (i * 7 + 3) % 5);
+      labels.push({ i, x: lab.x, y: lab.y, size: lab.size });
+      if (ball.holder === i && !high) { drawBall(g, ball, tt); ballDone = true; }
+    }
+    if (!ballDone) drawBall(high ? gh : g, ball, tt);
+    drawHoop(L.hoop, cam, net, rattle, true);
+    for (const lb of labels) { const tx: Text = L.num[lb.i]; tx.x = lb.x; tx.y = lb.y; if (tx.style.fontSize !== Math.round(lb.size)) tx.style.fontSize = Math.round(lb.size); tx.visible = lb.size >= 7; }
+    // the name of the man with the ball (or the shooter while it is in the air), under him
+    const who = ball.holder >= 0 ? ball.holder : sh && tt < sh.t1 + 0.6 ? sh.shooter : -1;
+    const stickerOn = !!(sh && tt >= sh.t0 - 0.05 && tt < sh.t1 + 0.35 && !ended);
+    L.name.visible = who >= 0 && !ended && !stickerOn; // the sticker is the only label at the shot
+    if (who >= 0) { const b = bodies[who], q = cam.project(b.x, b.y, 0), nm = (meta.roster[who] ? meta.roster[who].name : '').toUpperCase(); if (L.name.text !== nm) L.name.text = nm; L.name.x = Math.max(L.name.width / 2 + 3, Math.min(W - L.name.width / 2 - 3, q.x)); L.name.y = Math.min(Hh - 16, q.y + 2.4 * q.s); L.name.style.fontSize = Math.max(10, Math.min(13, q.s * 1.3)); }
+    // the openness sticker: the only label at the shot
+    const sk: Graphics = L.stick; sk.clear(); L.stickT.visible = false;
+    if (sh && tt >= sh.t0 - 0.05 && tt < sh.t1 + 0.35 && !ended) {
+      const o = sh.open, word = sh.result === 'blocked' ? 'BLOCKED' : o >= 85 ? 'WIDE OPEN' : o >= 55 ? 'OPEN' : o >= 30 ? 'CONTESTED' : 'SMOTHERED', col = sh.result === 'blocked' || o < 55 ? LOOK.tight : LOOK.open;
+      const q = cam.project(sh.x, sh.y, 0); L.stickT.text = word; L.stickT.style.fontSize = Math.max(11, Math.min(14, q.s * 1.4));
+      const w = L.stickT.width + 14, h = L.stickT.height + 6, age = Math.min(1, (tt - sh.t0 + 0.05) / 0.18), sc = calm ? 1 : 0.7 + 0.3 * Math.min(1, age * 1.4) + (age < 1 ? 0.08 * Math.sin(age * Math.PI) : 0);
+      let x = q.x, y = q.y + 3.4 * q.s; if (y + h / 2 > Hh - 4) y = q.y - 3.6 * q.s; x = Math.max(w / 2 + 4, Math.min(W - w / 2 - 4, x));
+      sk.roundRect(x - w / 2 * sc, y - h / 2 * sc + 2, w * sc, h * sc, 6).fill(LOOK.navy); sk.roundRect(x - w / 2 * sc, y - h / 2 * sc, w * sc, h * sc, 6).fill(col).stroke({ width: 1.5, color: LOOK.navy });
+      L.stickT.visible = true; L.stickT.x = x; L.stickT.y = y; L.stickT.scale.set(sc);
+    }
+    // one call-out at a time, over the player it is about
+    notes(tt);
+    const cb2: Graphics = L.callBox; cb2.clear(); L.call.visible = false;
+    if (note && tReal - note.t0 < 1.0 && !ended && note.i >= 0) {
+      const b = bodies[note.i], q = cam.project(b.x, b.y, b.H + b.z + 1), txt = note.txt.toUpperCase(); if (L.call.text !== txt) L.call.text = txt;
+      const w = L.call.width + 14, h = L.call.height + 7, x = Math.max(4, Math.min(W - w - 4, q.x - w / 2)), y = Math.max(4, q.y - h - 4 * (1 - Math.min(1, (tReal - note.t0) / 0.15)));
+      cb2.roundRect(x, y + 2, w, h, 6).fill({ color: 0x000000, alpha: 0.6 }); cb2.roundRect(x, y, w, h, 6).fill(note.tone === 'go' ? LOOK.go : note.tone === 'red' ? LOOK.tight : LOOK.navy);
+      L.call.visible = true; L.call.x = x + 7; L.call.y = y + 3.5; L.call.style.fill = note.tone === 'navy' ? LOOK.chalk : LOOK.navy;
+    }
+    const tr0 = performance.now(); app.renderer.render(app.stage); perf.render += performance.now() - tr0;
+    // tell the screen
+    if (ball.holder >= 0 && ball.holder !== lastHolder) { if (lastHolder !== -2 && !ended) emit('catch'); lastHolder = ball.holder; if (cb.hold) cb.hold(ball.holder); }
+    const fr = frameAt(Math.min(tt, dur)); if (cb.clock) cb.clock(fr ? fr[0] / 10 : Math.max(0, 24 - tt));
+    if (cb.prog) cb.prog(Math.min(1, Math.max(0, tt) / Math.max(0.01, dur)));
+    while (logAt < data.log.length && data.log[logAt][0] / FPS <= tt + 1e-6) { if (cb.log) cb.log(data.log[logAt][1], data.log[logAt][2]); logAt++; }
+    const ms = performance.now() - t0p; perf.frames++; perf.ms += ms; if (ms > perf.worst) perf.worst = ms; if (cam.zoom > perf.zoom) perf.zoom = cam.zoom;
+  }
+
+  function drawBall(g: Graphics, b: ReturnType<Motion['ball']>, tt: number) {
+    const q = cam.project(b.x, b.y, b.z), r = 0.39 * q.s * 1.15;
+    g.circle(q.x, q.y, r + 1.1).fill(LOOK.ballLine); g.circle(q.x, q.y, r).fill(LOOK.ball);
+    const sp = b.spin + (b.kind === 'held' ? 0 : tt * 2);
+    g.moveTo(q.x - r * Math.cos(sp), q.y - r * Math.sin(sp)).lineTo(q.x + r * Math.cos(sp), q.y + r * Math.sin(sp)).stroke({ width: Math.max(0.7, r * 0.16), color: LOOK.ballLine, alpha: 0.8 });
+    g.arc(q.x + r * 0.9 * Math.cos(sp + 1.57), q.y + r * 0.9 * Math.sin(sp + 1.57), r * 0.75, sp + 2.2, sp + 4.1).stroke({ width: Math.max(0.6, r * 0.13), color: LOOK.ballLine, alpha: 0.7 });
+    g.circle(q.x - r * 0.35, q.y - r * 0.35, r * 0.28).fill({ color: 0xffffff, alpha: 0.28 });
+  }
+
+  // call-outs from the recording's events and the coach's notes the engine writes into each V1 frame
+  let seenTo = -1;
+  function notes(tt: number) {
+    if (ended) return;
+    for (const e of M.eventsBetween(seenTo, tt)) {
+      if (e.k === 'screen' && e.i >= 0) say({ txt: 'Screen', i: e.i, t0: tReal, pri: 1, tone: 'navy' });
+      else if (e.k === 'steal' && e.i >= 0) say({ txt: 'Stolen!', i: e.i, t0: tReal, pri: 3, tone: 'red' });
+      else if (e.k === 'block' && e.i >= 0) say({ txt: 'Blocked!', i: e.i, t0: tReal, pri: 3, tone: 'red' });
+      else if (e.k === 'foul' && e.i >= 0) say({ txt: 'Foul', i: e.i, t0: tReal, pri: 3, tone: 'go' });
+      else if (e.k === 'turnover') say({ txt: e.note && e.note.length < 18 ? e.note : 'Turnover', i: e.i >= 0 ? e.i : M.holder(e.t - 0.05), t0: tReal, pri: 3, tone: 'red' });
+      if (e.k === 'release') { const s = M.shots.find((q) => Math.abs(q.t0 - e.t) < 1e-3); if (s && !shotsSeen.has(s.flight.id)) { shotsSeen.add(s.flight.id); if (!ended) { slowUntil = performance.now() + (calm ? 0 : 560); emit('shot'); if (s.result === 'blocked') emit('block'); } } }
+      if (e.k === 'rim') { rimT = tReal; const s = M.shots.find((q) => q.flight.id === e.flight); if (s && s.make) cheerT = tReal; }
+    }
+    seenTo = tt;
+    const fr = frameAt(tt); if (!fr || !meta.tags) return;
+    for (let k = 0; k < 3; k++) { const c = fr[44 + k * 3], who = fr[45 + k * 3], age = fr[46 + k * 3] / 10; if (!c || age > 0.3 || who < 0 || who > 9) continue; const txt = meta.tags[c] || (c >= 30 && meta.trait ? meta.trait(who, c) : ''); if (txt) say({ txt, i: who, t0: tReal, pri: c >= 30 ? 1 : 2, tone: c >= 30 ? 'go' : 'navy' }); }
+  }
+
+  function emit(k: string, v?: any) { if (cb.fx) cb.fx(k, v); }
+
+  function loop(now: number) {
+    if (stopped || destroyed) return;
+    const dt = Math.min(0.1, (now - last) / 1000); last = now; tReal += dt;
+    if (!ended) { t += dt * speed * (now < slowUntil ? 0.35 : 1); if (t >= dur) { ended = true; endAt = tReal; if (data.pts > 0) emit('make', data.pts); else emit('miss'); } }
+    draw();
+    if (ended && tReal - endAt >= Motion.TAIL && !done) {
+      done = true; stopped = true; // drawing stops on a still screen
+      const hook = meta.replay; let pick: { flight: number } | null = null; try { pick = hook ? hook.pick(rec) : null; } catch (e) { pick = null; }
+      if (hook && pick) { try { replaying = hook.play(host, rec, pick.flight, meta.roster); replaying.done.catch(() => 0).then(() => { replaying = null; if (cb.done && !destroyed) cb.done(); }); return; } catch (e) { replaying = null; } }
+      if (cb.done) cb.done(); return;
+    }
+    raf = requestAnimationFrame(loop);
+  }
+
+  const api: CourtPlayer = {
+    ready,
+    start() {
+      if (!inited) { pendingStart = true; return; }
+      pendingStart = false; stopped = false; done = false; ended = false; t = -LEAD; tReal = 0; logAt = 0; lastHolder = -2; seenTo = -1; note = null; cheerT = -1; rimT = -1; shotsSeen = new Set(); cam.reset();
+      last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+    },
+    stop() { stopped = true; pendingStart = false; cancelAnimationFrame(raf); if (replaying) { replaying.stop(); replaying = null; } },
+    speed(v: number) { speed = v; },
+    skip() {
+      if (replaying) { replaying.stop(); replaying = null; }
+      t = dur; ended = true; endAt = tReal - Motion.TAIL; note = null; cheerT = -1; rimT = -1; cam.reset();
+      if (!inited) { pendingStart = false; } else { while (logAt < data.log.length) { if (cb.log) cb.log(data.log[logAt][1], data.log[logAt][2]); logAt++; } draw(); }
+      while (logAt < data.log.length) { if (cb.log) cb.log(data.log[logAt][1], data.log[logAt][2]); logAt++; }
+      if (!done) { done = true; stopped = true; cancelAnimationFrame(raf); if (cb.done) cb.done(); }
+    },
+    /** Draw one moment (seconds into the play) and hold it: for previews and tests. */
+    seek(tt: number) { stopped = true; cancelAnimationFrame(raf); t = tt; ended = false; tReal = 10; cam.reset(); seenTo = Math.max(-1, tt - 0.6); note = null; if (inited) { notes(tt); draw(); draw(); } },
+    still() { draw(); },
+    destroy() { destroyed = true; api.stop(); if (L.ro) L.ro.disconnect(); if (inited) { try { app.destroy(true, { children: true }); } catch (e) { /* gone */ } } },
+    stats() { return { frames: perf.frames, ms: perf.frames ? perf.ms / perf.frames : 0, worst: perf.worst, zoom: perf.zoom, render: perf.frames ? perf.render / perf.frames : 0 }; }
+  };
+  return api;
+}

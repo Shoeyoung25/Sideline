@@ -1,0 +1,31 @@
+/* Studio Ink: the V2 court's palette and line weights, in one place (the slow-mo replay draws with these too, so the two
+   always match). Night navy and basketball orange as in the rest of the app; yellow only on the court, for the ball handler.
+   Your team wears home white with orange trim, the other team navy with light blue trim, so the two read apart at a glance
+   on the wood, at any size. */
+export const LOOK = {
+  out: 0x0b1531,          // around the floor (the app's night navy)
+  stands: 0x0e1a3d,
+  floor: 0xcf9354, floor2: 0xc4874a, grain: 0xb87a3f, // maple: base, alternate boards, grain
+  key: 0x24418c, arc: 0xc68a4f, circle: 0x24418c,
+  line: 0xfffdf8,
+  outline: 0x14151c,      // the ink line around every body
+  mine: { jersey: 0xf6f3ec, shade: 0xcfc9bd, trim: 0xff7a1a, shorts: 0xe4ded2, sock: 0xffffff, shoe: 0xf2f2f2, sole: 0xff7a1a, num: 0x14151c },
+  theirs: { jersey: 0x1c2758, shade: 0x111938, trim: 0x8fb3ff, shorts: 0x161e46, sock: 0x0d1020, shoe: 0x14161f, sole: 0x8fb3ff, num: 0xf6f3ec },
+  skin: 0x9b7157, skinShade: 0x704f3c, skinLight: 0xbd8e70, // one neutral tone for everyone until a reviewed appearance table exists
+  hair: 0x17110d,
+  ball: 0xff7a1a, ballLine: 0x2a1407,
+  rim: 0xff7a1a, net: 0xffffff, board: 0xffffff,
+  handler: 0xffd23f,      // the ring under the man with the ball (yellow, as in V1)
+  go: 0xff7a1a, navy: 0x14151c, chalk: 0xfffdf8,
+  open: 0x3ddc84, tight: 0xff5a4e
+} as const;
+
+export type Kit = typeof LOOK.mine | typeof LOOK.theirs;
+
+/** Bodies are drawn a little bigger than life so a player reads at 320 px; the floor and the spacing stay true. */
+export const BODY_SCALE = 1.28;
+
+export function shade(c: number, f: number): number {
+  const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+  return (Math.min(255, Math.round(r * f)) << 16) | (Math.min(255, Math.round(g * f)) << 8) | Math.min(255, Math.round(b * f));
+}

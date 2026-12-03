@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>V2 court preview</title>
+<style>
+@font-face { font-family: 'Archivo'; src: url('../../fonts/archivo-latin.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; }
+* { box-sizing: border-box; margin: 0; } html, body { height: 100%; background: #0b1531; color: #fffdf8; font-family: Archivo, system-ui, sans-serif; overflow: hidden; }
+#wrap { display: flex; flex-direction: column; height: 100%; } #stage { flex: 0 0 auto; position: relative; } #tray { flex: 1; background: #fffdf8; color: #14151c; border-radius: 16px 16px 0 0; padding: 10px 14px; font-size: 13px; }
+@media (orientation: landscape) and (max-height: 560px) { #wrap { flex-direction: row; } #stage { flex: 0 0 58%; height: 100%; } }
+</style></head>
+<body><div id="wrap"><div id="stage"></div><div id="tray"><b id="pl"></b><div id="feed"></div></div></div>
+<script src="samples.js"></script><script src="../../court.js"></script>
+<script>
+// tests/court/index.html?s=three&t=3.2 (freeze) or ?s=three (play). &calm=1 for Reduce Motion.
+var Q = new URLSearchParams(location.search), S = SAMPLES.find(function (x) { return x.k === (Q.get('s') || 'three'); }) || SAMPLES[0], st = document.getElementById('stage');
+var side = innerWidth > innerHeight && innerHeight < 560, w = side ? Math.round(innerWidth * 0.58) : innerWidth, depth = side ? 47 : Math.min(50, Math.max(30, (innerHeight - 170) / (w / 53) - 3));
+if (!side) st.style.height = Math.round(w / 53 * (depth + 4)) + 'px';
+document.getElementById('pl').textContent = S.play + ' (' + S.k + ')';
+var feed = document.getElementById('feed'), log = [];
+window.P = SLCourt.courtPlayer(st, { rec: S.rec, frames: S.frames, log: S.log, pts: S.pts }, { roster: S.roster, mine: 0, depth: depth, name: 'Sideline', calm: Q.get('calm') === '1',
+  tags: { 1: 'screened', 2: 'switch', 3: 'beats him', 4: 'cut off', 5: 'double!', 6: 'open', 7: 'denied', 8: 'trap!' } },
+  { log: function (t) { var d = document.createElement('div'); d.textContent = t; feed.prepend(d); }, fx: function (k) { log.push(k); }, done: function () { document.body.dataset.done = '1'; } });
+window.FX = log;
+P.ready.then(function () { if (Q.get('t') != null) P.seek(+Q.get('t')); else P.start(); document.body.dataset.ready = '1'; });
+</script></body></html>
