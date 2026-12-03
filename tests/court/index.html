@@ -20,5 +20,5 @@ window.P = SLCourt.courtPlayer(st, { rec: S.rec, frames: S.frames, log: S.log, p
   tags: { 1: 'screened', 2: 'switch', 3: 'beats him', 4: 'cut off', 5: 'double!', 6: 'open', 7: 'denied', 8: 'trap!' } },
   { log: function (t) { var d = document.createElement('div'); d.textContent = t; feed.prepend(d); }, fx: function (k) { log.push(k); }, done: function () { document.body.dataset.done = '1'; } });
 window.FX = log;
-P.ready.then(function () { if (Q.get('t') != null) P.seek(+Q.get('t')); else P.start(); document.body.dataset.ready = '1'; });
+P.ready.then(function () { if (Q.get('t') != null) P.seek(+Q.get('t')); else P.start(Q.get('clip') === '1'); document.body.dataset.ready = '1'; });
 </script></body></html>
