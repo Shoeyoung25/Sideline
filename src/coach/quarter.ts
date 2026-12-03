@@ -25,7 +25,7 @@ C.v2.preQ4 = function (G: any): boolean { return !!G && G.fmt === 'q4' && !(G.q4
 // the 4th quarter starts: both plans still to be set
 C.v2.q4Start = function (G: any) {
   var sp = q4Spec(G.n);
-  G.q4 = { stage: 'plan', len: sp.secs, clock: sp.secs, to: [sp.tos, sp.tos], plans: [null, null], trip: 0, seed: 0, carry: null, start: G.score.slice(), pos0: G.pos, cpuTO: 0, tos: [] };
+  G.chain = null; G.q4 = { stage: 'plan', len: sp.secs, clock: sp.secs, to: [sp.tos, sp.tos], plans: [null, null], trip: 0, seed: 0, carry: null, start: G.score.slice(), pos0: G.pos, cpuTO: 0, tos: [] };
   return G.q4;
 };
 
@@ -60,7 +60,7 @@ C.v2.q4Run = function (G: any, pick: any, call: any, seed: number, opt?: any) {
   if (q.clock <= E.CLOCK + C.v2.ADVANCE && G.score[1 - off] - G.score[off] === 3 && !opt.noNeed3) { po.need3 = true; po.sel = 'three'; } // down three on what is likely the last trip: only a three ties it
   C.memory(G, po, pd);
   var game = q.clock, close = Math.abs(G.score[0] - G.score[1]) <= 5;
-  var sim = simOf(G, seed, opt);
+  var sim = simOf(G, seed, opt); if (sim.rv) sim.chain = G.chain || null; // the live 4th quarter flows: a defensive rebound or a steal can start a fast break
   var pre = sim.score[off], frames: string[] = [], log: any[] = [], gc: number[] = [], ok: number[] = [], seen = sim.events.length, g = 0, k, buzzer = false, fouled = false, live = 0;
   sim.startPossession(off, po, pd);
   // the ball comes up the floor: the engine starts a trip in the half court with the shot clock already run down a little; a real
@@ -71,7 +71,7 @@ C.v2.q4Run = function (G: any, pick: any, call: any, seed: number, opt?: any) {
   game = Math.max(0, game);
   sim.clutch = game <= 60 && close; sim.lastOwn = game <= E.CLOCK; // the late-game rules: composure late and close, and the intentional free-throw miss on what is likely the last trip
   function cap() { if (sim.sc > game) sim.sc = game; } // the shot clock is off when the game clock is shorter
-  cap();
+  cap(); if (opt.watch) opt.watch(sim); // the recorder (V2 court) sees the start, as Coach.run shows it
   var dt = 1 / 60, behind = function () { return sim.score[off] - sim.score[sim.defTeam]; }; // how far the defense is behind
   function grab() {
     frames.push(sim.frame().join(',')); gc.push(Math.round(game * 10));
@@ -99,7 +99,7 @@ C.v2.q4Run = function (G: any, pick: any, call: any, seed: number, opt?: any) {
   }
   if (!sim.done) { sim.finish('to', 0, true); }
   if (sim.done.type === 'to' && game <= 0.05 && (sim.done.label === 'Shot clock' || buzzer)) { buzzer = true; }
-  for (k = 0; k < 44; k++) { sim.step(dt); if (k % 4 === 0) grab(); }
+  for (k = 0; k < 44; k++) { sim.step(dt); if (opt.watch) opt.watch(sim); if (k % 4 === 0) grab(); }
   var out: any = outcome(sim, off, pre); out.frames = frames; out.log = log; out.gc = gc; out.ok = ok; out.off = off; out.clock = game; out.buzzer = buzzer; out.fouled = fouled;
   if (buzzer) { out.type = 'end'; out.label = 'Buzzer'; if (out.ff) out.ff[6] = 0; out.log = out.log.filter(function (l: any) { return l[1] !== 'Shot clock violation.'; }); }
   return out;

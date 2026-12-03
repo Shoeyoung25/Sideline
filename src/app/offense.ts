@@ -27,7 +27,7 @@ export function fbFocus(f) { // the go-to man: the coach's pick, or the best fit
 }
 export function situation(pos) {
   if (pos == null) pos = S.G.pos; var mine = Math.floor(pos / 2) + 1, ot = pos >= S.G.n * 2;
-  var q = S.G.q4; if (q && S.G.phase === 'final') return 'Possessions + 4th quarter'; if (q && pos >= q.pos0) { if (q.stage !== 'done' || pos < q.posEnd) return '4th quarter'; ot = true; } // after a live 4th, a tie goes to one more coached trip each
+  var q = S.G.q4; if (q && S.G.phase === 'final') return 'Possessions + 4th quarter'; if (S.G.phase === 'final' && S.V === 'final') return S.G.mode === 'learn' ? 'Practice' : S.G.n + ' possessions each' + (S.G.hist.length > S.G.n * 2 ? ' · overtime' : ''); /* the final screen: what kind of game it was */ if (q && pos >= q.pos0) { if (q.stage !== 'done' || pos < q.posEnd) return '4th quarter'; ot = true; } // after a live 4th, a tie goes to one more coached trip each
   if (S.G.fmt === 'q4' && !q && S.G.n * 2 - pos <= 2) return 'Possession ' + Math.min(mine, S.G.n) + ' of ' + S.G.n + ' · then the 4th';
   return (S.G.mode === 'learn' ? 'Practice · ' : '') + (ot ? 'Overtime' : 'Possession ' + Math.min(mine, S.G.n) + ' of ' + S.G.n + (S.G.n * 2 - pos <= 2 ? ' · last one' : ''));
 }

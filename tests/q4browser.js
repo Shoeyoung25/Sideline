@@ -8,7 +8,7 @@ const OUT = process.argv[2] || '/tmp/shots'; fs.mkdirSync(OUT, { recursive: true
   for (const [w, hgt, tag] of [[390, 800, ''], [320, 568, '_320'], [844, 390, '_side']]) {
     const ctx = await b.newContext({ viewport: { width: w, height: hgt }, deviceScaleFactor: 1, reducedMotion: 'reduce' }), pg = await ctx.newPage();
     pg.on('pageerror', e => errs.push(tag + ' ' + String(e))); await pg.route('**/vendor/firebase-*', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
-    await pg.goto('http://localhost:8765/index.html?v2=1'); await pg.waitForFunction('window.__sl'); await pg.evaluate('localStorage.clear(); localStorage.setItem("sl2.v2","true")');
+    await pg.goto('http://localhost:8765/index.html'); await pg.waitForFunction('window.__sl'); await pg.evaluate('localStorage.clear(); localStorage.setItem("sl2.v","2")');
     await pg.reload(); await pg.waitForFunction('window.__sl');
     const V = () => pg.evaluate('__sl.state().V'), wait = ms => pg.waitForTimeout(ms), shot = (n, full) => pg.screenshot({ path: OUT + '/' + n + tag + '.png', fullPage: !!full });
     await pg.evaluate('__sl.ui.setup={lvl:1,n:5,teams:"deal",fmt:"q4"}; __sl.go("setup")'); await wait(150); await shot('q4_setup', true);

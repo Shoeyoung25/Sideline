@@ -14,6 +14,7 @@ function fakeLS(limit) {
 }
 function fresh(ls, cap) { // a new launch: store.js read again against this storage
   delete require.cache[require.resolve(path.join(root, 'store.js'))];
+  try { if (ls.getItem('sl2.v') == null && !ls.legacy) ls.setItem('sl2.v', '2'); } catch (e) { /* storage switched off */ } // data saved by this version unless a test says it is older (the V2 launch clears older saves)
   globalThis.localStorage = ls; if (cap) globalThis.Capacitor = cap; else delete globalThis.Capacitor;
   return require(path.join(root, 'store.js'));
 }
@@ -36,15 +37,14 @@ function game(extra) { return Object.assign({ mode: 'cpu', gid: 'c1', at: 1, n: 
 
 // ---------- upgrading a phone from the version that kept one game, and the first version's keys ----------
 {
-  const ls = fakeLS(); const old = game({ gid: undefined });
+  const ls = fakeLS(); ls.legacy = true; const old = game({ gid: undefined });
   ls.setItem('sl2.game', JSON.stringify(old)); ls.setItem('sideline.prog', '{"a":1}'); ls.setItem('sideline.turns', '[]'); ls.setItem('sideline.sound', 'false');
   const S = fresh(ls); S.migrate(BB);
   const L = J(ls, 'sl2.games');
-  ok(Array.isArray(L) && L.length === 1 && L[0].score[0] === 3 && /^c/.test(L[0].gid), 'the one saved game joins the list of games going');
+  ok(L == null, 'the one saved game is cleared with the rest at the V2 launch');
   ok(ls.getItem('sl2.game') == null && ls.getItem('sideline.prog') == null && ls.getItem('sideline.turns') == null, 'old keys nothing reads any more are removed');
   ok(J(ls, 'sideline.sound') === false, 'the sound setting is kept');
   ok(J(ls, 'sl2.v') === S.VERSION, 'the schema version is written');
-  ok(L[0].rs === S.sig(BB) && L[0].nm[L[0].teams[0][0]] === BB.players[L[0].teams[0][0]].name, 'the game is stamped with the player list it was made on');
   const before = [...ls.m.entries()].join(); S.migrate(BB); fresh(ls).migrate(BB);
   ok([...ls.m.entries()].join() === before, 'running the upgrade again changes nothing');
 }
@@ -52,9 +52,25 @@ function game(extra) { return Object.assign({ mode: 'cpu', gid: 'c1', at: 1, n: 
 // ---------- a save from a version before some fields existed ----------
 {
   const ls = fakeLS(), g = game(); delete g.hot; delete g.calls; delete g.total; delete g.hist; delete g.pos;
-  ls.setItem('sl2.games', JSON.stringify([g])); ls.setItem('sl2.v', '1');
+  ls.setItem('sl2.games', JSON.stringify([g])); ls.setItem('sl2.v', '2');
   fresh(ls).migrate(BB); const s = J(ls, 'sl2.games')[0];
   ok(s && Array.isArray(s.calls) && s.calls.length === 2 && s.hot && s.total === 14 && Array.isArray(s.hist) && s.pos === 0, 'missing fields get the defaults a new game starts with');
+}
+
+// ---------- V2 launch (Dec 3 2026): a fresh start. Saved games and plays are cleared once; lessons and settings stay ----------
+{
+  const ls = fakeLS();
+  ls.setItem('sl2.games', JSON.stringify([game({ fmt: 'q4' })])); ls.setItem('sl2.v', '1'); ls.setItem('sl2.v2', 'false'); ls.setItem('sl2.engine', 'true');
+  ls.setItem('sl2.log', '[{"id":"a","score":[1,2],"trips":[]}]'); ls.setItem('sl2.plays', '[{"id":"p","name":"Mine","setup":[1,2,3,4,5],"beats":[]}]');
+  ls.setItem('sl2.turns', '[{"code":"ABCD","me":0}]'); ls.setItem('sl2.seen.ABCD', '{}'); ls.setItem('sl2.setup', '{"n":7}');
+  ls.setItem('sideline.sound', 'false'); ls.setItem('sl2.learn', '{"first":1}'); ls.setItem('sl2.coachName', '"Shu"');
+  const S = fresh(ls); S.migrate(BB);
+  ok(['sl2.games', 'sl2.log', 'sl2.plays', 'sl2.turns', 'sl2.seen.ABCD', 'sl2.setup', 'sl2.v2', 'sl2.engine'].every(k => ls.getItem(k) == null), 'saved games, finished games, drawn plays, friend games and the old V2 switches are cleared');
+  ok(J(ls, 'sideline.sound') === false && J(ls, 'sl2.learn').first === 1 && J(ls, 'sl2.coachName') === 'Shu' && J(ls, 'sl2.v') === 2, 'lessons, sound and the coach name are kept; the data is marked version 2');
+  S.set('sl2.games', [game({ gid: 'c9' })]); fresh(ls).migrate(BB);
+  ok(J(ls, 'sl2.games').length === 1, 'the wipe runs once: a game started after it is kept on the next launch');
+  const ls2 = fakeLS(); ls2.legacy = true; ls2.setItem('sl2.games', JSON.stringify([game({ gid: 'c8' })])); fresh(ls2).migrate(BB);
+  ok(J(ls2, 'sl2.games').length === 1, 'storage cleared mid-session (no version mark, no V1 keys) does not wipe a game started since');
 }
 
 // ---------- damaged saves: dropped, never a crash ----------
@@ -79,7 +95,7 @@ function game(extra) { return Object.assign({ mode: 'cpu', gid: 'c1', at: 1, n: 
   const g2 = S0.stamp(game({ gid: 'c8' }), BB), names = g2.teams[1].map(id => BB.players[id].name);
   // the next version: same players, reversed, plus one new one at the front
   const list = [{ name: 'New Guy' }].concat(BB.players.slice().reverse()).map((p, i) => Object.assign({}, p, { id: i })), BB2 = { players: list };
-  const ls = fakeLS(); ls.setItem('sl2.games', JSON.stringify([g, g2])); ls.setItem('sl2.v', '1');
+  const ls = fakeLS(); ls.setItem('sl2.games', JSON.stringify([g, g2])); ls.setItem('sl2.v', '2');
   const S = fresh(ls); S.migrate(BB2); const L = J(ls, 'sl2.games'), a = L.find(x => x.gid === 'c9'), b = L.find(x => x.gid === 'c8');
   ok(b && b.teams[1].map(id => list[id].name).join() === names.join(), 'a game in progress keeps the same players when the list is reordered');
   ok(a && a.auc.lots[0].map(id => list[id].name).join() === [7, 8].map(id => BB.players[id].name).join() && list[a.auc.own[0][0]].name === BB.players[7].name && a.auc.sold[a.auc.own[0][0]] === 0 && a.auc.last[0].id === a.auc.own[0][0], 'an auction in progress keeps its players, buys and last round');
