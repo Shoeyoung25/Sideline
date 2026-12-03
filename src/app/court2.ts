@@ -3,11 +3,11 @@
    court.js (the Studio Ink court with PixiJS inside) is fetched only the first time a V2 possession is watched; until it is
    there, or if it fails, or the possession has no recording (an older saved game, a friend game's replay from the server),
    the V1 player plays it as before. */
-import { ls } from './base';
+import { isV2 } from './v2';
 import { Recorder } from '@sl/sim';
 
-/** Is "Try V2" on? (The switch itself lives with the V2 game formats; this reads the same saved key.) */
-export function v2On() { try { return !!ls('sl2.v2', false) || /[?&]v2=1\b/.test(location.search); } catch (e) { return false; } }
+/** Is "Try V2" on? (src/app/v2.ts holds the switch.) */
+export function v2On() { try { return isV2(); } catch (e) { return false; } }
 
 /** A recorder for one possession when V2 is on (pass rec.watch as the run's opt.watch), else null. */
 export function maybeRecorder(seed) { return v2On() ? new Recorder(seed) : null; }
