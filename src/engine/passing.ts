@@ -67,7 +67,7 @@ Sim.prototype.catchEV = function (H, T) {
 // the kick-out: a driver in the paint who drew the help finds the open shooter if that look beats his own finish
 Sim.prototype.kickOut = function (H, ev) {
   if (this.sc < 2.2 || (H.kickAt != null && this.t >= H.kickAt && this.t - H.kickAt < 0.5)) return false; H.kickAt = this.t; // one look per moment, not a fresh one every frame
-  var self = this, best = null, bv = ev + E.KICK;
+  var self = this, best = null, bv = ev + E.KICK + (this.rv && pd(H, hoop(this.offTeam)) > 5.5 ? E.V2.KICKS : 0); // V2: a driver stopped short of the rim likes his floater: the kick has to be clearly better
   this.offs().forEach(function (T) { if (T === H) return; var w = w2h(self.offTeam, T.x, T.y); if (Math.sqrt(w.hx * w.hx + (w.hy - 5.25) * (w.hy - 5.25)) < 21) return; var L = self.passOpt(H, T, 0, false, 0.6); self.noteLook(H, L, bv); if (L.per > 0.15 || !L.seen) return; if (L.v > bv) { bv = L.v; best = T; } }); // only the men he sees, judged as well as he reads
   if (!best) return false;
   var o = this.o; o.opt = null; o.late = null; o.beats = null; o.gen = false; o.soc = best.slot; H.driving = false; H.lay = false; this.tag(6, best);

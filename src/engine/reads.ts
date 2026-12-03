@@ -204,6 +204,7 @@ Sim.prototype.startBeat = function (i) {
       if (o.late && o.late.s === a.s) { o.late.then.push(a); continue; } // the passer moves once the ball is gone
       if (o.ho && o.ho.g === p) { o.ho.then.push(a); continue; } // the man handing off moves once the ball is gone
       w = h2w(off, a.x, a.y); p.tx = clamp(w.x, 1.5, 48.5); p.ty = clamp(w.y, 1.5, 92.5); p.sp = a.k === 'mv' ? 0.92 : 0.85; p.scrUntil = 0; p.scrPending = a.k === 'scr'; this.setPath(p, a.w || a.c);
+      if (this.rv && a.ghost) this.ghost(p);
       if (a.k === 'mv' && p !== H && dist(p.x, p.y, p.tx, p.ty) > 8) {
         var cg = this.guardOf(p), toRim = pd(p, hoop(off)) - dist(p.tx, p.ty, hoop(off).x, hoop(off).y) > 5;
         if (cg && pd(cg, p) < 8) { var pr0 = this.d.ppRule[p.slot] || this.d.pp[p.slot] || this.d.press, dz = this.spotFor(cg, p.tx, p.ty, 'deny', 6), late = dz ? -0.2 : 0.1 + (this.o.fooled ? 0.1 : 0) - (this.o.jumped === 'screen' && !this.o.gen ? 0.14 : 0) + (this.o.fresh && !this.o.gen ? 0.12 : 0) - 0.05 * (this.o.gen ? 0 : this.o.read) + (p.r.oiq - cg.r.diq) / 250 + (toRim && (this.d.deny[p.slot] || pr0 === 'tight') ? 0.22 : 0) - (pr0 === 'sag' && toRim ? 0.1 : 0); var kw = this.d.knows && !this.o.gen ? this.d.knows[cg.slot] : 0; if (kw === 1) { late = -0.2; this.knowNote(cg, p, 1); } else if (kw === -1 && toRim) { late += 0.4; cg.stun = Math.max(cg.stun, 0.8); this.knowNote(cg, p, -1); } late = late * (1 - E.FAM * 1.4 * this.famQ(cg, 'cut')) + E.FAM * 0.4 * this.famQ(cg, 'scr'); cg.reactUntil = this.t + clamp(late, 0.03, 0.5); if (dz && kw !== 1) this.spotNote(dz, cg, 26, cg.name + ' beats ' + p.name + ' to the spot his coach pointed to.', p); }
@@ -224,9 +225,9 @@ Sim.prototype.live = function (H) {
   o.liveAt = t + 0.12;
   if (H.dribbled && this.sc > 2.5 && t - (H.catchT || 0) > 0.5 && !(o.endSh >= 0) && !(o.tr && o.tr.shot)) { // the pull-up: a shot maker on the move rises up when the defense gives him room
     var pu = this.shotInfo(H), pbad = (this.need3Now() && pu.type !== 'three') || (this.must2Now() && pu.type === 'three');
-    if (!pbad && pu.type !== 'rim' && pu.d1 >= (this.sc > 6 ? 3.4 : 2.8)) { /* early in the clock a pull-up needs real room: a hand in his face is a bad shot with 15 seconds left */
+    if (!pbad && pu.type !== 'rim' && pu.d1 >= (this.rv && pu.type === 'short' ? this.puRoom(pu) : this.sc > 6 ? 3.4 : 2.8)) { /* early in the clock a pull-up needs real room: a hand in his face is a bad shot with 15 seconds left */
       var hab = pu.type === 'three' ? Math.max(0, H.r.three - 80) * 0.008 + 0.04 * bg(H, 'arc') : Math.max(0, (pu.type === 'mid' ? H.r.mid : (H.r.mid + H.r.ins) / 2) - 78) * 0.006 + 0.03 * bg(H, 'smo');
-      var iqP = Math.min(1, iqQ(H)), early = pu.type !== 'three' ? 0 : this.sc > 12.5 ? 1 : this.sc > 8 ? 0.5 : 0, pbar = 1.0 + 0.08 * (1 - iqP) + (pu.type === 'three' ? early * (0.08 + 0.14 * iqP) : this.sc > 12.5 ? 0.1 : this.sc > 8 ? 0.03 : 0) - selB(o.sel, pu.type) + (H.driving ? 0.04 : 0); /* early in the clock a smart player hunts a better look than a pull-up three: it has to be worth a good possession, not just a shot he likes (the mid pull-up a drop gives is left alone) */
+      var iqP = Math.min(1, iqQ(H)), early = pu.type !== 'three' ? 0 : this.sc > 12.5 ? 1 : this.sc > 8 ? 0.5 : 0, pbar = 1.0 + 0.08 * (1 - iqP) + (pu.type === 'three' ? early * (0.08 + 0.14 * iqP) : this.sc > 12.5 ? 0.1 : this.sc > 8 ? 0.03 : 0) - selB(o.sel, pu.type) + (H.driving ? 0.04 : 0) - (this.rv && pu.type === 'short' ? E.V2.PU_MID : 0); /* V2: the drive that meets a wall pulls up (the NBA's mid-range) */ /* early in the clock a smart player hunts a better look than a pull-up three: it has to be worth a good possession, not just a shot he likes (the mid pull-up a drop gives is left alone) */
       if (pu.ev + hab * (1 - 0.5 * early) + 0.5 * tend(H, pu.type) * (1 - 0.5 * early) + this.readNoise(shotQ(H)) * 0.4 >= pbar) { if (this.extraPass(H, pu)) return true; o.opt = null; H.driving = false; this.ev(H.name + (pu.type === 'three' ? ' pulls up from three.' : ' stops and pulls up.'), 'play'); this.shoot(H); return true; }
     }
   }
@@ -381,10 +382,12 @@ Sim.prototype.advance = function (dt) { // the inbound: in to the ball handler, 
 
 Sim.prototype.updOffense = function (dt) {
   var o = this.o, H = this.holder();
+  if (this.gath) { this.updGather(); return; } // V2: a shooter in his motion
   if (this.ball.fly || this.ball.reb || !H) return;
   if (!H.dribbled && this.t - (H.catchT || 0) > 1.1) H.dribbled = true; // he has held it long enough to be putting it on the floor: any shot now is off the bounce
   if (H.stripAt && this.t >= H.stripAt) { var sb = this.P[H.stripBy]; H.stripAt = 0; if (H.driving && sb && pd(sb, H) < 3.6) { this.loseBall(sb.name + ' pokes it away from ' + H.name + '.' + this.note(sb, 'glv'), sb, 'Steal', 0, 0, 0.24); return; } }
   if (o.phase === 'adv') { this.advance(dt); return; }
+  if (o.phase === 'trans') { this.updTrans(dt); return; } // V2: the open floor
   this.offBall(H);
   if (this.sc <= 3.6 && !o.forced) { o.forced = true; o.beats = null; o.ho = null; o.opt = null; o.defer = null; this.offs().forEach(function (q) { q.driving = false; }); o.phase = 'run'; o.think = Math.min(o.think, 0.05); o.free = true; }
   if (o.phase === 'reset') { this.resetStep(); return; }
@@ -401,9 +404,9 @@ Sim.prototype.updOffense = function (dt) {
   }
   if (H.driving && !H.post && !H.floatTried && this.sc > 1) { // the help is waiting at the rim: pull up for the floater, or kick it out
     var hpF = hoop(this.offTeam), drF = pd(H, hpF);
-    if (drF > 7 && drF < 13) {
+    if (drF > (this.rv ? 6 : 7) && drF < (this.rv ? 15 : 13)) {
       var GF = this.guardOf(H), wallF = this.defs().some(function (q) { return q !== GF && q.stun <= 0.1 && pd(q, hpF) < 5.5 && pd(q, hpF) < drF - 2; });
-      if (wallF) { H.floatTried = true; var fs = this.shotInfo(H); if (this.kickOut(H, fs.ev + 0.05)) return; if (fs.type !== 'rim' && fs.ev + this.readNoise(shotQ(H)) * 0.5 >= 0.66) { H.driving = false; this.ev(H.name + ' stops short of the help and floats one.', 'play'); o.beats = null; this.shoot(H); return; } }
+      if (wallF || (this.rv && !this.beaten(H))) { H.floatTried = true; /* V2: a driver his man stayed in front of stops and rises too */ var fs = this.shotInfo(H); if (this.rv && this.floater(H, fs)) return; if (this.kickOut(H, fs.ev + 0.05)) return; if (fs.type !== 'rim' && fs.ev + this.readNoise(shotQ(H)) * 0.5 >= 0.66) { H.driving = false; this.ev(H.name + ' stops short of the help and floats one.', 'play'); o.beats = null; this.shoot(H); return; } }
     }
   }
   if (o.beats) { this.runBeats(); return; }

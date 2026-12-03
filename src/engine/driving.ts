@@ -19,6 +19,7 @@ Sim.prototype.pBeat = function (H, G, post) {
     if (d.contest[G.slot] > this.t) p += 0.16; else if (d.deny[H.slot]) p += 0.26; else if (pr === 'tight') p += 0.18; else if (pr === 'sag') p -= 0.2;
     var hp = hoop(this.offTeam), u = unit(G.x, G.y, H.x, H.y);
     if (G.vx * u.x + G.vy * u.y > 8) p += 0.18; // closing out hard
+    if (this.rv && G.iceT > this.t) p += E.V2.ICE_BEAT; // V2: iced, he gets the sideline (into the big waiting there)
     if (d.style === 'zone') p -= 0.08;
   }
   return clamp(p + ovr, 0.08, 0.9);

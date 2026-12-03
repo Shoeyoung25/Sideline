@@ -15,6 +15,7 @@ export function stackCut(v) { // how much of a pile of bonuses to take back
 }
 export function bg(p, id) { var b = p && p.r.b; return b && !E.noBadges ? BF[b[id] || 0] : 0; }
 export function Sim(teams, seed) {
+  this.rv = !!E.REAL; // the V2 engine switch for this sim (coach's simOf can set it per game)
   this.rand = mulberry(seed || 1); this.rand2 = mulberry(((seed || 1) ^ 0x5bd1e995) + 17); // rand2: the coach's pointers draw from their own stream, so marking a spot does not reshuffle the rest of the trip
   this.t = 0; this.P = []; this.score = [0, 0]; this.events = []; this.done = null;
   this.inbound = false; this.offTeam = 0; this.defTeam = 1; this.sc = 24;
@@ -127,6 +128,7 @@ Sim.prototype.startPossession = function (offTeam, po, pdn) {
   this.d.mspots = (Array.isArray(sn.keys) ? sn.keys : []).slice(0, 3).filter(function (k) { return k && (k[0] === 'screen' || k[0] === 'deny') && isFinite(k[1]) && isFinite(k[2]); }).map(function (k) { var w = h2w(offTeam, k[1], k[2]); return { k: k[0], x: w.x, y: w.y, told: 0, mem: 1 }; }); // what the readers remember of this action: where its screen comes and where the ball goes
   this.d.anySp = this.d.spots.length > 0 || this.d.mspots.length > 0;
   if (po.hunt != null && po.hunt >= 0 && po.hunt < 5 && style !== 'zone') this.o.focus = assign[po.hunt]; // go at one defender: the ball goes to whoever he is guarding
+  if (this.rv) this.chainStart(po); // V2: after a defensive rebound or a steal, the trip may start in the open floor
 };
 
 Sim.prototype.guardOf = function (p) {

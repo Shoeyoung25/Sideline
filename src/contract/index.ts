@@ -71,6 +71,7 @@ export interface ShotInfo {
   label: string;         // the engine's own words: 'dunk', 'at the rim', 'jumper', ...
   release: number;       // release time (s), the same as the flight's t0
   entry: number;         // entry angle at the rim (degrees below level): about 45 for a jumper, steeper for a dunk
+  gather?: number;       // V2 engine only: when the shooting motion began (the catch or the stop), s; the 'shoot' action runs from here
 }
 
 export type EventKind = 'start' | 'release' | 'catch' | 'screen' | 'closeout' | 'contest' | 'rim' | 'rebound' | 'foul' | 'whistle'
