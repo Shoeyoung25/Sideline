@@ -1,0 +1,57 @@
+# Code: where things live (V2 foundation, Dec 3 2026)
+
+The source is TypeScript in `src/`, split into small modules so several pieces of work can go on at once without
+colliding. `npm run build` turns it into the plain script files the site serves from the repo root (`data.js`,
+`engine.js`, `coach.js`, `board.js`, `learn.js`, `store.js`, `native.js`, `app.js`, plus `sim-worker.js`).
+Cloudflare Pages and GitHub Pages serve the repo as it is, with no build step of their own, so **the built files are
+committed**: edit `src/`, run `npm run build`, commit both. Never edit the root `.js` files by hand (each one says so on its
+first line); CI fails when they do not match `src/`.
+
+```
+npm ci              # once: TypeScript and Vite
+npm run build       # src/ -> the root .js files
+npm run check       # type check
+npm test            # the quick gates (see tests/run.mjs); npm test -- --all adds the slow engine tests
+npm run dev         # Vite dev server (for V2 screens as they arrive)
+```
+
+## Packages (`src/<name>/index.ts`, imported as `@sl/<name>`)
+
+| Package | Was | What |
+|---|---|---|
+| `data` | `data.js` | `players.ts` the player pool and ratings, `badges.ts`, `card.ts` the player card, playbook and looks |
+| `engine` | `engine.js` | One possession on a court. `core.ts` geometry, formations and the `E` object; `sim.ts` the `Sim`, badges, the start of a possession; then `shooting`, `passing`, `driving`, `offense`, `reading`, `reads`, `defense`, `movement`, `freethrows`, `calls`, `frame`; `api.ts` fills in `E` |
+| `coach` | `coach.js` | `playbook`, `defense` (calls into plans), `run` (running a possession, memory, play fingerprints), `computer` (the computer coach), `auction`, `teams` |
+| `board` | `board.js` | `court`, `strokes`, `diagrams`, `player` (the recording player), `editor` (the drawing tool) |
+| `learn` | `learn.js` | The lessons |
+| `store` | `store.js` | Everything kept on the phone |
+| `native` | `native.js` | The iPhone app's native touches |
+| `app` | `app.js` | Screens and flow: `base`, `sound`, `frame`, `cards`, `home`, `lessons`, `cpu`, `games`, `auction`, `offense`, `draw`, `defense`, `watch`, `friend`, `gamelist`, `start`, `native`. `state.ts` holds what several screens change (`S.G`, `S.V`, `S.net`...). `index.ts` loads them all, then boots |
+| `contract` | new | The engine event contract for the V2 court and replays: per-tick bodies (position, speed, facing, action), ball flights with true arcs, timed events. Agreed with the court art work |
+| `sim` | new | Runs a possession on the page or in the sim worker (`worker.ts` -> `sim-worker.js`), and records it in the contract (`record.ts`). `SimClient` falls back to the page when there is no worker |
+| `telemetry` | new | The private event log and crash catcher. Nothing leaves the phone (see the file's top note) |
+| `classic` | new | The entries that build each root script with the same global as before (`BB`, `BBEngine`, `Coach`, `Board`, `SLStore`) |
+
+The ported V1 modules start with `// @ts-nocheck` and get types as they are touched; new code is strictly typed.
+`tests/modorder.mjs` checks what `@ts-nocheck` would hide: every name is defined or imported, and no module reads a value
+or calls into another part of its package while loading before that part has loaded (only `index.ts` boots).
+
+## Rules that keep play identical
+
+- `classic/v1/` is the V1 engine exactly as it was. `tests/classic.js` plays 400 seeded possessions through it and through the
+  current build and fails on any difference. V2 engine upgrades go behind a switch that is off by default; with it off the
+  game must still match Classic.
+- `tests/feel.js` and `tests/determinism.js` as before. Recording the contract never draws a random number or changes
+  the sim (`tests/contract.js`), and the worker plays exactly like the page (`tests/worker.js`).
+
+## Tests
+
+Node tests run as before (`node tests/feel.js`). Browser tests no longer need a web server: run them with the shared helper,
+`node -r ./tests/serve.js tests/browser.js`, which serves the repo inside Playwright.
+
+## Known follow-ups
+
+- `research/pool2/build.py` still writes a whole `data.js`. The player table now lives in `src/data/players.ts` (the `RAW`
+  lines); point the script there before the next roster refresh.
+- The V1 screens still run each possession on the page (it takes about 7 ms). V2 screens use `SimClient`, which runs it in
+  the worker.

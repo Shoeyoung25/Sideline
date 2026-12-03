@@ -5,6 +5,9 @@ description: Sideline's computer coach in coach.js: offense play choice, defensi
 
 # Tactical AI (coach.js, `window.Coach`)
 
+> Since Dec 3 2026 the code is TypeScript in `src/` (CODE.md): `engine.js` is built from `src/engine/*.ts`, `coach.js` from `src/coach/`, `app.js` from `src/app/`, `board.js` from `src/board/`, `data.js` from `src/data/`. Function names are unchanged. Edit `src/`, run `npm run build`, commit both; never edit the root `.js` files.
+
+
 ## Defense (`C.aiDef(G, team, lvl, rand)`)
 1. **Scouting report** (`C.kindOdds`): a prior from the offense roster (handler, shooters, a post big, speed), plus what it has run. Hard weights recent runs more.
 2. **Expected points per look**: the report times `KTAB[kind][look]`, plus roster reads (shooters punish zones, a tall front line costs a switching team, handlers beat pressure).

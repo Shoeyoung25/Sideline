@@ -9,7 +9,8 @@
 | Friend games | Firebase Realtime Database, project `sideline-ba3b3` | One record per game at `rooms/t-<code>/g`, its last-active time at `rooms/t-<code>/t` |
 | iPhone app | `native/`, built and sent to TestFlight by GitHub Actions | See APP.md |
 
-No build step. Build command empty, output directory `/`.
+No build step on Cloudflare. Build command empty, output directory `/`. The code is TypeScript in `src/`; `npm run build`
+writes the root script files and they are committed (CODE.md), so Cloudflare serves them as they are.
 
 ## Database rules
 
@@ -32,10 +33,12 @@ written, nobody can list the games or delete one, and nothing else can be stored
 | `data.js` | Players: season stats and 2K27 attributes, reduced to nine ratings and up to two traits each. Playbook. |
 | `learn.js` | The lessons: each step of each walk-through, and the coach's note that points at the real screen. |
 | `store.js` | Everything kept on the phone: one place reads and writes saved games, plays and settings. It upgrades saves from older versions at launch, drops damaged ones, matches saved games to a changed player list by name, and in the iPhone app copies every write to the app's own storage. `tests/store.js` guards it. |
-| `engine.js` | Plays one possession on a court. No screen code. |
+| `engine.js` | Plays one possession on a court. No screen code. Built from `src/engine/` (all of these `.js` files are built from `src/`: CODE.md). |
 | `coach.js` | Turns calls into engine plans, the computer coach, the auction. No screen code. |
 | `board.js` | Everything drawn on a canvas: court, magnets, notation, playback, the drawing tool. |
 | `app.js` | Screens and game flow, and the friend-game sync. |
+| `sim-worker.js` | The sim worker: runs possessions off the main thread, same result as the page. Built from `src/sim/`. |
+| `classic/v1/` | The V1 engine, frozen, for side-by-side checks and Classic mode. |
 | `vendor/` | The Firebase SDK for friend games, bundled so no code loads from other sites. |
 | `native/` | The iPhone app (Capacitor). See APP.md. |
 | `scripts/firebase-maint.mjs` | Database upkeep: publishes the rules, clears games untouched for 60 days. |

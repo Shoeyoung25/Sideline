@@ -5,6 +5,9 @@ description: How Sideline runs one possession in engine.js: shot clock, shot and
 
 # Possession engine (engine.js, `window.BBEngine`)
 
+> Since Dec 3 2026 the code is TypeScript in `src/` (CODE.md): `engine.js` is built from `src/engine/*.ts`, `coach.js` from `src/coach/`, `app.js` from `src/app/`, `board.js` from `src/board/`, `data.js` from `src/data/`. Function names are unchanged. Edit `src/`, run `npm run build`, commit both; never edit the root `.js` files.
+
+
 One `Sim` runs one possession at a time on a full court (world feet: x 0..50, y 0..94). Plays use half-court feet (`h2w`, `w2h`; hoop at (0, 5.25)).
 
 ## Flow of a possession

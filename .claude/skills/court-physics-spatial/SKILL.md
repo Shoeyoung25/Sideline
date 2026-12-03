@@ -5,6 +5,9 @@ description: Movement, screens, closeouts, contests, passing lanes and ball flig
 
 # Court physics and spacing (engine.js)
 
+> Since Dec 3 2026 the code is TypeScript in `src/` (CODE.md): `engine.js` is built from `src/engine/*.ts`, `coach.js` from `src/coach/`, `app.js` from `src/app/`, `board.js` from `src/board/`, `data.js` from `src/data/`. Function names are unchanged. Edit `src/`, run `npm run build`, commit both; never edit the root `.js` files.
+
+
 ## Movement (`move`)
 - Players steer toward a target with acceleration. The time constant depends on speed and weight.
 - Reversing at speed halves the wanted speed: he must plant first.

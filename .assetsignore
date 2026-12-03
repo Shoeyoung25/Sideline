@@ -14,3 +14,12 @@ native
 scripts
 APP.md
 .gitignore
+
+# the TypeScript source, the frozen V1 engine and the build tooling (the site serves only the built files)
+src
+classic
+package.json
+package-lock.json
+tsconfig.json
+CODE.md
+.shots
