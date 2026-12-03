@@ -153,7 +153,7 @@ export var STEPS = [
     // Only on a phone that played the earlier version (marked version 1, or holding its oldest keys): storage cleared
     // in the middle of a session reads as version 0 again, and must not wipe a game started since.
     if (!wasV1) return;
-    ['sl2.games', 'sl2.log', 'sl2.plays', 'sl2.turns', 'sl2.file', 'sl2.record', 'sl2.setup', 'sl2.fb', 'sl2.ofree', 'sl2.v2', 'sl2.engine'].forEach(remove);
+    ['sl2.game', 'sl2.games', 'sl2.log', 'sl2.plays', 'sl2.turns', 'sl2.file', 'sl2.record', 'sl2.setup', 'sl2.fb', 'sl2.ofree', 'sl2.v2', 'sl2.engine'].forEach(remove);
     rawKeys().forEach(function (k) { if (/^sl2\.seen\./.test(k)) remove(k); });
   }
 ];
