@@ -1,8 +1,8 @@
 /* Sideline offline support. Always tries the network first so a new build shows up at once;
    falls back to the last copy it saw, so lessons and games against the computer work with no signal. */
-var CACHE = 'sideline-v5';
+var CACHE = 'sideline-v6'; // V2 launch: older copies (V1) are deleted when this worker takes over
 self.addEventListener('install', function (e) { self.skipWaiting(); });
-self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
+self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); })); }).catch(function () {}).then(function () { return self.clients.claim(); })); });
 self.addEventListener('fetch', function (e) {
   var req = e.request; if (req.method !== 'GET') return;
   var url = new URL(req.url);

@@ -17,9 +17,10 @@ Sim.prototype.shotInfo = function (p, closeBy) {
   // (perimeter defense on a jumper; rim protection, shot blocking and strength at the rim). Beaten men (stunned, trailing, behind
   // him) count a little farther away. Pressure P runs 0 (nobody can reach it) to 1 (smothered); openness is 1 - P. d1 restates
   // openness as feet (an average defender of the same height standing d1 feet away), so every label and threshold reads one number.
+  var tRel = this.rv && E.V2.PROJ && !this.relNow && !closeBy && this.ball.h === p.i && !this.gath ? this.releaseTime(p, { type: type, qd: 0 }).g : null; // V2: how long until the ball would leave his hands
   var rim0 = type === 'rim', n1 = null, n2 = null, P1 = 0, P2 = 0, k, dd, sk, pr, q, beaten = false;
   for (k = 0; k < 5; k++) {
-    q = defs[k]; dd = pd(q, p); if (this.relD0 && this.relD0[k] > dd) dd += (this.relD0[k] - dd) * (rim0 ? E.V2.LATE_RIM : E.V2.LATE); /* V2: a man who ran at him during the gather is still arriving at release: he gets part of that ground, not all of it */ if (closeBy) dd = Math.max(rim0 ? 0.9 : 1.3, dd - (q === this.cbG ? this.cbC : closeBy));
+    q = defs[k]; dd = pd(q, p); if (this.relDL && this.relDL[k] > dd) dd = this.relDL[k]; /* V2: his hand is where he was a beat before the release (real.ts handLag) */ else if (tRel != null) dd = this.projDist(q, p, tRel); /* V2: deciding to shoot, he reads the closeout */ if (closeBy) dd = Math.max(rim0 ? 0.9 : 1.3, dd - (q === this.cbG ? this.cbC : closeBy));
     var st0 = q.stun > 0.15 ? (rim0 ? 0.6 : 0.3) : q.trailUntil > this.t ? (rim0 ? 0.5 * (1 - 0.5 * bg(q, 'hfd')) : 0.25) : 0;
     if (d > 2.5 && (q.x - p.x) * (hp.x - p.x) + (q.y - p.y) * (hp.y - p.y) < 0) st0 += rim0 ? 1.0 : 0.3; // on the wrong side of the shooter: he can still reach, just not square up
     if (!rim0) st0 = Math.min(st0, 0.45); // a jumper is contested from behind too: the man chasing over the screen gets a hand up from the side or the back, it just bothers it a little less
@@ -70,7 +71,7 @@ Sim.prototype.shotInfo = function (p, closeBy) {
   } else {
     var base;
     if (type === 'three') base = (this.rv ? E.V2.B3 : 0) + E.THREE0 + (r.three - 80) * 0.006 + (Math.abs(h.hx) >= 20 && h.hy < 14.5 ? E.CORNER : 0) - Math.max(0, d - 24.5) * E.DEEP3 + clamp(d - 24.5, 0, 4) * E.DEEP3 * 0.6 * Math.min(1, bg(p, 'lim')) /* every foot past 24.5 costs about a point and a half (NBA: about 37% at 24 to 25 ft, 33% at 28, under 30% from 30 and out); range shooters keep most of it */ - (this.d && this.d.style === 'zone' ? this.zoneCover(p) * (1 - 0.3 * bg(p, 'zon')) - 0.016 * Math.max(0, (this.d.zn || 1) - 1) : 0); // every man a zone keeps low is one fewer on the shooters // zone closeouts arrive late but arrive: the model's rotations are slower than a real zone's
-    else if (type === 'short') base = E.SHORT0 + (r.ins * 0.5 + r.mid * 0.5 - 75) * 0.004; // floaters and short pull-ups: touch from both sides of the card
+    else if (type === 'short') base = E.SHORT0 + (this.rv ? E.V2.SB : 0) + (r.ins * 0.5 + r.mid * 0.5 - 75) * 0.004; // floaters and short pull-ups: touch from both sides of the card
     else base = E.MID0 + (r.mid - 76) * 0.006; // elite pull-up shooters make about half their mid-range shots
     var c = 0, pm0 = 0;
     if (P <= 0) c = this.rv ? -E.V2.OPEN0 : -0.03; // V2: wide open threes run about .387 in the NBA (V1 .427)

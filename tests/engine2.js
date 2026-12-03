@@ -15,7 +15,7 @@ const TARGETS = [
   ['prim', 'At the rim FG%', 0.62, 0.73],
   ['fmid', 'Mid-range share', 0.20, 0.32],
   ['pmid', 'Mid-range FG%', 0.40, 0.50],
-  ['open3', 'Wide open 3P% (6+ ft)', 0.36, 0.41],
+  ['open3', 'Wide open 3P% (6+ ft), expected', 0.36, 0.41],
   ['rel', 'Catch / stop to release, median (s)', 0.45, 0.7],
   ['apex3', 'Three: apex of the arc, median (ft)', 14, 17.5],
   ['orbRim', 'ORB% on misses inside 5 ft', 0.29, 0.42],
@@ -26,17 +26,18 @@ const TARGETS = [
   ['trans', 'Transition share of possessions', 0.10, 0.20],
   ['screenK', 'Off-screen plays called blind, points per play', 0.92, 1.14],
   ['transK', 'Transition plays, points per play', 1.15, 1.45],
-  ['scv', 'Shot clock violations per possession', 0, 0.02]
+  ['scv', 'Shot clock violations per possession', 0, 0.02],
+  ['ghost', 'Jumpers with a man within 3 ft scored as 5+ ft open', 0, 0.03] // contests are judged where the defender really is (Dec 3: was .09)
 ];
 const med = (L) => { if (!L.length) return 0; const a = L.slice().sort((x, y) => x - y); return a[Math.floor(a.length / 2)]; };
 function measure(a) {
-  const r = B.summarize(a), V = a.v2, S = a.shots, three = S.filter(s => s.type === 'three');
+  const r = B.summarize(a), V = a.v2, S = a.shots, three = S.filter(s => s.type === 'three'), wo = three.filter(s => s.d1 >= 6); // wide open threes are few (about 400 in a sweep), so the band checks their expected rate, not the made ones
   const rb = (lo, hi, t) => { const L = V.rb.filter(x => x[0] >= lo && x[0] < hi && (!t || x[2] === t)); return L.length ? L.reduce((s, x) => s + x[1], 0) / L.length : 0; };
   const fzR = (t) => { const f = V.fz.filter(x => x[0] === t), n = S.filter(s => s.type === t).length + f.filter(x => !x[1]).length; return n ? f.length / n : 0; };
   const st = {}; V.start.forEach(([k, p, d]) => { st[k] = st[k] || [0, 0, 0]; st[k][0]++; st[k][1] += p; st[k][2] += d; });
   const trans = V.start.filter(x => x[0] === 'push+').length / Math.max(1, V.start.length);
   const kd = (k) => { const L = V.start.filter(x => x[3] === k && x[0].slice(-1) !== '+'); return L.length ? L.reduce((s, x) => s + x[1], 0) / L.length : 0; }, sk = st['push+'];
-  return Object.assign(r, { kd, screenK: kd('screen'), transK: sk ? sk[1] / sk[0] : 0, open3: r.extra.open3, rel: med(V.rel), apex3: med(V.arc.filter(x => x[0] === 'three').map(x => x[1])), dur3: med(V.arc.filter(x => x[0] === 'three').map(x => x[2])),
+  return Object.assign(r, { kd, screenK: kd('screen'), transK: sk ? sk[1] / sk[0] : 0, open3: wo.length ? wo.reduce((x, q) => x + q.pm, 0) / wo.length : 0, open3real: r.extra.open3, ghost: (() => { const J = S.filter(s => s.type !== 'rim' && s.dr != null); return J.length ? J.filter(s => s.dr < 3 && s.d1 >= 5).length / J.length : 0; })(), rel: med(V.rel), apex3: med(V.arc.filter(x => x[0] === 'three').map(x => x[1])), dur3: med(V.arc.filter(x => x[0] === 'three').map(x => x[2])),
     orbRim: rb(0, 5), orbMid: rb(12, 40, 'mid'), orb3: rb(0, 99, 'three'), ftRim: fzR('rim'), ftShort: fzR('short'), ftMid: fzR('mid'), ft3: fzR('three'), trans,
     starts: Object.keys(st).map(k => [k, st[k][0], st[k][1] / st[k][0], st[k][2] / st[k][0]]), fshort: S.filter(s => s.type === 'short').length / Math.max(1, S.length), fmidL: S.filter(s => s.type === 'mid').length / Math.max(1, S.length) });
 }
@@ -44,7 +45,7 @@ function measure(a) {
 // trip. The game figure (screenG) is higher because the computer calls them for the right shooters, as NBA coaches do.
 function screenPrice() {
   const T = require('./test.js'), C = require('../coach.js'), out = [];
-  ['pin', 'flare', 'floppy'].forEach(id => { const p = C.PLAYS.find(q => q.id === id); [0, 3, 9].forEach(j => out.push(+T.run({ style: 'motion', plays: [p] }, C.defPlan(Object.assign({ match: [0, 1, 2, 3, 4] }, C.LOOKS[j])), 30).ppp)); });
+  ['pin', 'flare', 'floppy'].forEach(id => { const p = C.PLAYS.find(q => q.id === id); [0, 3, 9].forEach(j => out.push(+T.run({ style: 'motion', plays: [p] }, C.defPlan(Object.assign({ match: [0, 1, 2, 3, 4] }, C.LOOKS[j])), 100).ppp)); });
   return out.reduce((x, y) => x + y, 0) / out.length;
 }
 function sweep(N) {
@@ -61,6 +62,7 @@ if (require.main === module) {
   console.log('Sideline V2 engine sweep: ' + N + ' possessions on each of three seeds, switch on (' + ((Date.now() - t0) / 1000).toFixed(1) + 's)\n');
   TARGETS.forEach(([k, name, lo, hi]) => { const v = r[k], ok = v >= lo && v <= hi; if (!ok) bad++; console.log((ok ? '  ok  ' : ' OUT  ') + name.padEnd(42) + v.toFixed(3).padStart(7) + '   band ' + lo + ' to ' + hi); });
   console.log('\n  extra: ' + Object.entries(r.extra).map(([k, v]) => k + ' ' + (+v).toFixed(3)).join(', '));
+  console.log('  wide open threes made ' + r.open3real.toFixed(3) + ' (expected ' + r.open3.toFixed(3) + ')');
   console.log('  off-screen plays as the computer calls them ' + r.screenG.toFixed(3) + ' (NBA about 0.97 to 1.0, also chosen)');
   console.log('  short ' + r.fshort.toFixed(3) + ', long mid ' + r.fmidL.toFixed(3) + ', ft short ' + r.ftShort.toFixed(3) + ', ft three ' + r.ft3.toFixed(3) + ', three flight ' + r.dur3.toFixed(2) + ' s, dur ' + r.dur.toFixed(1) + ' s');
   console.log('  starts (n, ppp, s): ' + r.starts.map(x => x[0] + ' ' + x[1] + ' ' + x[2].toFixed(2) + ' ' + x[3].toFixed(1)).join(' | '));
