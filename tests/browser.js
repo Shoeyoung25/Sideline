@@ -11,7 +11,7 @@ const OUT = process.argv[2] || '/tmp/shots'; fs.mkdirSync(OUT, { recursive: true
   const plays = ['hpnr', 'pin', 'dnk', 'gng', 'post', 'iso', 'flare', 'horns'];
   // a practice game (what the lessons run in): both ends, three trips each, and nothing saved into your games
   await pg.evaluate('__sl.practice("off")'); await wait(80); let pk = 0;
-  while (await V() !== 'final' && pk < 30) { const v = await V(); pk++;
+  while (await V() !== 'final' && pk < 60) { // room for overtime: a tied practice game plays on const v = await V(); pk++;
     if (v === 'off') { await pg.evaluate(`__sl.pick("${plays[pk % plays.length]}")`); await pg.evaluate('__sl.run()'); } else if (v === 'def') await pg.getByText('Set it').click(); else if (v === 'watch') { await pg.evaluate('__sl.skip()'); await wait(40); await pg.evaluate('__sl.next()'); } await wait(50); }
   const pr = await pg.evaluate('(function(){var G=__sl.state().G;return {score:G.score,phase:G.phase,mode:G.mode,saved:JSON.parse(localStorage.getItem("sl2.games")||"[]").length+JSON.parse(localStorage.getItem("sl2.log")||"[]").length}})()');
   console.log('practice game: ' + JSON.stringify(pr)); if (pr.phase !== 'final' || pr.saved) errs.push('practice game did not finish cleanly or was saved: ' + JSON.stringify(pr));
