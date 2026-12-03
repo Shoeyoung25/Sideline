@@ -44,14 +44,48 @@ Sim.prototype.releaseTime = function (p, s) {
 Sim.prototype.gather = function (p, s) {
   var R = this.releaseTime(p, s), g = R.g;
   if (this.sc - 0.05 < g) g = Math.max(0.06, this.sc - 0.05); // the clock is going: he gets it off however he can
-  var self = this; this.gath = { i: p.i, at: this.t + g, g0: R.g0, t0: this.t, type: s.type, d0: this.defs().map(function (q) { return pd(q, p); }) };
+  var self = this; this.gath = { i: p.i, at: this.t + g, g0: R.g0, t0: this.t, type: s.type, d1: s.d1, ev: s.ev, d0: this.defs().map(function (q) { return pd(q, p); }) }; this.gath.hist = [[this.t, this.gath.d0]];
   if (s.type !== 'rim') { p.tx = p.x; p.ty = p.y; p.driving = false; p.path = null; } // a jumper stops and rises; a layup keeps its last step
-  if (!p.dribbled && s.type !== 'rim' && !p.post) (this.st.rel = this.st.rel || []).push(this.t + g - R.g0); // catch to release on a catch and shoot, for the calibration test // catch (or stop) to release, for the calibration test
+  if (!p.dribbled && s.type !== 'rim' && !p.post) this.gath.rel = this.t + g - R.g0; // catch to release on a catch and shoot, for the calibration test // catch (or stop) to release, for the calibration test
 };
 Sim.prototype.updGather = function () {
-  var G = this.gath; if (this.t < G.at) return;
-  this.gath = null; var p = this.P[G.i]; if (this.ball.h !== p.i || this.done) return; // he lost it in the gather
-  this.relNow = true; this.relG0 = G.g0; this.relD0 = G.d0; try { this.shoot(p); } finally { this.relNow = false; this.relD0 = null; }
+  var G = this.gath, p = this.P[G.i]; if (this.ball.h !== p.i || this.done) { this.gath = null; return; } // he lost it in the gather
+  G.hist.push([this.t, this.defs().map(function (q) { return pd(q, p); })]);
+  if (this.t < G.at) { if (!G.pf && this.t >= G.at - 0.24) this.pumpFake(G, p); return; }
+  this.gath = null; if (G.rel != null) (this.st.rel = this.st.rel || []).push(G.rel); // catch to release on a catch and shoot, for the calibration test (a pump fake never released)
+  this.relNow = true; this.relG0 = G.g0; this.relDL = this.handLag(G, G.type === 'rim' ? E.V2.HAND_RIM : E.V2.HAND); try { this.shoot(p); } finally { this.relNow = false; this.relDL = null; }
+};
+// CONTESTS. A defender's hand follows his body: what bothers the shot at release is where he was a beat before it (HAND, about
+// 0.2 s on a jumper), not where his feet land as the ball leaves. A man who has been in the shooter's face through the gather contests
+// it in full; one still flying in at release gets the ground he covered only up to that beat. (V1, and V2 before Dec 3, gave a closing
+// man back most of the ground he covered in the whole gather, so a shot with a defender right on him could still be scored wide open.)
+Sim.prototype.handLag = function (G, lag) {
+  var H = G.hist, at = this.t - lag, k = H.length - 1; while (k > 0 && H[k][0] > at) k--;
+  var a = H[k], b = H[Math.min(H.length - 1, k + 1)]; if (a === b || at <= a[0]) return a[1].slice();
+  var u = clamp((at - a[0]) / Math.max(1e-6, b[0] - a[0]), 0, 1); return a[1].map(function (v, j) { return v + (b[1][j] - v) * u; });
+};
+// The shooter reads the closeout: before he goes up, the distance that counts is where each defender will be a beat before the
+// release (he is already running at his spot, and gets as far as his speed allows), so the look he judges is the look he will get.
+// Used only for the man with the ball deciding to shoot, never at release.
+Sim.prototype.projDist = function (q, p, tRel) {
+  var avail = tRel - E.V2.HAND - 0.08 - Math.max(0, q.stun) * 0.8 - Math.max(0, (q.reactUntil || 0) - this.t); // 0.08: he has to get going
+  var dd = pd(q, p); if (avail <= 0) return dd;
+  var gx = q.tx - q.x, gy = q.ty - q.y, gl = Math.sqrt(gx * gx + gy * gy); if (gl < 0.3) return dd;
+  var v = (10 + q.r.spd / 99 * 6) * 0.97, m = Math.min(gl, v * avail), nx = q.x + gx / gl * m, ny = q.y + gy / gl * m;
+  return dist(nx, ny, p.x, p.y);
+};
+// the pump fake: a beat before he lets it go, a shooter who sees a man flying at him who will bother it far more than he thought
+// puts the ball down instead. A man flying at him at full speed cannot stop: he goes by, and the shooter gets the drive or a step-in.
+Sim.prototype.pumpFake = function (G, p) {
+  G.pf = true; if (G.type === 'rim' || p.post || this.sc < 2.5 || this.need3Now() || (this.o && this.o.forced)) return false;
+  var dl = this.handLag(G, 0), k, F = null, fv = 0;
+  for (k = 0; k < 5; k++) { var q = this.dp(k), u = unit(q.x, q.y, p.x, p.y), vc = (q.vx || 0) * u.x + (q.vy || 0) * u.y; if (dl[k] < 4.2 && vc > fv && G.d0[k] - dl[k] > 1.5) { fv = vc; F = q; } }
+  if (!F || fv < E.V2.PFV) return false; // nobody closing hard: he shoots it
+  var si = this.shotInfo(p); if (si.d1 > 3.2 || si.ev > G.ev + 0.1) return false; // the hand will not be in his face after all
+  var iq = clamp((p.r.oiq - 60) / 36, 0, 1); if (this.rand() > 0.15 + 0.6 * iq) return false; // a smart shooter feels it coming
+  this.gath = null; p.dribbled = true; p.catchT = this.t; F.stun = Math.max(F.stun, clamp(0.3 + (fv - 7) * 0.04 - (F.r.diq - 75) * 0.004, 0.25, 0.55)); F.trailUntil = this.t + 0.6;
+  this.tag(3, p); this.ev(p.name + ' pump fakes and ' + F.name + ' flies by.', 'play'); (this.st.pf = this.st.pf || []).push(1);
+  var o = this.o; o.beats = null; o.opt = null; o.late = null; o.defer = null; o.free = true; o.think = 0.08; return true;
 };
 
 // ---------- the ball in the air ----------
@@ -153,7 +187,10 @@ Sim.prototype.chainStart = function (po) {
   wings.sort(function (a, b) { return w2h(off, a.x, a.y).hx - w2h(off, b.x, b.y).hx; });
   var lane = function (p, x, y) { var w = h2w(off, x, y); p.tx = w.x; p.ty = w.y; };
   lane(wings[0], -21.5, 9); lane(wings[1], 21.5, 9); if (bigs[0]) lane(bigs[0], side * 2.5, 6.5); if (bigs[1]) lane(bigs[1], -side * 6, 27);
-  if (hd === H) lane(H, side * 3, 24); else lane(hd, side * 15, 64); // the outlet: the guard comes back to meet the ball
+  var hyB = w2h(off, H.x, H.y).hy;
+  if (hd === H) lane(H, side * 3, 24);
+  else if (H.r.ply >= 72) lane(hd, -side * 17, Math.min(23, Math.max(9, w2h(off, hd.x, hd.y).hy))); // a rebounder who can handle it brings it himself: the guard runs the other lane (already ahead of it: he stays ahead)
+  else { var hyG = w2h(off, hd.x, hd.y).hy, hyT = clamp(hyB - 10, 47, 70); lane(hd, side * 15, hyT > hyG + 3 ? hyG : hyT); } // the outlet: the guard comes to the ball's side, a step ahead of it (never back past where he already is)
   this.d.trans = true; this.ev(c.k === 'steal' ? 'Off the steal: they are out and running.' : 'Off the rebound, they push it up the floor.', 'play');
 };
 // the offense in the open floor: outlet, push, throw it ahead, and take what the numbers give; if the defense gets back, flow into
@@ -163,13 +200,14 @@ Sim.prototype.updTrans = function (dt) {
   o.think -= dt; if (o.think > 0) return; o.think = 0.12;
   var hd = this.op(o.handler);
   if (H !== hd && !T.outlet && H.r.ply < 72 && pd(H, hp) > 50) { // the big who rebounded it gets it to the guard
-    T.outlet = true; if (pd(H, hd) < 40 && this.passRisk(H, hd) < 0.2) { this.pass(H, hd); var w = h2w(this.offTeam, w2h(this.offTeam, H.x, H.y).hx > 0 ? -5 : 5, 27); H.tx = w.x; H.ty = w.y; o.think = 0.3; return; }
+    if (pd(H, hd) < 40 && this.passRisk(H, hd) < 0.2) { T.outlet = true; this.pass(H, hd); var w = h2w(this.offTeam, w2h(this.offTeam, H.x, H.y).hx > 0 ? -5 : 5, 27); H.tx = w.x; H.ty = w.y; o.think = 0.3; return; }
+    if (el > 1) { T.outlet = true; var hg = w2h(this.offTeam, hd.x, hd.y), wg = h2w(this.offTeam, hg.hx >= 0 ? 17 : -17, Math.min(23, Math.max(9, hg.hy))); hd.tx = wg.x; hd.ty = wg.y; } // nobody got open for it: the big brings it and the guard runs ahead
   }
   if (H.tx === H.x && H.ty === H.y || dist(H.tx, H.ty, hp.x, hp.y) > 30) { var u = unit(hp.x, hp.y, H.x, H.y); H.tx = hp.x + u.x * 22; H.ty = hp.y + u.y * 22; H.tx = clamp(H.tx, 4, 46); } // push it at the top of the key
   var dH = pd(H, hp);
   if (dH > 26) { if (el > 0.4 && this.transition()) { T.acted = true; this.endTrans(false); } return; } // throw it ahead, or take it all the way when nobody is back
   if (this.transRead(H, el)) { T.acted = true; if (o.phase === 'trans') this.endTrans(false); return; } // a look worth taking: the layup, the open three, the pass to the man ahead
-  if (dH < 19 || el > E.V2.TRANS_MAX) { this.ev('The defense gets back. ' + H.name + ' pulls it out and sets it up.', 'i'); this.endTrans(true); }
+  if (dH < 19 || el > E.V2.TRANS_MAX || (el > 1.2 && dist(H.x, H.y, H.tx, H.ty) < 1.5)) { this.ev('The defense gets back. ' + H.name + ' pulls it out and sets it up.', 'i'); this.endTrans(true); }
 };
 // the read in the open floor: only the looks a break is for (the rim, a numbers drive, the man ahead, the trailer's open three);
 // a pull-up two in transition is a bad shot, so it is never one of them
@@ -197,7 +235,8 @@ Sim.prototype.endTrans = function (set) {
 Sim.prototype.updDefTrans = function (dt) {
   var d = this.d, off = this.offTeam, hp = hoop(off), H = this.holder(), self = this, bx = this.ball.x, by = this.ball.y, dB = dist(bx, by, hp.x, hp.y);
   var defs = this.defs(), offs = this.offs(), ahead = defs.filter(function (q) { return pd(q, hp) < dB + 2; }).sort(function (a, b) { return pd(a, hp) - pd(b, hp); }), used = {}, tgt = {}, took = {};
-  var guardSpot = function (M, gap) { var u = unit(M.x, M.y, hp.x, hp.y); return { x: M.x + u.x * gap, y: M.y + u.y * gap }; };
+  var cap = clamp(dB - 2, 8, 30); // nobody runs back up the floor to pick a man up: get below the ball (and inside 30 ft) first, then find him
+  var guardSpot = function (M, gap) { var u = unit(M.x, M.y, hp.x, hp.y), r0 = Math.min(u.l - gap, M === H ? 1e9 : cap); if (M !== H && r0 < u.l - gap) return { x: hp.x - u.x * r0, y: hp.y - u.y * r0 }; return { x: M.x + u.x * gap, y: M.y + u.y * gap }; };
   var atk = offs.filter(function (q) { return q !== H; }).sort(function (a, b) { return pd(a, hp) - pd(b, hp); });
   if (ahead.length) { var R = ahead[0], near = atk[0]; used[R.slot] = 1; if (H && dB < 30 && ahead.length === 1) { tgt[R.slot] = guardSpot(H, Math.min(4, dB * 0.4)); took[R.slot] = H.slot; } else { var ub = unit(hp.x, hp.y, bx, by); tgt[R.slot] = { x: hp.x + ub.x * Math.min(8, dB * 0.4), y: hp.y + ub.y * Math.min(8, dB * 0.4) }; took[R.slot] = near && pd(near, hp) < 12 ? near.slot : -1; } } // protect the rim (one man back: he has to stop the ball)
   if (H && ahead.length > 1) { var S = null, sb = 1e9; ahead.forEach(function (q) { if (used[q.slot]) return; var dd = pd(q, H); if (dd < sb) { sb = dd; S = q; } }); if (S) { used[S.slot] = 1; var gs = guardSpot(H, dB > 30 ? 6 : 3.5); if (dB > 30) { var ub2 = unit(hp.x, hp.y, bx, by); gs = { x: hp.x + ub2.x * 28, y: hp.y + ub2.y * 28 }; } tgt[S.slot] = gs; took[S.slot] = H.slot; } } // stop the ball, meeting it at the top of the key
@@ -222,4 +261,4 @@ Sim.prototype.ghost = function (S) {
 };
 
 // what the V2 upgrades add to the public objects (tests/lib/fingerprint.js leaves them out when it compares with Classic V1)
-E.V2_API = { E: ['REAL', 'V2'], Sim: ['releaseTime', 'gather', 'updGather', 'flight2', 'rimResult', 'missLanding', 'orbK', 'foulZone', 'puRoom', 'floater', 'chainOut', 'chainStart', 'updTrans', 'endTrans', 'updDefTrans', 'transRead', 'ghost'] };
+E.V2_API = { E: ['REAL', 'V2'], Sim: ['releaseTime', 'gather', 'updGather', 'flight2', 'rimResult', 'missLanding', 'orbK', 'foulZone', 'puRoom', 'floater', 'chainOut', 'chainStart', 'updTrans', 'endTrans', 'updDefTrans', 'transRead', 'ghost', 'handLag', 'projDist', 'pumpFake'] };
