@@ -293,7 +293,7 @@ html.kb #overlay { padding-bottom: var(--kb, 0px); } /* the iPhone app's keyboar
   #screen.scene > .dock > .seg, #screen.scene > .dock > .hint, #screen.scene > .dock > .dkrow { flex-shrink: 0; } /* the play cards give way; the calls and their words never squash into each other */
   #screen.scene > .dock { flex: 0 0 min(380px, 46%); max-width: 400px; margin: 0; border-radius: 24px 0 0 0; overflow-y: auto; justify-content: flex-start; box-shadow: -5px 0 0 rgba(0,0,0,.2); }
   #screen.scene.enter > .dock { animation: fade var(--slow) var(--ease) backwards; }
-  #screen.scene > .dock > .btn.go { position: sticky; bottom: 6px; z-index: 1; flex-shrink: 0; min-height: 50px; } /* a short phone held sideways: the main button stays in view while the tray scrolls under it */
+  #screen.scene > .dock > .btn.go { position: sticky; bottom: 6px; z-index: 1; flex-shrink: 0; min-height: 50px; box-shadow: 0 6px 0 var(--go-d), 0 0 0 10px var(--white), 0 24px 0 10px var(--white), 0 -14px 14px 6px var(--white); } #screen.scene > .dock > .btn.go:active { box-shadow: 0 0 0 var(--go-d), 0 0 0 10px var(--white), 0 24px 0 10px var(--white), 0 -14px 14px 6px var(--white); } /* a short phone held sideways: the main button stays in view and the tray scrolls under it out of sight (a band of the tray's white around it, fading above), never half-showing behind it */
   body:has(#screen.scene) .foot > div { max-width: 980px; }
   body:has(#screen.scene .dock.scroll) .foot > div { margin-right: 0; width: min(400px, 46%); border-radius: 24px 0 0 0; }
   /* home: the wordmark and its court on the left, the menu on the right */
