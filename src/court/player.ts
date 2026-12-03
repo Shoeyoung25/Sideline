@@ -215,7 +215,7 @@ export function courtPlayer(host: HTMLElement, data: CourtData, meta: CourtMeta,
       if (e.k === 'screen' && e.i >= 0) say({ txt: 'Screen', i: e.i, t0: tReal, pri: 1, tone: 'navy' });
       else if (e.k === 'steal' && e.i >= 0) say({ txt: 'Stolen!', i: e.i, t0: tReal, pri: 3, tone: 'red' });
       else if (e.k === 'block' && (e.j >= 0 || e.i >= 0)) say({ txt: 'Blocked!', i: e.j >= 0 ? e.j : e.i, t0: tReal, pri: 3, tone: 'red' });
-      else if (e.k === 'foul' && (e.j >= 0 || e.i >= 0)) say({ txt: 'Foul', i: e.j >= 0 ? e.j : e.i, t0: tReal, pri: 3, tone: 'go' });
+      else if (e.k === 'foul') say({ txt: 'Foul', i: e.j >= 0 ? e.j : e.i >= 0 ? e.i : fouled(e.t), t0: tReal, pri: 3, tone: 'go' });
       else if (e.k === 'turnover') say({ txt: e.note && e.note.length < 18 ? e.note : 'Turnover', i: e.i >= 0 ? e.i : M.holder(e.t - 0.05), t0: tReal, pri: 3, tone: 'red' });
       if (e.k === 'release') { const s = M.shots.find((q) => Math.abs(q.t0 - e.t) < 1e-3); if (s && !shotsSeen.has(s.flight.id)) { shotsSeen.add(s.flight.id); if (!ended) { slowUntil = tReal + (calm ? 0 : 0.56); emit('shot'); if (s.result === 'blocked') emit('block'); } } }
       if (e.k === 'rim') { const s = M.shots.find((q) => q.flight.id === e.flight); if (s) { rimT = tReal; rimShot = s; if (s.make) cheerT = tReal; } }
@@ -224,6 +224,8 @@ export function courtPlayer(host: HTMLElement, data: CourtData, meta: CourtMeta,
     const fr = frameAt(tt); if (!fr || !meta.tags || ended) return;
     for (let k = 0; k < 3; k++) { const c = fr[44 + k * 3], who = fr[45 + k * 3], age = fr[46 + k * 3] / 10; if (!c || age > 0.3 || who < 0 || who > 9) continue; const txt = meta.tags[c] || (c >= 30 && meta.trait ? meta.trait(who, c) : ''); if (txt) say({ txt, i: who, t0: tReal, pri: c >= 30 ? 1 : 2, tone: c >= 30 ? 'go' : 'navy' }); }
   }
+
+  function fouled(t: number) { const h = M.holder(t - 0.05); if (h >= 0) return h; const r = rec.events.filter((e) => e.k === 'release' && e.t <= t).pop(); return r ? (r.j >= 0 ? r.j : r.i) : -1; } // the recorder names nobody: the man with the ball, else where the last ball was going (a pass: its catcher; a shot: the shooter)
 
   function emit(k: string, v?: any) { if (cb.fx) cb.fx(k, v); }
 

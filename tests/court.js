@@ -33,7 +33,7 @@ async function game(b, v2) {
       watched++;
       if (v2) {
         const ok = await pg.waitForSelector('.stage .court2 canvas', { timeout: 10000 }).then(() => true, () => false); if (ok) onCourt++;
-        if (watched === 2) { await wait(1500); const st = await pg.evaluate('__sl.player && __sl.player().stats ? __sl.player().stats() : null'); if (st && st.frames > 10) played++; await pg.screenshot({ path: OUT + '/app-v2-playing.png' }); }
+        if (watched === 2) { const rv = await pg.$('.stage .reveal'); if (rv) await rv.click(); await wait(1500); const st = await pg.evaluate('__sl.player && __sl.player().stats ? __sl.player().stats() : null'); if (st && st.frames > 10) played++; await pg.screenshot({ path: OUT + '/app-v2-playing.png' }); }
       } else if (await pg.$('.stage .court2')) fail('V1 watch screen drew the V2 court');
       await pg.evaluate('__sl.skip()'); await wait(80); if (watched === 2) await pg.screenshot({ path: OUT + '/app-' + (v2 ? 'v2' : 'v1') + '-result.png' }); await pg.evaluate('__sl.next()');
     }
