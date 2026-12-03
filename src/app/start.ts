@@ -32,6 +32,6 @@ export function boot() {
     armBack();
   });
   gq = (location.search.match(/[?&]g=([A-Za-z]{4,6})/) || [])[1];
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (S.V !== 'watch' && S.V !== 'draw') render(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (S.V !== 'watch' && S.V !== 'draw' && S.V !== 'live') render(); });
   if (gq) netOpen(gq, false); else { render(true); if (window.sidelineFb) setTimeout(function () { window.sidelineFb(); }, 1200); }
 }

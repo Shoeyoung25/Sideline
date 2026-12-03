@@ -34,7 +34,7 @@ export function render(enter) {
   if (S.player && S.V !== 'watch') { if (S.player.destroy) S.player.destroy(); else S.player.stop(); S.player = null; }
   var sc = $('#screen'), hud = $('#hud'), keepY = enter ? 0 : sc.scrollTop; sc.innerHTML = ''; sc.className = ''; hud.innerHTML = ''; closeSheet(true);
   var old = document.querySelector('.foot'); if (old) old.remove();
-  var flip = !!S.G && (S.V === 'def' || (S.V === 'watch' && ui.rep && ui.rep.off !== S.ME)), gymId = gymNow(); B.theme(gymId, flip);
+  var flip = !!S.G && (S.V === 'def' || (S.V === 'watch' && ui.rep && ui.rep.off !== S.ME) || (S.V === 'live' && S.G.off !== S.ME)), gymId = gymNow(); B.theme(gymId, flip);
   (VIEWS[S.V] || VIEWS.home)(sc, hud);
   if (S.G) warmCourt(); // Try V2: fetch the new court while the coach picks a play (does nothing with V2 off or once loaded)
   var ttl = hud.querySelector('.ttl'); if (ttl && !sc.querySelector('h1')) { ttl.setAttribute('role', 'heading'); ttl.setAttribute('aria-level', '1'); } // every screen has one title a screen reader can jump to

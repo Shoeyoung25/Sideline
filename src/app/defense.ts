@@ -123,6 +123,7 @@ export function focusSheet(os) {
     h('div', { style: 'margin-top:10px' }, btn('His full card', function () { playerSheet(o); }, '.plain')));
 }
 export function submitDef() {
+  if (S.q4hook && S.q4hook.def()) return; // the defense of a 4th quarter game plan
   var call = clone(ui.call), seed = Math.floor(Math.random() * 1e9) + 1; ui.swap = null; if (call.sch === 'zone') call.focus = null;
   if (S.G.mode === 'friend') { netAct(function (d) { return docPlan(d, S.ME, { call: call }, seed); }); return; }
   var ai = C.aiOff(S.G, 1, S.G.lvl, C.rng(seed), S.G.calls[0]), ids = S.G.teams[1], roles = (C.ROLES[ai.base.id] || []).map(function (ro) { return tag(ids[ai.perm[ro[0]]]); }).join(', ');
