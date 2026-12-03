@@ -1,0 +1,61 @@
+# The V2 engine (behind a switch)
+
+Wave 2 of the V2 plan: real basketball upgrades to the possession engine. All of it sits behind one switch that is **off by
+default**, so the live game plays exactly like Classic V1 (`tests/classic.js` checks 400 possessions against `classic/v1/`).
+
+## Turning it on
+
+- On a phone: open the game with `?engine=2` in the address (stays on, stored as `sl2.engine`); `?engine=1` turns it off again.
+  This is separate from the "Try V2" switch (`?v2=1`, `src/app/v2.ts`), which shows the V2 screens.
+- In code: `C.engine(true)` sets `E.REAL` and adds the V2 plays, looks and table rows; `C.engine(false)` takes them out again.
+- A game remembers the engine it started with (`G.rv`), so both phones in a friend game play the same one. Each `Sim` reads
+  `sim.rv`; with it false nothing in `src/engine/real.ts` runs and no extra random number is drawn.
+
+The feel baseline (`tests/feel.js`) is still V1's. Re-save it only after Shuyang has played both engines and said yes.
+
+## What changes with it on
+
+| Area | V1 | V2 | Where |
+| --- | --- | --- | --- |
+| Shooting motion | the shot is judged the moment he decides | a gather and rise first: catch (or stop) to release about 0.6 s, quicker for great shooters; judged where the defense is at release | `releaseTime`, `gather`, `updGather` |
+| Ball flight | fixed 0.33 s style arc, apex about 10.5 ft on a three | real release height and entry angle (45 deg ideal, flatter when contested or deep), apex about 15 ft on a three, flight time from gravity | `flight2` |
+| Rim | the recorder guessed how a miss hit the rim | the engine picks swish, rim-in, front, back, side or airball, and the rebound comes off that rim | `rimResult`, `missLanding` |
+| Rebounds | one offensive rebound rate | by shot distance: misses at the rim come back far more than long twos; long threes bounce long | `orbK` |
+| Fouls | one foul rate | by zone: rim about 20% of shots, short 10%, long two 6%, three 1% | `foulZone` |
+| Shot diet | mid-range share .12 | about .21: short pull-ups and floaters when the help is late, long twos still discouraged | `puRoom`, `floater`, shooting.ts `short` type |
+| Transition | every trip starts set | a defensive rebound or steal can start a push: outlet, lanes, a rim runner and a trailer, early offense or a numbers drive; the defense sprints back and matches up | `chainOut`, `chainStart`, `updTrans`, `transRead`, `updDefTrans` |
+| Off-ball screens | 1.27 points per play | about 1.13 (NBA about 0.97 to 1.0): less stun, a moving catch costs, no rhythm bonus coming off a screen | defense.ts `applyScreen`, shooting.ts |
+| Usage | every player equal | a player who has taken many of his team's shots in the game is read and shoots a little worse | `C.usage`, shooting.ts |
+| Coverages | nine looks | plus Ice (send him sideline, the big waits) and At the level | defense.ts, `src/coach/v2.ts` |
+| Playbook | V1 plays | plus Spain pick and roll, Ghost screen, Chicago, Floppy, Hammer | `src/coach/v2.ts` |
+| Calls | | Push or Set it up (`fb.pace`), Crash or Get back (`fb.crash`); the engine reads them, the call screens do not show them yet | `src/coach/run.ts` |
+
+No fatigue, by decision.
+
+## Calibration (tests/engine2.js)
+
+`node tests/engine2.js 3000` plays 3 seeds of 3000 possessions with the switch on and checks each measure against a band
+from the NBA numbers in the V2 basketball research. Last run (Dec 3 2026, computer coach reading the measured table): points
+per possession 1.191, eFG .548, turnovers .121, ORB .280, FT rate .237, 3PA share .380, 3P% .361, rim FG% .627, mid-range
+share .219 (V1 .12), wide-open 3P% .405, release .65 s, three apex 15.1 ft, ORB by distance .344 / .196 / .275, transition
+17% of trips at 1.36, off-screen plays called blind 1.05 (V1 1.27).
+
+Known gap: 3PA share is .38 against the NBA's .43. Off-ball screen plays are now priced like the NBA's, so the computer calls
+them less (and cuts and pick and rolls more). Next lever: let the computer value pick and roll kick-outs for threes.
+It also checks that turning the switch on and off again leaves the V1 playbook, looks and table as they were.
+
+`node tests/matrix2.js [games] [plays]` measures every play against all eleven looks with the switch on; its rows are
+`TABLE2` in `src/coach/v2.ts`, which the computer coach uses to choose.
+
+All tuning constants are in `E.V2` (`src/engine/api.ts`).
+
+## For the art layer
+
+With the switch on, a shot flight in the recording is engine-made (`derived: false`): `z0`, `apex`, `shot.entry`,
+`shot.result` come from the engine, and `shot.gather` is when the shooting motion began. The shooter's `shoot` action runs
+from the gather (phase 0) through the release (phase 0.55) to the landing, so the body and the ball line up.
+
+## Bookkeeping
+
+Every name the V2 engine adds to `E`, `C` or `Sim.prototype` is listed in `E.V2_API`; `tests/lib/fingerprint.js` skips them
+when it compares shapes with Classic. Add a new name there or `tests/classic.js` fails.

@@ -23,12 +23,12 @@ const QUICK = [
   ['browser: fuzz', web('tests/fuzz.js')]
 ];
 const SLOW = [
-  ['balance', node('tests/balance.js')], ['late game', node('tests/lategame.js')], ['realism', node('tests/realism.js')],
+  ['balance', node('tests/balance.js')], ['V2 engine', node('tests/engine2.js')], ['late game', node('tests/lategame.js')], ['realism', node('tests/realism.js')],
   ['memory', node('tests/memory.js')], ['pointers', node('tests/pointers.js')], ['shot call', node('tests/shotcall.js')],
   ['reads', node('tests/reads.js')], ['open man', node('tests/openman.js')], ['openness', node('tests/openness.js')],
   ['browser: saved games', web('tests/games.js')], ['browser: lessons', web('tests/learn.js')], ['browser: motion', web('tests/motion.js')],
   ['browser: native', web('tests/native.js')], ['browser: defense court', web('tests/defcourt.js')], ['browser: editor', web('tests/editor.js')],
-  ['browser: visual', web('tests/visual.js')]
+  ['browser: visual', web('tests/visual.js')], ['browser: V2 engine', web('tests/engine2web.js')]
 ];
 let failed = [];
 for (const [name, [cmd, args]] of all ? QUICK.concat(SLOW) : QUICK) {

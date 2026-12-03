@@ -31,9 +31,11 @@ export var PLAYS2 = [
 var ROLES2 = { spain: [[0, 'Ball handler', 'handler'], [4, 'Screener', 'roller'], [1, 'Back screens, pops', 'shooter']], ghost: [[0, 'Ball handler', 'handler'], [4, 'Fakes the screen', 'popper']],
   chicago: [[1, 'Comes off both', 'driver'], [4, 'Hands it off', 'screener']], floppy: [[1, 'Shooter', 'shooter'], [3, 'Screener', 'screener']], hammer: [[0, 'Drives baseline', 'handler'], [1, 'Corner shooter', 'shooter']] };
 var GROUP2 = { spain: 'pnr', ghost: 'pnr', chicago: 'handoff', floppy: 'screen', hammer: 'drive' }, KIND2 = { spain: 'pnr', ghost: 'pnr', chicago: 'drive', floppy: 'screen', hammer: 'drive' };
-// points per trip of each against the eleven looks (V1's nine, then ice, at the level), measured with the V2 engine (tests/matrix.js --v2)
-export var TABLE2 = { spain: [1.18, 1.22, 1.13, 1.16, 1.3, 1.3, 1.3, 1.05, 1.2, 1.12, 1.2], ghost: [1.1, 1.22, 1.2, 1.18, 1.3, 1.28, 1.28, 1.05, 1.1, 1.1, 1.2],
-  chicago: [1.15, 1.1, 1.05, 1.12, 1.35, 1.25, 1.22, 1.0, 1.12, 1.12, 1.1], floppy: [1.12, 1.12, 1.12, 1.05, 1.25, 1.15, 1.15, 1.05, 1.12, 1.12, 1.12], hammer: [1.15, 1.12, 1.1, 1.12, 1.3, 1.25, 1.2, 1.02, 1.12, 1.2, 1.12] };
+// points per trip of every play against the eleven looks (V1's nine, then ice, at the level), measured with the V2 engine on:
+// node tests/matrix2.js 100 (600 trips a cell, Dec 3 2026). With the switch on these replace the V1 table, and the computer's
+// table by play kind (KTAB) becomes the average of its plays.
+export var TABLE2 = { spain: [1.10, 1.25, 1.15, 1.21, 1.43, 1.41, 1.29, 1.06, 1.12, 1.08, 1.03], ghost: [1.01, 1.12, 1.12, 1.11, 1.36, 1.27, 1.28, 0.99, 1.01, 1.01, 1.12], chicago: [1.00, 1.04, 1.03, 1.01, 1.56, 1.31, 1.28, 0.91, 1.09, 1.02, 1.00], floppy: [1.07, 1.07, 1.07, 1.01, 1.46, 1.27, 1.27, 0.92, 1.07, 1.07, 1.07], hammer: [1.09, 1.09, 1.09, 1.10, 1.30, 1.36, 1.29, 1.05, 1.09, 1.09, 1.09] };
+var TABLE1 = { hpnr: [1.16, 1.34, 1.23, 1.15, 1.43, 1.26, 1.29, 1.05, 1.19, 1.18, 1.14], ppop: [1.15, 1.10, 1.21, 1.23, 1.35, 1.44, 1.21, 0.99, 1.24, 1.12, 1.09], horns: [1.23, 1.35, 1.18, 1.14, 1.43, 1.45, 1.41, 1.04, 1.31, 1.19, 1.15], pin: [1.04, 1.04, 1.04, 1.10, 1.37, 1.25, 1.17, 0.95, 1.04, 1.04, 1.04], flare: [1.11, 1.11, 1.11, 1.05, 1.21, 1.26, 1.15, 1.06, 1.11, 1.11, 1.11], dho: [1.17, 1.10, 1.00, 1.20, 1.36, 1.50, 1.39, 0.92, 1.00, 1.14, 1.06], weave: [1.07, 1.06, 1.10, 1.09, 1.47, 1.37, 1.28, 1.02, 1.08, 1.09, 1.07], gng: [1.32, 1.32, 1.32, 1.31, 1.39, 1.44, 1.34, 1.30, 1.32, 1.32, 1.32], back: [1.11, 1.11, 1.11, 1.13, 1.26, 1.24, 1.33, 1.22, 1.11, 1.11, 1.11], post: [1.13, 1.13, 1.13, 1.13, 1.13, 1.15, 1.06, 1.08, 1.13, 1.13, 1.13], iso: [0.98, 0.98, 0.98, 0.98, 1.18, 1.19, 1.29, 0.97, 0.98, 0.98, 0.98], dnk: [1.07, 1.07, 1.07, 1.07, 1.37, 1.29, 1.23, 1.01, 1.07, 1.07, 1.07] };
 // the V1 plays against the two new looks: ice takes the middle pick and roll away and gives up the sideline; at the level sits between drop and hedge
 var LOOKS2 = [{ sch: 'man', cover: 'ice' }, { sch: 'man', cover: 'level' }];
 var COVERS2 = [{ id: 'ice', name: 'Ice', note: 'Sit on the screen side and send the ball handler to the sideline, where the big waits. Takes the middle pick and roll away, but a quick guard gets the sideline drive and the skip pass is open.' },
@@ -47,12 +49,15 @@ C.engine = function (v) {
     saved = { kt: {}, tb: {} };
     PLAYS2.forEach(function (p) { C.PLAYS.push(p); C.ROLES[p.id] = ROLES2[p.id]; C.GROUP[p.id] = GROUP2[p.id]; C.KIND[p.id] = KIND2[p.id]; C.TABLE[p.id] = TABLE2[p.id]; });
     LOOKS2.forEach(function (L) { C.LOOKS.push(L); }); COVERS2.forEach(function (c) { C.COVERS.push(c); });
-    for (var id in C.TABLE) if (C.TABLE[id].length === 9) { saved.tb[id] = 1; var r = C.TABLE[id], pnr = C.KIND[id] === 'pnr'; r.push(+(r[0] - (pnr ? 0.05 : 0.01)).toFixed(2), +((r[0] + r[1]) / 2).toFixed(2)); }
-    for (var k in KTAB) { var q = KTAB[k]; saved.kt[k] = 1; q.push(+(q[0] - (k === 'pnr' ? 0.05 : k === 'drive' ? -0.02 : 0)).toFixed(2), +((q[0] + q[1]) / 2).toFixed(2)); }
+    for (var id in TABLE1) if (C.TABLE[id]) { saved.tb[id] = C.TABLE[id]; C.TABLE[id] = TABLE1[id].slice(); }
+    for (var k in KTAB) {
+      var rows = []; for (var id3 in C.TABLE) if (C.KIND[id3] === k && C.TABLE[id3].length === 11) rows.push(C.TABLE[id3]);
+      saved.kt[k] = KTAB[k]; KTAB[k] = rows.length ? rows[0].map(function (_, j) { return +(rows.reduce(function (a, r) { return a + r[j]; }, 0) / rows.length).toFixed(2); }) : KTAB[k].concat([KTAB[k][0], KTAB[k][0]]);
+    }
   } else {
     C.PLAYS = C.PLAYS.filter(function (p) { return !TABLE2[p.id]; }); PLAYS2.forEach(function (p) { delete C.ROLES[p.id]; delete C.GROUP[p.id]; delete C.KIND[p.id]; delete C.TABLE[p.id]; });
     C.LOOKS.length = 9; C.COVERS = C.COVERS.filter(function (c) { return c.id !== 'ice' && c.id !== 'level'; });
-    if (saved) { for (var id2 in saved.tb) if (C.TABLE[id2]) C.TABLE[id2].length = 9; for (var k2 in saved.kt) KTAB[k2].length = 9; }
+    if (saved) { for (var id2 in saved.tb) C.TABLE[id2] = saved.tb[id2]; for (var k2 in saved.kt) KTAB[k2] = saved.kt[k2]; saved = null; }
   }
   return on;
 };
@@ -74,4 +79,4 @@ C.crashList = function (ids, mode) {
   var O = ids.map(C.P), by = [0, 1, 2, 3, 4].sort(function (a, b) { return O[b].r.size - O[a].r.size || O[b].r.reb - O[a].r.reb; }), hd = 0; for (var k = 1; k < 5; k++) if (O[k].r.ply > O[hd].r.ply) hd = k;
   return mode === 'back' ? by.slice(0, 1) : mode === 'crash' ? by.filter(function (s) { return s !== hd; }) : null;
 };
-E.V2_API.C = ['engine', 'v2Def', 'usage', 'crashList'];
+if (E && E.V2_API) E.V2_API.C = ['engine', 'v2Def', 'usage', 'crashList']; // the store test loads the coach without the engine
