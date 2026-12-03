@@ -104,6 +104,19 @@ const admin = (p, ns) => fetch('http://' + DB + p + '.json?ns=' + (ns || NSS[1])
   ok(txt.includes(want + ' the last one') && txt.includes('Against each friend') && /1-0|0-1|0-0-1/.test(txt), 'overall, streak and the head-to-head line: ' + want);
   await A.screenshot({ path: OUT + '/record_A.png' });
 
+  // ---- a sealed auction round: both bids go in sealed and the round resolves ----
+  await A.evaluate('__sl.go("friend")'); await wait(200); await A.getByRole('button', { name: 'Auction' }).click(); await A.getByRole('button', { name: 'Start a game and get a code' }).click();
+  await until(async () => (await V(A)) === 'lobby' && (await A.evaluate('__sl.state().code')) !== code);
+  const code3 = await A.evaluate('__sl.state().code'), room3 = 't-' + code3.toLowerCase();
+  await B.evaluate((c) => __sl.open(c, false), code3);
+  ok(await until(async () => (await V(A)) === 'auction' && (await V(B)) === 'auction'), 'a sealed auction game opens the auction for both');
+  await A.evaluate('__sl.lock()'); await until(async () => !!JSON.parse(await admin('/rooms/' + room3 + '/g')).pend[0]);
+  const ga = JSON.parse(await admin('/rooms/' + room3 + '/g'));
+  ok(ga.v === 4 && ga.pend[0] && typeof ga.pend[0].h === 'string' && !ga.pend[0].b, 'the first bids are only a seal');
+  await B.evaluate('__sl.lock()');
+  ok(await until(async () => { const x = JSON.parse(await admin('/rooms/' + room3 + '/g')); return x.G.auc.round === 2 && !x.pend[0] && !x.pend[1]; }), 'the second bids resolve the round at once');
+  ok(await until(async () => ['reveal', 'auction'].includes(await V(A)) && ['reveal', 'auction'].includes(await V(B))), 'both coaches move on to the bids reveal');
+
   // ---- coach name ----
   await A.evaluate('__sl.go("record")'); await until(async () => (await A.locator('input.txt.name').count()) === 1);
   await A.locator('input.txt.name').fill('Pat Riley Jr'); await A.getByRole('button', { name: 'Save' }).click();
