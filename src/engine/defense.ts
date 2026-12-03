@@ -150,6 +150,7 @@ Sim.prototype.updDefense = function (dt) {
       var spP = d.lock && d.lock[j] > t && !pressing ? 'lock' : d.anySp && !pressing ? (this.spotFor(D, M.tx, M.ty, 'deny', 7) || this.spotFor(D, M.x, M.y, 'deny', 7) ? 'deny' : this.spotFor(D, M.tx, M.ty, 'steal', 7) ? 'steal' : null) : null; // a pointer he took in: his man is in (or headed for) that spot
       if (H === M) {
         var dOn = pr === 'sag' ? 4.3 : pr === 'tight' || spP === 'deny' || spP === 'lock' ? 1.9 : pr === 'contest' ? 1.4 : 3.2 + clamp((76 - M.r.three) / 16, -0.5, 1.1);
+        if (this.rv && !M.dribbled && pr !== 'tight' && pr !== 'contest' && !spP && t - (M.catchT || -9) < 1.1 && t - (M.offScrT || -9) > 2) dOn += E.V2.CLGAP; // V2: a closeout on a catch arrives under control, a long arm away, so a shot fake does not send him flying (a man chasing a shooter off a screen stays on his hip instead)
         r = dm - dOn; if (!pressing) r = Math.min(r, 26.5); r = Math.max(r, 1.5);
         tx = hp.x + u.x * r; ty = hp.y + u.y * r;
       } else {

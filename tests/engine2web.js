@@ -1,5 +1,5 @@
-// The V2 engine in the real page: ?engine=2 turns it on and keeps it on, a full game against the computer plays through
-// with the named actions in the playbook, the game remembers its engine, and ?engine=1 puts V1 back exactly.
+// The V2 engine in the real page: on for everyone by default (Dec 3 2026), and nothing saved turns it off; a full game against the computer plays through
+// with the named actions in the playbook, the game remembers its engine, and ?engine=1 (a test baseline for one page load) puts V1 back exactly.
 // node -r ./tests/serve.js tests/engine2web.js
 const { chromium } = require('playwright');
 (async () => {
@@ -7,11 +7,12 @@ const { chromium } = require('playwright');
   const fail = (m) => errs.push(m); pg.on('pageerror', e => fail(String(e)));
   await pg.route('**/vendor/firebase-*', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
   await pg.goto('http://localhost:8765/index.html'); await pg.waitForFunction('window.__sl'); await pg.evaluate('localStorage.clear()');
-  await pg.goto('http://localhost:8765/index.html?engine=2'); await pg.waitForFunction('window.__sl');
-  const on = await pg.evaluate('[BBEngine.REAL, Coach.PLAYS.some(function(p){return p.id==="spain"}), Coach.LOOKS.length]');
-  if (!on[0] || !on[1] || on[2] !== 11) fail('?engine=2 did not turn the V2 engine on: ' + JSON.stringify(on));
+  await pg.evaluate('localStorage.setItem("sl2.engine","false")'); // an old per-phone switch left off: no longer read
   await pg.goto('http://localhost:8765/index.html'); await pg.waitForFunction('window.__sl');
-  if (!(await pg.evaluate('BBEngine.REAL'))) fail('the V2 engine did not stay on after a reload');
+  const on = await pg.evaluate('[BBEngine.REAL, Coach.PLAYS.some(function(p){return p.id==="spain"}), Coach.LOOKS.length]');
+  if (!on[0] || !on[1] || on[2] !== 11) fail('the V2 engine is not on by default: ' + JSON.stringify(on));
+  await pg.goto('http://localhost:8765/index.html?engine=1'); await pg.goto('http://localhost:8765/index.html'); await pg.waitForFunction('window.__sl');
+  if (!(await pg.evaluate('BBEngine.REAL'))) fail('?engine=1 was kept after a reload (it must last one page load only)');
   const V = () => pg.evaluate('__sl.state().V'), wait = ms => pg.waitForTimeout(ms), plays = ['spain', 'ghost', 'chicago', 'floppy', 'hammer', 'hpnr', 'pin'];
   await pg.evaluate('__sl.go("home")'); await pg.evaluate('__sl.ui.setup={lvl:2,n:5,teams:"deal"}; __sl.go("setup")'); await pg.locator('.foot .btn').click(); await wait(120);
   let g = 0;

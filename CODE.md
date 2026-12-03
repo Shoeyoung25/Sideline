@@ -37,17 +37,18 @@ The ported V1 modules start with `// @ts-nocheck` and get types as they are touc
 `tests/modorder.mjs` checks what `@ts-nocheck` would hide: every name is defined or imported, and no module reads a value
 or calls into another part of its package while loading before that part has loaded (only `index.ts` boots).
 
-## The "Try V2" switch
+## V2 is the game (Dec 3 2026)
 
-`src/app/v2.ts`: `isV2()` says whether this phone has V2 turned on (Home, "Try V2", or `?v2=1` / `?v2=0` in the address). Off by
-default. Every V2 screen, format, court or engine upgrade checks it, so the live game stays V1 until V2 is switched on for everyone.
+V2 (its screens, formats, the Studio Ink court and the V2 engine) is the game for everyone; the "Try V2" and V2 engine
+toggles are gone. `isV2()` in `src/app/v2.ts` is always true for players; `?v2=0` shows the Classic V1 screens for one page load
+(a test baseline only, never kept). `src/engine/real.ts` (engine) and `src/coach/v2.ts` (coach) hold the engine upgrades:
+shooting motion and true arcs, transition, shot diet, rebounds by distance, fouls by zone, Ice and At the level, named actions.
+The app turns them on at boot (`src/app/engine2.ts`); `?engine=1` starts games on the V1 engine for one page load (tests only).
+A game keeps its engine in `G.rv`. Node tests that load `coach.js` directly still start with the engine off, so `tests/classic.js`
+keeps checking V1 against `classic/v1/`. Details: `docs/ENGINE_V2.md`.
 
-## The V2 engine switch
-
-`src/engine/real.ts` (engine) and `src/coach/v2.ts` (coach) hold the wave 2 engine upgrades: shooting motion and true arcs,
-transition, shot diet, rebounds by distance, fouls by zone, Ice and At the level, named actions. Off by default; `?engine=2`
-turns it on for a phone (`src/app/engine2.ts`), `C.v2.engine(true)` in code, and a game keeps its engine in `G.rv`. Details,
-numbers and the calibration test (`tests/engine2.js`): `docs/ENGINE_V2.md`.
+The first launch of this version clears saved games, finished games, drawn plays and friend games on the phone once
+(store.ts, step `v1to2`); lessons done, sound, Fast and the coach name stay.
 
 ## V2 format: Possessions + live 4th quarter
 

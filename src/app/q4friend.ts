@@ -25,6 +25,7 @@ import { C } from '@sl/coach';
 import * as OL from '@sl/online';
 import { DOCV_SEALED, db, docQ4, netAct, onDoc, share, stageOf, waitBox } from './friend';
 import { clk, keepRep, liveScene, q4trips } from './quarter';
+import { maybeRecorder } from './court2';
 
 export var READY_MS = 35000, TO_MS = 45000, TAKEOVER_MS = 6000, GRACE_MS = 8000;
 
@@ -91,6 +92,7 @@ function withoutSheet() {
 }
 
 // ---------- the live quarter ----------
+var RECS = {}; // recordings of the trips this phone played, by game and trip
 var LV = { playing: '', scene: null, done: {}, posting: '', applying: '', waitKey: '', waitAt: 0, timer: 0 };
 function doneKey(key) { return S.net.code + '|' + key; }
 function iPost(q) { var t = S.G.off; return t === S.ME || !!(q.away && q.away[t]); }
@@ -115,7 +117,7 @@ export function liveFriend(sc, hud) {
 function post() {
   var G = S.G, q = G.q4, t = G.off, key = curKey(q); if (LV.posting === key) return; LV.posting = key;
   var pick = q.oneOff || C.v2.q4Pick(q.plans[t], q4trips(t)), call = q.plans[1 - t].def.call, seed = tripSeed(q);
-  var res = C.v2.q4Run(G, pick, call, seed, { resume: q.resume });
+  var rc = maybeRecorder(seed), res = C.v2.q4Run(G, pick, call, seed, { resume: q.resume, watch: rc ? rc.watch : null }); if (rc) RECS[S.net.code + '|' + key] = rc.finish(); // the V2 court's recording stays on this phone (the other phone gets the V1 board)
   quietAct(function (x) {
     var xq = x.G.q4; if (!xq || xq.stage !== 'live' || x.G.off !== t || curKey(xq) !== key || (x.live && x.live.key === key)) return false;
     x.live = { key: key, by: S.ME, t: t, seed: seed, pick: pick, call: call, res: res, at: srvNow() };
@@ -133,7 +135,7 @@ function play(sc, hud, L) {
   var G0 = JSON.parse(JSON.stringify(S.G)), own = L.by === S.ME && L.t === S.ME, key = L.key; // own: this phone played its coach's own trip, so its timeouts are exact
   LV.playing = key;
   var away = L.t !== S.ME && S.G.q4.away && S.G.q4.away[L.t];
-  LV.scene = liveScene(sc, hud, { key: key, res: L.res, pick: L.pick, call: L.call, t: L.t, canTO: own, banner: away && !LV.toldAway ? (LV.toldAway = 1, 'The other coach is away: their plan is running') : '',
+  LV.scene = liveScene(sc, hud, { key: key, res: L.res, rec: L.by === S.ME ? RECS[doneKey(key)] || null : null, pick: L.pick, call: L.call, t: L.t, canTO: own, banner: away && !LV.toldAway ? (LV.toldAway = 1, 'The other coach is away: their plan is running') : '',
     note: L.t === S.ME && !own ? 'Your plan ran this trip while you were away.' : '',
     timeout: function (fi) {
       var part = C.v2.q4Run(G0, L.pick, L.call, L.seed, { stopAt: fi, resume: G0.q4.resume });

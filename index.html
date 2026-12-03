@@ -6,6 +6,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sideline</title>
 <meta name="theme-color" content="#0b1531">
+<meta name="description" content="Sideline, the basketball coaching game. Draw the play, beat the defense: call plays and defenses against the computer or a friend.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Sideline">
+<meta property="og:description" content="Draw the play. Beat the defense. The basketball coaching game.">
+<meta property="og:url" content="https://sideline-dys.pages.dev/">
+<meta property="og:image" content="https://sideline-dys.pages.dev/icon-512.png">
+<meta name="twitter:card" content="summary">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -45,6 +52,7 @@ button { font-family: var(--f); cursor: pointer; touch-action: manipulation; }
 #hud .back { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--white); color: var(--ink); display: flex; align-items: center; justify-content: center; padding: 0; flex: 0 0 auto; box-shadow: 0 4px 0 rgba(0,0,0,.32); transition: transform var(--quick), box-shadow var(--quick); }
 #hud .back:active { transform: translateY(4px); box-shadow: 0 0 0 rgba(0,0,0,.32); } #hud .back svg { width: 18px; height: 18px; stroke-width: 3; margin-right: 2px; }
 #hud .ttl { flex: 1; min-width: 0; font: 900 17px/1.05 var(--f); font-stretch: 116%; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; flex-direction: column; gap: 3px; }
+#hud .ttl.long { font-size: 15px; font-stretch: 100%; } /* "4th quarter" beside a two-digit scoreboard */
 #hud .ttl small { font: 600 11px/1.15 var(--f); font-stretch: 100%; text-transform: none; opacity: .72; letter-spacing: .01em; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .sbw { display: flex; flex-direction: column; align-items: center; gap: 5px; flex: 0 0 auto; }
 .sb { display: flex; align-items: center; gap: 2px; background: var(--ink); border-radius: 14px; padding: 4px; box-shadow: 0 4px 0 rgba(0,0,0,.32); }
@@ -181,6 +189,7 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
 .dock { flex: 0 0 auto; position: relative; z-index: 2; margin-top: -22px; background: var(--white); color: var(--ink); border-radius: 24px 24px 0 0; padding: 14px calc(14px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 11px; box-shadow: 0 -5px 0 rgba(0,0,0,.2); }
 .dock.scroll { flex: 1; min-height: 0; overflow-y: auto; gap: 9px; } .dock.scroll > * { flex: 0 0 auto; } .dock .sec { margin-top: 6px; }
 .dock .seg.late { margin-bottom: 8px; } .dock .seg.late button.on { background: var(--go); color: var(--ink); box-shadow: 0 3px 0 var(--go-d); } /* a late-game call: yellow, the one decision that matters now */
+.seg.many { flex-wrap: wrap; } .seg.many button { flex: 1 0 30%; } /* six coverages (V2 adds Ice and At the level): two rows of three, never off the edge */
 .dock .seg.shot { margin-bottom: 6px; } .dock .seg.shot button { padding: 10px 1px; font-size: 12.5px; font-stretch: 92%; } /* the shot call: five short choices on one row, even at 320 px */
 .dock .hint { font: 500 12.5px/1.4 var(--f); color: var(--ink2); min-height: 35px; margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .dkrow { display: flex; gap: 8px; align-items: stretch; }
@@ -218,7 +227,7 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
 .mini { display: flex; align-items: center; gap: 4px; background: rgba(0,0,0,.32); border-radius: 12px; padding: 3px; } .mini b { font: 900 18px/1 var(--f); font-stretch: 78%; min-width: 28px; text-align: center; padding: 5px 4px 3px; border-radius: 9px; font-variant-numeric: tabular-nums; } .mini b.me { background: var(--white); color: var(--ink); } .mini i { padding: 0 4px; font: 800 8.5px/1 var(--f); letter-spacing: .07em; text-transform: uppercase; font-style: normal; color: rgba(255,253,248,.6); }
 .menu { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 9px; } .menu .dk { background: var(--white); box-shadow: 0 5px 0 rgba(0,0,0,.34); padding: 11px 4px 10px; font-size: 12.5px; gap: 3px; } .menu .dk:active { transform: translateY(5px); box-shadow: none; } .menu .dk svg { color: var(--ball); width: 22px; height: 22px; stroke-width: 2.3; }
 .menu .pbar { display: block; width: 64%; height: 4px; border-radius: 2px; background: var(--line); margin-top: 3px; overflow: hidden; } .menu .pbar i { display: block; height: 100%; min-width: 4px; border-radius: 2px; background: var(--ball); }
-.icons { display: flex; justify-content: center; gap: 2px; flex-wrap: wrap; } .home .btn.plain { color: rgba(255,253,248,.78); } .home .btn.plain.v2on { color: var(--hi); }
+.icons { display: flex; justify-content: center; gap: 2px; flex-wrap: wrap; } .home .btn.plain { color: rgba(255,253,248,.78); }
 /* the big moments */
 .fin { text-align: center; padding: 34px 0 6px; } .fin p { color: rgba(255,253,248,.85); margin: 14px auto 0; max-width: 300px; }
 .sheet .sec a { color: var(--ink); font-weight: 800; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
@@ -257,7 +266,7 @@ html.kb #overlay { padding-bottom: var(--kb, 0px); } /* the iPhone app's keyboar
   .sbw .sb .t { display: none; }
   .sbw .sb b { position: relative; min-width: 34px; padding: 14px 4px 3px; font-size: 22px; }
   .sbw .sb b::before { content: attr(data-l); position: absolute; left: 0; right: 0; top: 4px; font: 800 8.5px/1 var(--f); font-stretch: 100%; letter-spacing: .07em; text-transform: uppercase; opacity: .6; }
-  #hud { gap: 8px; } #hud .ttl { font-size: 15.5px; font-stretch: 104%; }
+  #hud { gap: 8px; } #hud .ttl { font-size: 15.5px; font-stretch: 104%; } #hud .ttl.long { font-size: 13.5px; font-stretch: 96%; }
   .pill.dark { font-size: 17px; font-stretch: 100%; }
   .btn.go { font-stretch: 108%; } .foot .btn.side { font-size: 15px; font-stretch: 100%; padding-left: 14px; padding-right: 14px; }
   .seg button { font-size: 12.5px; font-stretch: 96%; }
@@ -270,7 +279,7 @@ html.kb #overlay { padding-bottom: var(--kb, 0px); } /* the iPhone app's keyboar
   .btn.go { min-height: 54px; } .foot > div { padding-top: 11px; padding-bottom: calc(13px + env(safe-area-inset-bottom)); } .foot .btn.side { min-height: 54px; }
   .dk { padding: 7px 4px 6px; } .dk svg { width: 18px; height: 18px; margin-bottom: 1px; }
   .seg button { padding: 10px 2px; } .hand { padding-top: 12px; }
-  .stage.tooled { padding-bottom: 0; } .stage .bl.tools { top: 2px; bottom: auto; left: auto; right: 8px; gap: 4px; } .stage.tooled .tl { right: 168px; } .tool { min-height: 32px; padding: 6px 9px; } .tool span { display: none; }
+  .stage.tooled { padding-bottom: 0; } .stage .bl.tools { top: 2px; bottom: auto; left: auto; right: 8px; gap: 4px; } .stage.tooled .tl { right: 168px; } .stage.tooled .tl .pill.soft { display: none; } /* the last-trip note would wrap onto the players next to the tools */ .tool { min-height: 32px; padding: 6px 9px; } .tool span { display: none; }
   #hud { min-height: 52px; padding-top: calc(7px + env(safe-area-inset-top)); padding-bottom: 6px; }
 }
 /* a phone held sideways: the court on the left, the tray on the right, so the court is never squeezed to a strip */
@@ -406,7 +415,7 @@ html.kb #overlay { padding-bottom: var(--kb, 0px); } /* the iPhone app's keyboar
    (bypassing the cache) which build is current, reloads if this page is older, and loads the game files
    under that build's name so a stale copy can never be used. */
 (function () {
-  var BUILD = 'Dec 3 21:00'; window.SIDELINE_BUILD = BUILD;
+  var BUILD = 'Dec 3 23:35'; window.SIDELINE_BUILD = BUILD;
   // Every file downloads at once and still runs in order (async = false), and nothing blocks the first paint.
   // The friend-game library starts first, so it has run before app.js needs it.
   function add(src) { var s = document.createElement('script'); s.src = src; s.async = false; document.body.appendChild(s); }
