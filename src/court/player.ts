@@ -110,7 +110,7 @@ export function courtPlayer(host: HTMLElement, data: CourtData, meta: CourtMeta,
     const sh = shotOf(tt);
     let box: { x0: number; y0: number; x1: number; y1: number } | null = null;
     if (sh && !ended) { const s = bodies[sh.shooter], xs = [s.x, RIM.x], ys = [s.y, RIM.y]; if (sh.contestBy >= 0) { xs.push(bodies[sh.contestBy].x); ys.push(bodies[sh.contestBy].y); } box = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; }
-    cam.aim(W, Hh, { ball, box, depth: meta.depth || 47, calm }); cam.step(Math.min(0.1, (performance.now() - (draw as any).lastT || 16) / 1000)); (draw as any).lastT = performance.now();
+    cam.aim(W, Hh, { ball, box, all: bodies, depth: meta.depth || 47, calm }); cam.step(Math.min(0.1, (performance.now() - (draw as any).lastT || 16) / 1000)); (draw as any).lastT = performance.now();
     const fs = cam.floorScale; L.world.scale.set(fs); L.world.x = cam.sx - cam.cx * fs; L.world.y = cam.sy - cam.cy * fs;
     // floor marks
     const mk: Graphics = L.marks; mk.clear();

@@ -29,7 +29,7 @@ export class Camera {
 
   /** Where the camera wants to be this frame, given the view size and what is happening.
    *  focus: the ball (and, during a shot, the shooter, the contest and the rim: a box to keep in frame). */
-  aim(w: number, h: number, opts: { ball: { x: number; y: number }; box?: { x0: number; y0: number; x1: number; y1: number } | null; depth: number; calm: boolean }) {
+  aim(w: number, h: number, opts: { ball: { x: number; y: number }; box?: { x0: number; y0: number; x1: number; y1: number } | null; all?: { x: number; y: number }[]; depth: number; calm: boolean }) {
     this.W = w; this.H = h; this.sx = w / 2; this.sy = h / 2;
     // the whole width of the court with a sliver of the stands; the attacked baseline at the top
     const wide = 52.5, TOP = -2.5, base = Camera.fitScale(w, h, wide, opts.depth - TOP), visDeep = h / base, visWide = w / base;
@@ -40,9 +40,11 @@ export class Camera {
     if (visWide > wide + 1) x = 0;
     if (opts.box && !opts.calm) { // the shot: shooter, contest and rim, a little closer
       const b = opts.box, bw = Math.max(16, b.x1 - b.x0 + 12), bh = Math.max(16, b.y1 - b.y0 + 12), z = Math.min(1.32, Math.max(1, Math.min(w / bw, h / bh) / base));
-      s = base * z; const hw = w / s / 2, hh = h / s / 2;
-      x = Math.max(-26.25 + hw, Math.min(26.25 - hw, (b.x0 + b.x1) / 2)); y = Math.max(TOP + hh, Math.min(opts.depth + 0.5 - hh, (b.y0 + b.y1) / 2));
-      if (hw * 2 >= 52.5) x = 0;
+      s = base * z;
+      const place = () => { const hw = w / s / 2, hh = h / s / 2; x = hw * 2 >= 52.5 ? 0 : Math.max(-26.25 + hw, Math.min(26.25 - hw, (b.x0 + b.x1) / 2)); y = Math.max(TOP + hh, Math.min(opts.depth + 0.5 - hh, (b.y0 + b.y1) / 2)); };
+      place();
+      // never at the cost of the floor: all ten stay in the picture (a coach reads the whole play)
+      if (opts.all) { const m = 2.6; for (const p of opts.all) { s = Math.min(s, w / (2 * (Math.abs(p.x - x) + m)), h / (2 * (Math.abs(p.y - y) + m))); } s = Math.max(base, s); place(); }
     }
     this.base = base; this.tgt.x = x; this.tgt.y = y; this.tgt.f = s * this.cz;
   }
