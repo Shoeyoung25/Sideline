@@ -154,7 +154,7 @@ export function migrate(BB) {
   list('sl2.plays', fixPlay, MAX.plays, true);
   list('sl2.turns', fixTurn, MAX.turns);
   keepIf('sl2.setup', isObj); keepIf('sl2.fb', function (v) { return isObj(v) && typeof v.style === 'string'; }); keepIf('sl2.learn', isObj);
-  keepIf('sl2.ofree', function (v) { return typeof v === 'string'; }); keepIf('sl2.fast', function (v) { return typeof v === 'boolean'; }); keepIf('sideline.sound', function (v) { return typeof v === 'boolean'; });
+  keepIf('sl2.ofree', function (v) { return typeof v === 'string'; }); keepIf('sl2.fast', function (v) { return typeof v === 'boolean'; }); keepIf('sideline.sound', function (v) { return typeof v === 'boolean'; }); keepIf('sl2.v2', function (v) { return typeof v === 'boolean'; });
   keepIf('sl2.v', function (v) { return typeof v === 'number'; });
   // watched-replay marks for friend games no longer on this phone
   var codes = {}; get('sl2.turns', []).forEach(function (t) { codes[t.code] = 1; });

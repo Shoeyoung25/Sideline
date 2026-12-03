@@ -36,6 +36,11 @@ The ported V1 modules start with `// @ts-nocheck` and get types as they are touc
 `tests/modorder.mjs` checks what `@ts-nocheck` would hide: every name is defined or imported, and no module reads a value
 or calls into another part of its package while loading before that part has loaded (only `index.ts` boots).
 
+## The "Try V2" switch
+
+`src/app/v2.ts`: `isV2()` says whether this phone has V2 turned on (Home, "Try V2", or `?v2=1` / `?v2=0` in the address). Off by
+default. Every V2 screen, format, court or engine upgrade checks it, so the live game stays V1 until V2 is switched on for everyone.
+
 ## Rules that keep play identical
 
 - `classic/v1/` is the V1 engine exactly as it was. `tests/classic.js` plays 400 seeded possessions through it and through the

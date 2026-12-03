@@ -1,5 +1,6 @@
 // The screens and game flow, part by part in the order the original app.js ran them. start.ts boots the game.
 import './base';
+import './v2';
 import './sound';
 import './frame';
 import './cards';
