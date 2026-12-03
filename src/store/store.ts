@@ -12,6 +12,8 @@
      sl2.plays      plays the coach drew (at most 12 kept, plus a lesson's practice plays marked tmp)
      sl2.turns      friend games on this phone: [{code, me, at}] (at most 20)
      sl2.seen.CODE  which replays of friend game CODE were watched
+     sl2.sec.CODE   a sealed friend-game call waiting to be opened (src/online/seal.ts)
+     sl2.coachName, sl2.record  the account's coach name and a copy of its friend record (src/online, Try V2)
      sl2.setup      last quick-game settings; sl2.fb, sl2.ofree: offense fallback and leash; sl2.fast: replay speed
      sl2.learn      finished lessons; sideline.sound: sound on or off */
 var root: any = typeof window !== 'undefined' ? window : globalThis; // window on old Safari, which has no globalThis
@@ -158,7 +160,8 @@ export function migrate(BB) {
   keepIf('sl2.v', function (v) { return typeof v === 'number'; });
   // watched-replay marks for friend games no longer on this phone
   var codes = {}; get('sl2.turns', []).forEach(function (t) { codes[t.code] = 1; });
-  rawKeys().forEach(function (k) { var m = /^sl2\.seen\.(.*)$/.exec(k); if (m && !codes[m[1]]) remove(k); else if (m) keepIf(k, isObj); });
+  rawKeys().forEach(function (k) { var m = /^sl2\.(?:seen|sec)\.(.*)$/.exec(k); if (m && !codes[m[1]]) remove(k); else if (m) keepIf(k, isObj); });
+  keepIf('sl2.coachName', function (v) { return typeof v === 'string'; }); keepIf('sl2.record', isObj);
   if (from !== VERSION) set('sl2.v', Math.max(from, VERSION)); // a newer version's data is left marked newer
   useRoster(BB);
 }

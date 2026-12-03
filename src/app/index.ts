@@ -15,6 +15,7 @@ import './defense';
 import './watch';
 import './friend';
 import './gamelist';
+import './record';
 import { boot } from './start';
 import { bootNative } from './native';
 

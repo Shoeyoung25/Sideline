@@ -6,6 +6,8 @@ import { S as ST } from '@sl/store';
 import { BB } from '@sl/data';
 import { afterWatch, boxRows, watch } from './watch';
 import { go } from './frame';
+import { isV2 } from './v2';
+import { dropSecret, fileResult } from '@sl/online';
 
 // ---------- your games: computer games still going (several at once) and the history of finished ones, all on this phone ----------
 export var MAXCPU = 10, MAXLOG = 60, MAXTURNS = 20;
@@ -36,6 +38,7 @@ export function logGame(g, me, code) {
     res: g.ended ? 'ended' : a > b ? 'win' : a < b ? 'loss' : 'tie', endedBy: g.ended ? (g.ended.by === me ? 'you' : 'them') : null, trips: g.hist.map(function (x) { return [x.off === me ? 1 : 0, x.pts]; }),
     sc: [scorers(me), scorers(1 - me)], bx: g.teams && g.hist.some(function (x) { return x.bx; }) ? [boxRows(g, me), boxRows(g, 1 - me)] : null, five: g.teams ? [g.teams[me].map(tag), g.teams[1 - me].map(tag)] : null };
   var L = history().filter(function (r) { return r.id !== id; }); L.unshift(rec); lsSet('sl2.log', L.slice(0, MAXLOG));
+  if (g.mode === 'friend' && code && isV2()) { fileResult(code, g, me).catch(function () { /* filed next time */ }); dropSecret(code); } // into the friend record (src/online)
 }
 export function route() { // where a game in this state belongs
   if (!S.G) { go('home'); return; }
