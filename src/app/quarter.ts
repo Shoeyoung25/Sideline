@@ -14,6 +14,7 @@ import { allPlays, findPlay, ls2free, permFor, pickOf } from './offense';
 import { defaultCall } from './defense';
 import { watch } from './watch';
 import { isV2 } from './v2';
+import { attachRec, canCourt, maybeRecorder, v2On, warmCourt } from './court2';
 
 // ---------- clocks ----------
 export function clk(s) { s = Math.max(0, s); if (s < 60) return s.toFixed(1); var m = Math.floor(s / 60), r = Math.floor(s - m * 60); return m + ':' + (r < 10 ? '0' : '') + r; }
@@ -104,6 +105,7 @@ VIEWS.plan = function (sc, hud) {
 // ---------- the live quarter ----------
 // one trip at a time, back to back, from the two plans. The trip is only added to the game once it has played out, so closing the
 // app mid-trip and coming back replays the same trip (its seed is kept).
+var liveGen = 0, q4slow = 9; // a newer render of the live screen wins; trips since the last slow-mo
 VIEWS.live = function (sc, hud) {
   var G = S.G, q = G.q4, t = G.off, mine = t === S.ME;
   if (q.stage !== 'live') { route(); return; }
@@ -115,8 +117,8 @@ VIEWS.live = function (sc, hud) {
   }
   if (q.cpuTO) banner = q.cpuTO === 2 ? who(t) + ' timeout: drawing up the last shot' : who(t) + ' timeout to stop your run';
   var pick = mine && q.oneOff ? q.oneOff : C.v2.q4Pick(q.plans[t], q4trips(t)), call = q.plans[1 - t].def.call;
-  var res = C.v2.q4Run(G, pick, call, q.seed, { resume: q.resume }), ids = G.teams[0].concat(G.teams[1]), names = ids.map(tag), fi = 0;
-  var rep = { id: G.pos + ':' + q.seed, off: t, pos: G.pos, pre: G.score.slice(), res: res, pname: pick.name, dtxt: C.callText(call, G.teams[t]), dpts: C.cleanSpots(call.pts), q4: 1 };
+  var rc = maybeRecorder(q.seed), res = C.v2.q4Run(G, pick, call, q.seed, { resume: q.resume, watch: rc ? rc.watch : null }), rec = rc ? rc.finish() : null, ids = G.teams[0].concat(G.teams[1]), names = ids.map(tag), fi = 0;
+  var rep = { id: G.pos + ':' + q.seed, off: t, pos: G.pos, pre: G.score.slice(), res: res, pname: pick.name, dtxt: C.callText(call, G.teams[t]), dpts: C.cleanSpots(call.pts), q4: 1 }; if (rec) attachRec(rep, rec); // rewatching this trip from the final screen plays on the V2 court too
   hudGame(hud, '4th quarter', null, (mine ? 'Your ball' : 'Their ball') + ' · timeouts ' + q.to[S.ME] + '–' + q.to[1 - S.ME]);
   sc.classList.add('scene');
   var cv = h('canvas', { role: 'img', 'aria-label': 'The 4th quarter playing live. The story is read below.' }), gclock = h('b.gc', { text: clk(q.clock) }), sclock = h('i.sc', { text: '' }),
@@ -143,10 +145,21 @@ VIEWS.live = function (sc, hud) {
   add(sc, stage, dock);
   var f = fitBoard(stage), side = getComputedStyle(sc).flexDirection === 'row';
   if (side) dock.classList.add('grow'); else if (f.depth > 50) { stage.style.flex = '0 1 ' + Math.round((parseFloat(getComputedStyle(stage).paddingTop) || 0) + B.size(f.w, 50)) + 'px'; f.depth = 50; f.noName = true; dock.classList.add('grow'); } // a tall phone stops the floor past half court, as the replay does
+  var trait = function (i, code) { var p = C.P(ids[i]); return (p.r.tn && p.r.tn[E.BADGE_IDS[code - 30]]) || ''; }, ended = false;
+  var cbs = { log: logLine, prog: at, hold: function (i) { o5.forEach(function (el, k) { el.classList.toggle('ball', t * 5 + k === i); }); }, clock: function (sx) { var n = Math.max(0, Math.ceil(sx)), off = res.gc[fi] / 10 < 24 && sx >= res.gc[fi] / 10 - 0.05; sclock.textContent = off ? '' : String(n); }, done: function () { if (ended) return; ended = true; finish(); }, fx: function (k, v) { sfx(k, v); if (k === 'make' || k === 'block') haptic(k); } };
+  function playV1() { if (S.V !== 'live' || gen !== liveGen) return; S.player = B.player(cv, { frames: res.frames, log: res.log, off: t, pts: res.pts }, { names: names, mine: S.ME, spots: rep.dpts || [], speed: 1.15, w: f.w, depth: f.depth, noName: f.noName, trait: trait }, cbs); S.player.start(); }
+  if (S.player && S.player.destroy) { S.player.destroy(); S.player = null; } // a V2 court holds a WebGL canvas: free it before the next one
+  var gen = ++liveGen; warmCourt();
   setTimeout(function () {
-    S.player = B.player(cv, { frames: res.frames, log: res.log, off: t, pts: res.pts }, { names: names, mine: S.ME, spots: rep.dpts || [], speed: 1.15, w: f.w, depth: f.depth, noName: f.noName, trait: function (i, code) { var p = C.P(ids[i]); return (p.r.tn && p.r.tn[E.BADGE_IDS[code - 30]]) || ''; } },
-      { log: logLine, prog: at, hold: function (i) { o5.forEach(function (el, k) { el.classList.toggle('ball', t * 5 + k === i); }); }, clock: function (sx) { var n = Math.max(0, Math.ceil(sx)), off = res.gc[fi] / 10 < 24 && sx >= res.gc[fi] / 10 - 0.05; sclock.textContent = off ? '' : String(n); }, done: finish, fx: function (k, v) { sfx(k, v); if (k === 'make' || k === 'block') haptic(k); } });
-    S.player.start(); fitText(dock);
+    if (S.V !== 'live' || gen !== liveGen) return;
+    fitText(dock);
+    if (!(v2On() && rec && canCourt() && window.SLCourt)) { playV1(); return; } // no court yet (or no WebGL): the V1 board, never a blank stage
+    var SL = window.SLCourt, host = h('div.court2', { style: 'width:' + f.w + 'px;height:' + B.size(f.w, f.depth) + 'px;margin:0 auto;position:relative' }); cv.replaceWith(host);
+    var roster = ids.map(function (id, i) { var p = C.P(id); return { name: names[i], hgt: p.r.hgt || 78, wgt: p.r.wgt || 215, team: i < 5 ? 0 : 1, num: (i % 5) + 1, mine: (i < 5 ? 0 : 1) === S.ME }; });
+    var cp = SL.courtPlayer(host, { rec: rec, frames: res.frames, log: res.log, pts: res.pts }, { roster: roster, mine: S.ME, speed: 1.15, depth: f.depth, name: f.noName ? '' : S.T && S.T.name, tags: B.TAG, label: 'The 4th quarter playing live. The story is read below.', calm: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches),
+      replay: SL.replayHook || null, replayCtx: { score: rep.pre.slice(), possLeft: res.clock <= 1 ? 1 : Math.ceil(res.clock / 14) + 1, clockLeft: res.clock, sinceLast: q4slow }, onReplay: function (played) { q4slow = played ? 0 : q4slow + 1; }, trait: trait }, cbs);
+    S.player = cp; cp.start();
+    cp.ready.then(function (ok) { if (ok || gen !== liveGen || S.player !== cp) return; cp.destroy(); S.player = null; host.replaceWith(cv); if (!ended) playV1(); }); // the GPU said no: the V1 board
   }, banner ? 900 : 0);
 };
 

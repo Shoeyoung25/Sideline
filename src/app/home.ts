@@ -39,7 +39,10 @@ export function howSheet() {
   function ln(kind, txt) { var cv = h('canvas'); setTimeout(function () { var c = cv.getContext('2d'); cv.width = 120; cv.height = 28; cv.style.width = '60px'; cv.style.height = '14px'; c.scale(2, 2); strokeOn(c, null, kind); }, 0); return h('.row', { style: 'margin:6px 0' }, cv, h('span', { text: txt })); }
   sheet(h('h2', { text: 'How it works' }),
     h('p', { text: 'Each possession you make one call. On offense: pick or draw a play and say who runs it. On defense: set the matchups, pick a scheme, and choose one man to take away if you want.' }),
-    h('p', { text: 'Then both calls play out on the board. You watch, you learn what they do, you adjust.' }),
+    h('p', { text: 'Then both calls are shown side by side and the possession plays out on the court. Each call gets a grade from how good a look it made, not from whether the shot fell. You watch, you learn what they do, you adjust.' }),
+    h('.sec', h('h3', { text: 'Games' }), h('p', { text: 'Quick game: you against the computer. Pick Possessions (5, 7 or 10 each), or Possessions + 4th quarter: the coached possessions, then a game plan and a live 4th on a running clock, where a timeout on your own ball stops play so you can draw one up.' }),
+      h('p', { text: 'Friend: turn-based, each of you makes a call when you have a minute. Your record against friends is kept.' }),
+      h('p', { text: 'Your team comes from a secret-bid auction, a fair deal, or a real NBA team.' })),
     h('.sec', h('h3', { text: 'Reading the board' }), ln('cut', 'Solid line: a player cuts.'), ln('pass', 'Dashed line: a pass.'), ln('drv', 'Zigzag: he dribbles.'), ln('scr', 'Flat end: he sets a screen.')),
     h('.sec', h('h3', { text: 'Defenses' }), C.SCHEMES.map(function (s) { return h('p', h('b', { text: s.name + '. ' }), s.note); })),
     h('.sec', h('h3', { text: 'Privacy' }), h('p', (isV2() ? 'No ads, no tracking. Your games stay on this phone; a game with a friend is kept on the game server under its code. Your record with friends sits under a guest account you can delete from Your record. ' : 'No accounts, no ads, no tracking. Your games stay on this phone; a game with a friend is kept on the game server under its code. '), h('a', { href: HOME_URL + 'privacy.html', target: '_blank', rel: 'noopener', text: 'Privacy policy' }))),

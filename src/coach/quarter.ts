@@ -71,7 +71,7 @@ C.v2.q4Run = function (G: any, pick: any, call: any, seed: number, opt?: any) {
   game = Math.max(0, game);
   sim.clutch = game <= 60 && close; sim.lastOwn = game <= E.CLOCK; // the late-game rules: composure late and close, and the intentional free-throw miss on what is likely the last trip
   function cap() { if (sim.sc > game) sim.sc = game; } // the shot clock is off when the game clock is shorter
-  cap();
+  cap(); if (opt.watch) opt.watch(sim); // the recorder (V2 court) sees the start, as Coach.run shows it
   var dt = 1 / 60, behind = function () { return sim.score[off] - sim.score[sim.defTeam]; }; // how far the defense is behind
   function grab() {
     frames.push(sim.frame().join(',')); gc.push(Math.round(game * 10));
@@ -99,7 +99,7 @@ C.v2.q4Run = function (G: any, pick: any, call: any, seed: number, opt?: any) {
   }
   if (!sim.done) { sim.finish('to', 0, true); }
   if (sim.done.type === 'to' && game <= 0.05 && (sim.done.label === 'Shot clock' || buzzer)) { buzzer = true; }
-  for (k = 0; k < 44; k++) { sim.step(dt); if (k % 4 === 0) grab(); }
+  for (k = 0; k < 44; k++) { sim.step(dt); if (opt.watch) opt.watch(sim); if (k % 4 === 0) grab(); }
   var out: any = outcome(sim, off, pre); out.frames = frames; out.log = log; out.gc = gc; out.ok = ok; out.off = off; out.clock = game; out.buzzer = buzzer; out.fouled = fouled;
   if (buzzer) { out.type = 'end'; out.label = 'Buzzer'; if (out.ff) out.ff[6] = 0; out.log = out.log.filter(function (l: any) { return l[1] !== 'Shot clock violation.'; }); }
   return out;
