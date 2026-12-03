@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><script type="module">
+import * as THREE from './lib/three.module.min.js'; import { BVHLoader } from './lib/BVHLoader.js';
+const out = {}; const L = new BVHLoader();
+for (const n of ['124_05','124_03','06_03','06_15','102_05','102_10','102_22','102_23','102_27','102_29','86_14']) {
+  const r = await new Promise(res => L.load('bvh/' + n + '.bvh', res));
+  const root = r.skeleton.bones[0], grp = new THREE.Group(); grp.add(root);
+  const mixer = new THREE.AnimationMixer(root); const act = mixer.clipAction(r.clip); act.play();
+  const by = {}; r.skeleton.bones.forEach(b => by[b.name] = b);
+  const rows = []; const dur = r.clip.duration; const v = new THREE.Vector3();
+  for (let t = 0; t <= dur; t += 0.1) { mixer.setTime(t); grp.updateMatrixWorld(true); const g = k => { by[k].getWorldPosition(v); return [+v.x.toFixed(1), +v.y.toFixed(1), +v.z.toFixed(1)]; };
+    rows.push([+t.toFixed(1), g('Hips'), g('RightHand'), g('LeftHand'), g('Head'), g('LeftFoot'), g('RightFoot')]); }
+  out[n] = { dur: +dur.toFixed(2), bones: r.skeleton.bones.length, names: r.skeleton.bones.map(b=>b.name).join(','), rows };
+}
+window.OUT = out; document.title = 'done';
+</script>

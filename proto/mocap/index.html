@@ -1,0 +1,11 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sideline mocap test</title>
+<style>
+@font-face{font-family:Archivo;src:url(../../fonts/archivo-latin.woff2) format('woff2');font-weight:100 900;font-stretch:62% 125%}
+html,body{margin:0;height:100%;background:#070b18;overflow:hidden}
+#stage canvas{display:block}
+#tag{position:fixed;left:14px;top:14px;font:800 13px/1 Archivo,Arial;letter-spacing:.12em;color:#fff;background:#d6402b;padding:7px 10px;border-radius:4px;opacity:0;transition:opacity .2s}
+body.rep #tag{opacity:1}
+body.rep::after{content:"";position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 0 4px #d6402b}
+</style></head><body><div id="stage"></div><div id="tag"></div>
+<script type="module" src="scene.js"></script></body></html>
