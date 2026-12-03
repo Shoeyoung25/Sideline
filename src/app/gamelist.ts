@@ -8,6 +8,7 @@ import { dropTurn, needDb, netOpen, onDoc, peek, refOf, turns } from './friend';
 import { quick } from './lessons';
 import { boxTable, tripStrip } from './watch';
 import { S } from './state';
+import { isV2 } from './v2';
 
 // ---------- the games screen: what is still going, and what is finished ----------
 export function when(t) { if (!t) return ''; var d = new Date(t), now = new Date(), day = 864e5, d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), tm = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -78,12 +79,16 @@ export function friendSheet(t, pk) {
 }
 // ending a friend game writes it into the shared record, so the other coach sees it ended next time they open it
 export function endSheet(t, lobby) {
-  confirmSheet(lobby ? 'Cancel game ' + t.code + '?' : 'End game ' + t.code + ' for both of you?', lobby ? 'Nobody has joined yet. The code stops working.' : 'It stops at the current score and goes into your finished games. The other coach sees that you ended it.', lobby ? 'Cancel it' : 'End it', function () { netEnd(t.code, t.me); });
+  confirmSheet(lobby ? 'Cancel game ' + t.code + '?' : 'End game ' + t.code + ' for both of you?', lobby ? 'Nobody has joined yet. The code stops working.' : 'It stops at the current score and goes into your finished games. The other coach sees that you ended it.' + (isV2() ? ' In your records it counts as your loss, unless they have owed a move for two days.' : ''), lobby ? 'Cancel it' : 'End it', function () { netEnd(t.code, t.me); });
 }
+// Who forfeits a game ended early (it counts in friend records): the coach who ended it, unless the game had been waiting
+// on the other coach alone for two days or more. So stalling never pays, and nor does quitting while behind.
+export var STALL = 2 * 864e5;
+export function endLoser(d, me) { var other = 1 - me, p = d.pend || []; return p[me] && !p[other] && d.wt && Date.now() - d.wt >= STALL ? other : me; }
 export function netEnd(code, me, tried) {
   if (needDb(tried, function () { netEnd(code, me, true); })) return;
   var ref = refOf(code), open = S.net.code === code && S.net.ref; if (!ref) { ui.err = 'Could not reach the game server. Check your connection.'; render(); return; }
-  ref.transaction(function (cur) { if (cur == null) return cur; var d; try { d = JSON.parse(cur); } catch (e) { return; } if (d.G.phase === 'final') return; d.G.phase = 'final'; d.G.ended = { by: me }; d.pend = [null, null]; d.rev = (d.rev || 0) + 1; return JSON.stringify(d); },
+  ref.transaction(function (cur) { if (cur == null) return cur; var d; try { d = JSON.parse(cur); } catch (e) { return; } if (d.G.phase === 'final') return; d.G.phase = 'final'; d.G.ended = { by: me, lo: endLoser(d, me) }; d.pend = [null, null]; d.rev = (d.rev || 0) + 1; return JSON.stringify(d); },
     function (err, ok, snap) { if (err) { ui.err = 'Could not end the game. Check your connection and try again.'; render(); return; }
       var d = null; try { d = JSON.parse(snap && snap.val ? snap.val() : null); } catch (e) { d = null; }
       if (open && S.net.code === code) { ui.finalSfx = 0; var hd = S.net.hold || d; S.net.hold = null; if (hd) onDoc(hd, true); return; } // the open game moves to its final screen, which files it

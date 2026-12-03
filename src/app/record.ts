@@ -76,9 +76,9 @@ function appleIn() {
 }
 
 function deleteSheet() {
-  confirmSheet('Delete your account?', 'Your record, coach name and saved calls are deleted from the server' + (OL.account().state === 'apple' ? ', and Sideline lets go of your Apple sign-in' : '') + '. Games you already played stay in your friends\' records under the name you had. Games going on now carry on, but no longer count for you. This cannot be undone.', 'Delete', function () {
+  confirmSheet('Delete your account?', 'Your record and coach name are deleted from the server' + (OL.account().state === 'apple' ? ', and Sideline lets go of your Apple sign-in' : '') + '. Games you already played stay in your friends\' records under the name you had. Games going on now carry on, but no longer count for you. This cannot be undone.', 'Delete', function () {
     OL.deleteAccount().then(function (r) {
-      if (r === 'deleted') { OL.forgetRecord(); ui.rec = null; ui.recAsked = 0; ui.err = ''; sheet(h('h2', { text: 'Account deleted' }), h('p', { text: 'Everything it kept on the server is gone. A new guest account is made the next time you open your record.' }), h('div', { style: 'margin-top:14px' }, btn('Done', function () { closeSheet(); go('friend'); }, '.go'))); return; }
+      if (r === 'deleted') { OL.forgetRecord(); ui.rec = null; ui.recAsked = 0; ui.err = ''; sheet(h('h2', { text: 'Account deleted' }), h('p', { text: 'Everything it kept on the server is gone. A new guest account is made the next time you play a friend.' }), h('div', { style: 'margin-top:14px' }, btn('Done', function () { closeSheet(); go('friend'); }, '.go'))); return; }
       ui.err = r === 'cancel' ? '' : 'Could not delete the account. Check your connection and try again.'; render();
     });
   });

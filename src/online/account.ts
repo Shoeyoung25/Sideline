@@ -33,7 +33,9 @@ export const appleAvailable = () => true; // on the web through Apple's page, in
 
 function profileRef(uid: string) { const d = fbDb(); return d ? d.ref('users/' + uid + '/p') : null; }
 // the profile friends can read: just the coach name and when it was last set
-async function loadProfile(u: any): Promise<void> {
+const loadingProfile: { [uid: string]: Promise<void> } = {};
+function loadProfile(u: any): Promise<void> { return loadingProfile[u.uid] = loadingProfile[u.uid] || readProfile(u).finally(() => { delete loadingProfile[u.uid]; }); }
+async function readProfile(u: any): Promise<void> {
   const ref = profileRef(u.uid); let name = '';
   if (ref) { try { const sn = await ref.once('value'); name = cleanName((sn.val() || {}).n || ''); } catch (e) { /* offline: keep the local name */ } }
   if (!name) { name = localName() || defaultName(); if (ref) ref.set({ n: name, t: now() }).catch(() => { /* best effort */ }); }
@@ -50,10 +52,12 @@ export function ensure(): Promise<Me> {
   started = (async () => {
     if (!(await loadAuth())) { set({ state: 'unavailable', why: 'offline' }); return me; }
     const auth = fbAuth(); if (!auth) { set({ state: 'unavailable', why: 'offline' }); return me; }
-    if (!watching) { watching = true; auth.onAuthStateChanged((u: any) => { if (u && u.uid !== me.uid) loadProfile(u); }); }
+    // the sign-in library restores a saved account from the phone first, and reports it in its first state change: wait
+    // for that (or 8 s) before making a new guest, or a signed-in Apple account would be replaced by a new guest
+    let first: () => void = () => undefined; const restored = new Promise<void>((ok) => { first = ok; });
+    if (!watching) { watching = true; auth.onAuthStateChanged((u: any) => { first(); if (u && u.uid !== me.uid) loadProfile(u); }); } else first();
     try {
-      // the sign-in library restores a saved account from the phone first; wait for that (or 8 s) before making a new one
-      await Promise.race([auth.authStateReady ? auth.authStateReady() : Promise.resolve(), new Promise((ok) => setTimeout(ok, 8000))]);
+      await Promise.race([restored, new Promise((ok) => setTimeout(ok, 8000))]);
       let u = auth.currentUser;
       if (!u) u = (await auth.signInAnonymously()).user;
       await loadProfile(u);
@@ -98,7 +102,13 @@ export async function signInApple(): Promise<AppleOutcome> {
     if (cancelled(e)) return { ok: false, why: 'cancel' };
     if (e && (e.code === 'auth/credential-already-in-use' || e.code === 'auth/email-already-in-use')) {
       const cred = e.credential || (fb.auth.OAuthProvider.credentialFromError ? fb.auth.OAuthProvider.credentialFromError(e) : null);
-      return { ok: false, why: 'taken', switchTo: cred ? async () => { try { const r = await auth.signInWithCredential(cred); await loadProfile(r.user); return true; } catch (x) { return false; } } : undefined };
+      return { ok: false, why: 'taken', switchTo: cred ? async () => {
+        // the guest account's record cannot move to the Apple one (each game names its seats), so it is deleted, server
+        // data and sign-in both, rather than left behind where the app could no longer reach it
+        const guest = auth.currentUser, d = fbDb();
+        try { if (guest && guest.isAnonymous && d) { await d.ref('users/' + guest.uid).remove(); await guest.delete(); } } catch (x) { /* the switch still goes ahead */ }
+        try { const r = await auth.signInWithCredential(cred); await loadProfile(r.user); return true; } catch (x) { set({ state: 'idle', uid: '', name: '' }); await ensure(); return false; }
+      } : undefined };
     }
     if (e && (e.code === 'auth/operation-not-allowed' || e.code === 'auth/unauthorized-domain')) return { ok: false, why: 'off' };
     return { ok: false, why: 'error' };
@@ -115,12 +125,15 @@ export async function signOut(): Promise<void> {
 // account never waits on it.
 async function revokeApple(user: any, code: string, accessToken: string) {
   try {
-    if (accessToken) { await fbAuth().revokeAccessToken(accessToken); return; }
+    const a = fbAuth(), modular = a && (a._delegate || a); // the compat wrapper does not pass revokeAccessToken through
+    if (accessToken && modular && modular.revokeAccessToken) { await modular.revokeAccessToken(accessToken); return; }
     if (!code) return;
-    await fetch('https://identitytoolkit.googleapis.com/v2/accounts:revokeToken?key=' + FB.apiKey, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ providerId: 'apple.com', tokenType: 'CODE', token: code, idToken: await user.getIdToken(), redirectUri: AUTH_HANDLER })
+    // a code from the app's own sign-in sheet; the API asks for a return address with codes, so the app's is tried bare first
+    const send = (extra: object) => fetch('https://identitytoolkit.googleapis.com/v2/accounts:revokeToken?key=' + FB.apiKey, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ providerId: 'apple.com', tokenType: 'CODE', token: code, ...extra })
     });
+    const idToken = await user.getIdToken();
+    const r = await send({ idToken }); if (!r.ok) await send({ idToken, redirectUri: AUTH_HANDLER });
   } catch (e) { /* best effort */ }
 }
 

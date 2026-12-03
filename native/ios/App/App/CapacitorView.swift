@@ -34,6 +34,7 @@ public class SignInWithApplePlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorization
         request.requestedScopes = []
         request.nonce = call.getString("nonce")
         request.state = call.getString("state")
+        if let old = pending { old.reject("Replaced by a new sign-in", "user-cancelled") }
         pending = call
         DispatchQueue.main.async {
             let controller = ASAuthorizationController(authorizationRequests: [request])

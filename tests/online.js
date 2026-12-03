@@ -17,42 +17,24 @@ ok(same, 'sha256 matches Node for 300 texts of every length, with accents and em
 ok(/^[0-9a-f]{32}$/.test(M.randomHex(16)) && M.randomHex() !== M.randomHex(), 'random secrets are 128 bits and differ');
 
 // ---- sealed calls ----
-const room = 't-abcd', play = { pick: { pid: 'hpnr', play: [1, 2] } }, def = { call: { sch: 'drop' } };
+const play = { pick: { pid: 'hpnr', play: [1, 2] } }, def = { call: { sch: 'drop' } };
 {
-  const pend = [null, null], a = M.prepare(room, 'p3', 0, play), b = M.prepare(room, 'p3', 1, def);
-  ok(M.place(pend, 0, a) && M.isSealed(pend[0]) && !JSON.stringify(pend).includes('hpnr'), 'the first call is sealed: nothing of the play shows');
-  ok(!M.place(pend, 0, a), 'a coach cannot call twice');
-  ok(!M.needsOpening(pend, 0), 'nothing to open until the other coach calls');
-  ok(M.place(pend, 1, b) && M.isOpened(pend[1]), 'the second call goes in the clear (nothing left to hide)');
-  ok(M.needsOpening(pend, 0) && !M.needsOpening(pend, 1), 'now the first coach opens the seal');
-  const r = M.open(pend, 0, a.secret, room, 'p3');
-  ok(r && JSON.stringify(r.moves) === JSON.stringify([play, def]), 'opening gives both calls in seat order');
-  ok(r && r.seed >= 1 && r.seed <= 1e9 && Number.isInteger(r.seed), 'and a seed');
-  ok(r && r.seed === M.open(pend, 0, a.secret, room, 'p3').seed, 'the same seed every time (every app agrees)');
-  const forged = { ...a.secret, ms: JSON.stringify({ pick: { pid: 'iso' } }) };
-  ok(M.open(pend, 0, forged, room, 'p3') === null, 'a changed call does not open the seal');
-  ok(M.open(pend, 0, { ...a.secret, salt: M.randomHex() }, room, 'p3') === null, 'nor does a different salt');
-  ok(M.open(pend, 0, a.secret, room, 'p5') === null, 'a seal from another turn does not open');
-  ok(M.open(pend, 0, a.secret, 't-zzzz', 'p3') === null, 'nor one from another game');
-  ok(M.open(pend, 1, b.secret, room, 'p3') === null, 'the coach who called in the clear has nothing to open');
+  const a = M.makeCall(play), b = M.makeCall(def), pend = [{ h: M.sealOf('p3', 0, a) }, null];
+  ok(!JSON.stringify(pend).includes('hpnr') && /^[0-9a-f]{64}$/.test(pend[0].h), 'the shared record holds only a seal: nothing of the play shows');
+  ok(!M.bothSealed(pend), 'nothing plays with one call in');
+  pend[1] = { h: M.sealOf('p3', 1, b) };
+  ok(M.bothSealed(pend), 'both seals in: time to play');
+  const r = M.openBoth(pend, 'p3', [a, b]);
+  ok(r && JSON.stringify(r.moves) === JSON.stringify([play, def]), 'both calls come back in seat order');
+  ok(r && r.seed >= 1 && r.seed <= 1e9 && Number.isInteger(r.seed) && r.seed === M.openBoth(pend, 'p3', [a, b]).seed, 'with one seed every app agrees on');
+  ok(M.openBoth(pend, 'p3', [{ ...a, m: JSON.stringify({ pick: { pid: 'iso' } }) }, b]) === null, 'a call changed after sealing does not play');
+  ok(M.openBoth(pend, 'p3', [a, { ...b, k: M.randomHex() }]) === null, 'nor a changed share (no picking the seed afterwards)');
+  ok(M.openBoth(pend, 'p4', [a, b]) === null, 'a call from another turn does not play');
+  ok(M.openBoth(pend, 'p3', [b, a]) === null, 'nor a call in the other seat');
+  ok(M.openBoth(pend, 'p3', [a, null]) === null, 'nothing plays until both calls can be read');
 }
-{ // seat 1 first: moves still come back in seat order
-  const pend = [null, null], b = M.prepare(room, 'a2', 1, { b: { 5: 3 } }), a = M.prepare(room, 'a2', 0, { b: { 7: 4 } });
-  M.place(pend, 1, b); M.place(pend, 0, a);
-  const r = M.open(pend, 1, b.secret, room, 'a2');
-  ok(r && r.moves[0].b[7] === 4 && r.moves[1].b[5] === 3, 'sealed bids open in seat order too');
-}
-{ // neither coach alone decides the seed
-  const seeds = new Set();
-  for (let i = 0; i < 40; i++) { const pend = [null, null], a = M.prepare(room, 'p1', 0, play); M.place(pend, 0, a); const b = M.prepare(room, 'p1', 1, def); M.place(pend, 1, b); seeds.add(M.open(pend, 0, a.secret, room, 'p1').seed); }
-  ok(seeds.size === 40, 'same calls, fresh secrets: a different seed each time (no seed fishing by replaying a call)');
-}
-{ // a lost secret: the coach calls again in the clear
-  const pend = [null, null], a = M.prepare(room, 'p4', 0, play), b = M.prepare(room, 'p4', 1, def);
-  M.place(pend, 0, a); ok(!M.recall(pend, 0, M.prepare(room, 'p4', 0, play)), 'no calling again before the other coach has called');
-  M.place(pend, 1, b);
-  ok(M.recall(pend, 0, M.prepare(room, 'p4', 0, play)) && M.bothOpen(pend) && M.bothOpen(pend).moves[1].call.sch === 'drop', 'after a lost secret both calls are in the clear and play');
-}
+{ const seeds = new Set(); for (let i = 0; i < 40; i++) { const a = M.makeCall(play), b = M.makeCall(def); seeds.add(M.openBoth([{ h: M.sealOf('p1', 0, a) }, { h: M.sealOf('p1', 1, b) }], 'p1', [a, b]).seed); }
+  ok(seeds.size === 40, 'same calls, fresh shares: a different seed each time'); }
 
 // ---- records ----
 const E = (o, a, b, e, at, n) => ({ o, n, a, b, e, at });
