@@ -82,10 +82,13 @@ VIEWS.watch = function (sc, hud) {
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fitText(dock); }); // the names were measured before the face arrived
   if (side) dock.classList.add('grow'); // held sideways the tray is a full-height column: room for the five and the whole story
   else if (f.depth > cap) { stage.style.flex = '0 1 ' + Math.round((parseFloat(getComputedStyle(stage).paddingTop) || 0) + B.size(f.w, cap)) + 'px'; f.depth = cap; f.noName = true; dock.classList.add('grow'); }
-  var cbs = { log: logLine, prog: prog, hold: hold, clock: function (sx) { var n = Math.max(0, Math.ceil(sx)); if (clock.textContent !== String(n)) { clock.textContent = n; clock.classList.toggle('late', n > 0 && n <= 5); } }, done: finish, fx: function (k, v) { sfx(k, v); if (k === 'make' || k === 'block') haptic(k); } };
-  function begin(pl) { var rv = revealOf(rep); if (rv && ui.revealed !== rep.id) { ui.revealed = rep.id; add(stage, rv); pl.still(); var go2 = function () { if (rv.parentNode) rv.remove(); if (S.player === pl) pl.start(); }; rv.onclick = go2; setTimeout(function () { if (rv.isConnected) go2(); }, 2300); } else pl.start(); } // a live 4th opens on its reveal card first
+  var cbs = { log: logLine, prog: prog, hold: hold, clock: function (sx) { var n = Math.max(0, Math.ceil(sx)); if (clock.textContent !== String(n)) { clock.textContent = n; clock.classList.toggle('late', n > 0 && n <= 5); } }, done: function () { if (fin) return; fin = true; if (held) { held.remove(); held = null; } finish(); }, fx: function (k, v) { sfx(k, v); if (k === 'make' || k === 'block') haptic(k); } };
+  var fin = false, held = null, cur = null; // fin: the trip is over (played out or skipped); held: the call reveal on screen
+  function go2() { var c = held; if (!c) return; held = null; if (c.parentNode) c.remove(); if (!fin && cur && S.player === cur) cur.start(); }
+  function begin(pl) { cur = pl; if (fin) return; if (held) { pl.still(); return; } var rv = revealOf(rep); if (rv && ui.revealed !== rep.id) { ui.revealed = rep.id; held = rv; add(stage, rv); pl.still(); rv.onclick = go2; setTimeout(function () { if (held === rv) go2(); }, 2300); } else pl.start(); } // a live 4th opens on its reveal card first; Skip during it ends the trip for good
   function playV1() { if (S.V !== 'watch' || ui.rep !== rep || gen !== watchGen) return; S.player = B.player(cv, { frames: r.frames, log: r.log, off: rep.off, pts: r.pts }, { names: names, mine: S.ME, spots: rep.dpts || [], speed: fast ? 2.2 : 1, w: f.w, depth: f.depth, noName: f.noName, trait: function (i, code) { var p = C.P(ids[i]); return (p.r.tn && p.r.tn[E.BADGE_IDS[code - 30]]) || ''; } }, cbs); begin(S.player); }
   if (S.player && S.player.destroy) { S.player.destroy(); S.player = null; } // a V2 court holds a WebGL canvas: free it before the next one
+  else if (S.player && v2On()) { S.player.stop(); S.player = null; } // Try V2: an older board never plays on under a newer screen
   var gen = ++watchGen; // a newer render of this screen wins; an older one never starts a player
   if (v2On() && rep.rec && canCourt()) { // Try V2: the Studio Ink court
     if (!window.SLCourt) { warmCourt(); setTimeout(function () { if (gen === watchGen) playV1(); }, 0); return; } // not here yet: this trip plays on the V1 board, never a blank stage
@@ -94,7 +97,7 @@ VIEWS.watch = function (sc, hud) {
     var cp = SL.courtPlayer(host, { rec: rep.rec, frames: r.frames, log: r.log, pts: r.pts }, { roster: roster, mine: S.ME, speed: fast ? 2.2 : 1, depth: f.depth, name: f.noName ? '' : S.T && S.T.name, tags: B.TAG, label: 'The possession playing out. The story is read below.', calm: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches), replay: SL.replayHook || null, replayCtx: { score: rep.pre.slice(), possLeft: Math.max(1, (S.G.total || 0) - rep.pos), sinceLast: slowAgo }, onReplay: function (played) { slowAgo = played ? 0 : slowAgo + 1; },
       trait: function (i, code) { var p = C.P(ids[i]); return (p.r.tn && p.r.tn[E.BADGE_IDS[code - 30]]) || ''; } }, cbs);
     S.player = cp; begin(cp);
-    cp.ready.then(function (ok) { if (ok || gen !== watchGen || S.player !== cp) return; cp.destroy(); S.player = null; host.replaceWith(cv); playV1(); }); // the GPU said no: the V1 board
+    cp.ready.then(function (ok) { if (ok || gen !== watchGen || S.player !== cp) return; cp.destroy(); S.player = null; host.replaceWith(cv); if (!fin) playV1(); }); // the GPU said no: the V1 board
     return;
   }
   setTimeout(playV1, 0);

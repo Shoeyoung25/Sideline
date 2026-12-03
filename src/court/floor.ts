@@ -63,7 +63,7 @@ export function buildFloor(depth: number, opts: { name?: string }): Container {
 export function drawCheer(g: Graphics, amt: number, t: number) {
   g.clear(); if (amt <= 0) return;
   const rnd = seq(5);
-  for (let k = 0; k < 260; k++) {
+  for (let k = 0; k < 150; k++) { // a crowd's worth, cheap enough for a phone frame
     const side = rnd(), x = side < 0.5 ? -40 + rnd() * 80 : (rnd() < 0.5 ? -1 : 1) * (30 + rnd() * 20), y = side < 0.5 ? -6.6 - rnd() * 20 : -4 + rnd() * 60, ph = rnd() * 6;
     const up = Math.max(0, Math.sin(t * 9 + ph)) * amt;
     if (up < 0.15) continue;

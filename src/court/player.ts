@@ -88,7 +88,7 @@ export function courtPlayer(host: HTMLElement, data: CourtData, meta: CourtMeta,
     if (typeof ResizeObserver !== 'undefined') { L.ro = new ResizeObserver(() => { fit(); if (stopped) draw(); }); L.ro.observe(host); }
     if (pendingStart) api.start(); else draw();
     return true;
-  }).catch(() => false);
+  }).catch(() => { try { app.destroy(true); } catch (e) { /* never made */ } return false; }); // half-built: free the GL context now
 
   function fit() {
     const w = Math.max(10, Math.round(host.clientWidth || 340)), h = Math.max(10, Math.round(host.clientHeight || 300));
@@ -259,7 +259,7 @@ export function courtPlayer(host: HTMLElement, data: CourtData, meta: CourtMeta,
       pendingStart = false; stopped = false; done = false; ended = false; t = -LEAD; tReal = 0; slowUntil = 0; logAt = 0; lastHolder = -2; seenTo = -1; note = null; cheerT = -1; rimT = -1; rimShot = null; shotsSeen = new Set(); cam.reset();
       last = performance.now(); cancelAnimationFrame(raf); if (!manual) raf = requestAnimationFrame(loop); else stopped = true;
     },
-    stop() { stopped = true; pendingStart = false; cancelAnimationFrame(raf); if (replaying) { replaying.stop(); replaying = null; } },
+    stop() { stopped = true; pendingStart = false; run++; cancelAnimationFrame(raf); if (replaying) { replaying.stop(); replaying = null; } },
     speed(v: number) { speed = v; },
     skip() {
       if (replaying) { replaying.stop(); replaying = null; }
