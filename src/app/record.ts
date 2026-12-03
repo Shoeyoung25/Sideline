@@ -49,8 +49,8 @@ function accountBox(m) {
   return h('.sec', h('h3', { text: 'Your account' }),
     h('.lab', { text: 'Coach name (your friends see it next to their record with you)' }),
     h('.row', h('.grow', inp), btn('Save', function () { OL.setName(inp.value).then(function (ok) { ui.err = ok ? '' : 'Could not save the name. Check your connection.'; render(); }); }, '.sm')),
-    h('p.small', { text: m.state === 'apple' ? 'Signed in with Apple. Your record follows you to any phone you sign in on.' : 'A guest account on this phone, with no name, email or phone number. Sign in with Apple to keep your record if you change phones. Sideline asks Apple for nothing else.', style: 'margin-top:12px' }),
-    h('.row', { style: 'margin-top:10px' },
+    h('p.small', { text: m.state === 'apple' ? 'Signed in with Apple. Your record follows you to any phone you sign in on.' : OL.APPLE_SIGNIN ? 'A guest account on this phone, with no name, email or phone number. Sign in with Apple to keep your record if you change phones. Sideline asks Apple for nothing else.' : 'A guest account on this phone, with no name, email or phone number. Your record lives with this account, so it stays on this phone.', style: 'margin-top:12px' }),
+    m.state === 'guest' && !OL.APPLE_SIGNIN ? null : h('.row', { style: 'margin-top:10px' },
       m.state === 'guest' ? appleBtn() : btn('Sign out', function () { confirmSheet('Sign out on this phone?', 'Your record stays with your Apple ID. This phone starts a new guest account.', 'Sign out', function () { OL.signOut().then(function () { OL.forgetRecord(); ui.rec = null; refreshRecord(); }); }); })),
     h('.row', { style: 'margin-top:10px' }, btn('Delete account', deleteSheet, '.plain.sm.lnk')));
 }

@@ -5,6 +5,10 @@
 export const FB = { apiKey: 'AIzaSyASIwaxJLMKH_OrkbPwFTeAykEgccJzNZ8', authDomain: 'sideline-ba3b3.firebaseapp.com', databaseURL: 'https://sideline-ba3b3-default-rtdb.firebaseio.com', projectId: 'sideline-ba3b3', storageBucket: 'sideline-ba3b3.firebasestorage.app', messagingSenderId: '124150828119', appId: '1:124150828119:web:7baa6af5b83980fe492712' };
 export const SDK = '10.12.2';
 // where Apple sends a web sign-in back to (Firebase's own handler); also asked for when revoking an Apple sign-in code
+// Sign in with Apple needs the Apple Developer Program (APP.md, "Accounts for friend records"). Until it is set up the
+// button stays hidden and guest accounts carry the record. To turn it on: set this to true and put CODE_SIGN_ENTITLEMENTS
+// back in the Xcode project (APP.md).
+export const APPLE_SIGNIN = false;
 export const AUTH_HANDLER = 'https://' + FB.authDomain + '/__/auth/handler';
 
 type W = Window & { firebase?: any; sidelineFb?: () => Promise<boolean>; SL_EMU?: { db?: string; auth?: string } };
