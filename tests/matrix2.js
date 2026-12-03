@@ -2,7 +2,7 @@
 // at the level), points per possession with the switch on. Prints the rows that go in src/coach/v2.ts (TABLE2) and the V1 plays'
 // two new columns.   node tests/matrix2.js [games of 6 trips per cell] [play ids]
 const T = require('./test.js'), C = require('../coach.js'), E = T.E;
-C.engine(true);
+C.v2.engine(true);
 const N = +process.argv[2] || 150, L = C.LOOKS, out = {};
 const nm = L.map((l) => l.sch === 'zone' ? l.zone : l.sch === 'man' ? l.cover : l.sch);
 console.log('play'.padEnd(9) + nm.map((k) => k.padStart(7)).join(''));
@@ -13,4 +13,4 @@ for (const p of C.PLAYS) {
   console.log(p.id.padEnd(9) + out[p.id].map((v) => v.toFixed(2).padStart(7)).join(''));
 }
 console.log(JSON.stringify(out));
-C.engine(false);
+C.v2.engine(false);

@@ -7,7 +7,7 @@ default**, so the live game plays exactly like Classic V1 (`tests/classic.js` ch
 
 - On a phone: open the game with `?engine=2` in the address (stays on, stored as `sl2.engine`); `?engine=1` turns it off again.
   This is separate from the "Try V2" switch (`?v2=1`, `src/app/v2.ts`), which shows the V2 screens.
-- In code: `C.engine(true)` sets `E.REAL` and adds the V2 plays, looks and table rows; `C.engine(false)` takes them out again.
+- In code: `C.v2.engine(true)` sets `E.REAL` and adds the V2 plays, looks and table rows; `C.v2.engine(false)` takes them out again.
 - A game remembers the engine it started with (`G.rv`), so both phones in a friend game play the same one. Each `Sim` reads
   `sim.rv`; with it false nothing in `src/engine/real.ts` runs and no extra random number is drawn.
 
@@ -25,7 +25,7 @@ The feel baseline (`tests/feel.js`) is still V1's. Re-save it only after Shuyang
 | Shot diet | mid-range share .12 | about .21: short pull-ups and floaters when the help is late, long twos still discouraged | `puRoom`, `floater`, shooting.ts `short` type |
 | Transition | every trip starts set | a defensive rebound or steal can start a push: outlet, lanes, a rim runner and a trailer, early offense or a numbers drive; the defense sprints back and matches up | `chainOut`, `chainStart`, `updTrans`, `transRead`, `updDefTrans` |
 | Off-ball screens | 1.27 points per play | about 1.13 (NBA about 0.97 to 1.0): less stun, a moving catch costs, no rhythm bonus coming off a screen | defense.ts `applyScreen`, shooting.ts |
-| Usage | every player equal | a player who has taken many of his team's shots in the game is read and shoots a little worse | `C.usage`, shooting.ts |
+| Usage | every player equal | a player who has taken many of his team's shots in the game is read and shoots a little worse | `C.v2.usage`, shooting.ts |
 | Coverages | nine looks | plus Ice (send him sideline, the big waits) and At the level | defense.ts, `src/coach/v2.ts` |
 | Playbook | V1 plays | plus Spain pick and roll, Ghost screen, Chicago, Floppy, Hammer | `src/coach/v2.ts` |
 | Calls | | Push or Set it up (`fb.pace`), Crash or Get back (`fb.crash`); the engine reads them, the call screens do not show them yet | `src/coach/run.ts` |

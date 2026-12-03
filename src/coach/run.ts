@@ -8,8 +8,8 @@ import { C } from './core';
 export function simOf(G, seed, opt) {
   var sim = new E.Sim([G.teams[0].map(C.P), G.teams[1].map(C.P)], seed);
   sim.score = G.score.slice(); sim.hot = {}; if (G.hot) for (var k in G.hot) sim.hot[k] = G.hot[k];
-  sim.clutch = !!G.clutch; sim.lastOwn = !!G.total && G.pos >= G.total - 2; if (opt && opt.sharp) sim.sharp = opt.sharp; sim.begin(G.off);
-  if (G.rv != null) sim.rv = !!G.rv; if (sim.rv) { sim.chain = G.chain || null; sim.use = C.usage(G, G.off); } // the V2 engine switch for this game, and how the last trip ended
+  sim.clutch = !!G.clutch; sim.lastOwn = !!G.total && G.pos >= G.total - 2 && !C.v2.preQ4(G); if (opt && opt.sharp) sim.sharp = opt.sharp; sim.begin(G.off);
+  if (G.rv != null) sim.rv = !!G.rv; if (sim.rv) { sim.chain = G.chain || null; sim.use = C.v2.usage(G, G.off); } // the V2 engine switch for this game, and how the last trip ended
   return sim;
 }
 C.STYLES = [{ id: 'motion', name: 'Motion', note: 'Pass, cut, screen away. Everyone touches it and the open man shoots.' }, { id: 'pnr', name: 'Pick and roll', note: 'Your go-to man gets a ball screen and makes the read.' },
@@ -20,7 +20,7 @@ C.offPlan = function (play, G, noRead, fb) {
   var sh = fb && fb.shot; if (sh === 'try2') po.sel = 'two'; else if (sh === 'try3') po.sel = 'three'; else if (sh === 'must2') { po.sel = 'two'; po.must = 2; po.need3 = false; } else if (sh === 'must3') { po.sel = 'three'; po.must = 3; } // the coach's shot call
   if (fb && fb.free) po.free = fb.free; // stick to it, normal, or freedom
   if (fb && fb.pace) po.pace = fb.pace; // V2: push it ('quick') or set it up ('patient') after a rebound or a steal
-  if (fb && fb.crash && G && G.teams) { var cl = C.crashList(G.teams[G.off], fb.crash); if (cl) po.crash = cl; } // V2: crash the glass or get back
+  if (fb && fb.crash && G && G.teams) { var cl = C.v2.crashList(G.teams[G.off], fb.crash); if (cl) po.crash = cl; } // V2: crash the glass or get back
   if (play && G && G.hist && !noRead) {
     var mine = G.hist.filter(function (h) { return h.off === G.off; }), last = mine.slice(-3), n = 0, ever = false, sg = C.sig(play);
     last.forEach(function (h) { if (C.likeness(h, play, sg) >= 0.6) n++; }); mine.forEach(function (h) { if (C.likeness(h, play, sg) >= 0.5) ever = true; }); // the same play, or the same action with one cut changed

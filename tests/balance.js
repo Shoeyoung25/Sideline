@@ -25,8 +25,8 @@ const TARGETS = [
 ];
 
 function run(N, seed0, opt) {
-  const v2 = !!(opt && opt.v2), was = E.REAL; C.engine(v2); // the V2 engine switch (tests/engine2.js); off for every V1 gate
-  try { return run1(N, seed0, v2); } finally { C.engine(was); }
+  const v2 = !!(opt && opt.v2), was = E.REAL; C.v2.engine(v2); // the V2 engine switch (tests/engine2.js); off for every V1 gate
+  try { return run1(N, seed0, v2); } finally { C.v2.engine(was); }
 }
 function run1(N, seed0, v2) {
   const rand = C.rng(seed0 || 99), acc = { v2: { rel: [], arc: [], rb: [], fz: [], start: [] }, poss: 0, pts: 0, shots: [], fts: 0, ftm: 0, trips: 0, and1: 0, oreb: 0, dreb: 0, to: 0, scv: 0, dur: 0, hang: 0, byLook: {}, byKind: {}, reads: [] };
@@ -38,7 +38,7 @@ function run1(N, seed0, v2) {
       const call = C.aiDef(G, def, lvl, rand), ai = C.aiOff(G, off, lvl, rand, G.calls[off]);
       G.clutch = k >= 12 && Math.abs(G.score[0] - G.score[1]) <= 5;
       const sim = new E.Sim([G.teams[0].map(C.P), G.teams[1].map(C.P)], 1000 + n);
-      sim.score = G.score.slice(); sim.hot = Object.assign({}, G.hot); sim.clutch = G.clutch; sim.begin(off); if (v2) { sim.chain = G.chain || null; sim.use = C.usage(G, off); }
+      sim.score = G.score.slice(); sim.hot = Object.assign({}, G.hot); sim.clutch = G.clutch; sim.begin(off); if (v2) { sim.chain = G.chain || null; sim.use = C.v2.usage(G, off); }
       const pre = sim.score[off]; sim.startPossession(off, C.offPlan(ai.play, G, false, ai.fb), C.defPlan(call, G.teams[def]));
       const t0 = sim.t; let g = 0; while (!sim.done && g++ < 4000) sim.step(1 / 30);
       if (!sim.done) { acc.hang++; sim.finish('to', 0, true); }

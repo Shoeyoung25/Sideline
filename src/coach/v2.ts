@@ -1,7 +1,7 @@
 // @ts-nocheck
 /* coach.js: the coaching side of the V2 engine switch (Dec 3 2026). Off by default.
-   C.engine(true) turns the V2 engine on (E.REAL) and adds what only it can run: the Ice and At-the-level coverages, and named
-   actions from real playbooks (Spain pick and roll, Chicago, Floppy, Hammer, Ghost). C.engine(false) takes them out again, so
+   C.v2.engine(true) turns the V2 engine on (E.REAL) and adds what only it can run: the Ice and At-the-level coverages, and named
+   actions from real playbooks (Spain pick and roll, Chicago, Floppy, Hammer, Ghost). C.v2.engine(false) takes them out again, so
    with the switch off the playbook, the looks and the computer coach are exactly V1's (tests/classic.js).
    A game remembers which engine it was started with (G.rv), so both phones in a friend game play the same one. */
 import { E } from '@sl/engine';
@@ -41,8 +41,9 @@ var LOOKS2 = [{ sch: 'man', cover: 'ice' }, { sch: 'man', cover: 'level' }];
 var COVERS2 = [{ id: 'ice', name: 'Ice', note: 'Sit on the screen side and send the ball handler to the sideline, where the big waits. Takes the middle pick and roll away, but a quick guard gets the sideline drive and the skip pass is open.' },
   { id: 'level', name: 'At the level', note: 'The screener\'s man steps up level with the screen, shows his body, and is back on the roller sooner than a hedge. Fewer pull-ups than a drop, less open roll than a hedge.' }];
 
+C.v2 = C.v2 || {}; // everything V2 adds to the coach lives under C.v2, so V1's coach keeps its shape (tests/classic.js)
 var on = false, saved = null;
-C.engine = function (v) {
+C.v2.engine = function (v) {
   v = !!v; E.REAL = v; if (v === on) return on;
   on = v;
   if (v) {
@@ -63,20 +64,19 @@ C.engine = function (v) {
 };
 // the computer's pick between the two new coverages, by personnel: ice a handler who lives in the middle pick and roll, at the level
 // against a pull-up shooter when the big can move his feet
-C.v2Def = function (exp, pw, hh, dbig) {
+C.v2.def = function (exp, pw, hh, dbig) {
   if (exp.length < 11) return;
   exp[9] += pw * (clamp((hh.c.hdl - 84) * 0.004, -0.03, 0.05) - clamp((hh.c.spd - 84) * 0.004, -0.03, 0.04));
   exp[10] += pw * (clamp((Math.max(hh.r.mid, hh.r.three) - 82) * 0.005, -0.04, 0.06) - clamp((70 - dbig.r.spd) * 0.004, -0.03, 0.05));
 };
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 // usage: each player's share of his team's shots so far this game (the V2 engine's usage curve reads it); null early in a game
-C.usage = function (G, off) {
+C.v2.usage = function (G, off) {
   var n = [0, 0, 0, 0, 0], t = 0; (G.hist || []).forEach(function (h) { if (h.off === off && h.whoSlot >= 0) { n[h.whoSlot]++; t++; } });
   if (t < 4) return null; var u = {}; for (var s = 0; s < 5; s++) u[s] = (n[s] + 0.6) / (t + 3); return u; // a light prior: four trips is not a pattern yet
 };
 // Crash or Get back (V2): who goes to the offensive glass when the shot goes up. 'crash' sends four, 'back' one big
-C.crashList = function (ids, mode) {
+C.v2.crashList = function (ids, mode) {
   var O = ids.map(C.P), by = [0, 1, 2, 3, 4].sort(function (a, b) { return O[b].r.size - O[a].r.size || O[b].r.reb - O[a].r.reb; }), hd = 0; for (var k = 1; k < 5; k++) if (O[k].r.ply > O[hd].r.ply) hd = k;
   return mode === 'back' ? by.slice(0, 1) : mode === 'crash' ? by.filter(function (s) { return s !== hd; }) : null;
 };
-if (E && E.V2_API) E.V2_API.C = ['engine', 'v2Def', 'usage', 'crashList']; // the store test loads the coach without the engine

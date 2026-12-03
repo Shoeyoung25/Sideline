@@ -48,9 +48,9 @@ function screenPrice() {
   return out.reduce((x, y) => x + y, 0) / out.length;
 }
 function sweep(N) {
-  const C = require("../coach.js"), runs = [99, 7, 123].map(s => B.run(N, s, { v2: true })), a = runs[0]; C.engine(true); // keep the V2 looks listed while the numbers are summed
+  const C = require("../coach.js"), runs = [99, 7, 123].map(s => B.run(N, s, { v2: true })), a = runs[0]; C.v2.engine(true); // keep the V2 looks listed while the numbers are summed
   runs.slice(1).forEach(b => { for (const k in b) { if (k === 'v2') { for (const j in b.v2) a.v2[j] = a.v2[j].concat(b.v2[j]); } else if (Array.isArray(b[k])) a[k] = a[k].concat(b[k]); else if (typeof b[k] === 'number') a[k] += b[k]; else for (const j in b[k]) { a[k][j] = a[k][j] || [0, 0]; a[k][j][0] += b[k][j][0]; a[k][j][1] += b[k][j][1]; } } });
-  try { const r = measure(a); r.screenG = r.screenK; r.screenK = screenPrice(); return r; } finally { C.engine(false); }
+  try { const r = measure(a); r.screenG = r.screenK; r.screenK = screenPrice(); return r; } finally { C.v2.engine(false); }
 }
 if (require.main === module) {
   const C = require('../coach.js'), snap = () => JSON.stringify([C.PLAYS.map(p => p.id), C.LOOKS, C.COVERS.map(c => c.id), C.TABLE, C.ROLES, C.KIND, require('../engine.js').REAL]), before = snap();

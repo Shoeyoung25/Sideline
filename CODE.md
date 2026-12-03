@@ -45,8 +45,23 @@ default. Every V2 screen, format, court or engine upgrade checks it, so the live
 
 `src/engine/real.ts` (engine) and `src/coach/v2.ts` (coach) hold the wave 2 engine upgrades: shooting motion and true arcs,
 transition, shot diet, rebounds by distance, fouls by zone, Ice and At the level, named actions. Off by default; `?engine=2`
-turns it on for a phone (`src/app/engine2.ts`), `C.engine(true)` in code, and a game keeps its engine in `G.rv`. Details,
+turns it on for a phone (`src/app/engine2.ts`), `C.v2.engine(true)` in code, and a game keeps its engine in `G.rv`. Details,
 numbers and the calibration test (`tests/engine2.js`): `docs/ENGINE_V2.md`.
+
+## V2 format: Possessions + live 4th quarter
+
+Behind the switch, a new game against the computer can be Possessions (5, 7, 10, as V1) or Possessions + 4th quarter (5+2, 7+3).
+- Rules, no DOM: `src/coach/quarter.ts` (on `C.v2`: `q4Start`, `q4Run`, `q4Timeout`, `q4Apply`, `q4AiPlan`, `q4AiTimeout`, grades,
+  the reveal's verdict). A 4th quarter trip is an ordinary engine possession run with a game clock: the shot clock is capped by
+  it, a team behind by 1 to 6 with the shot clock off fouls at once, the buzzer ends a trip unless a shot is in the air.
+  `C.v2.ADVANCE` (game seconds to bring the ball up, on top of the engine's walk-up) is tuned so 2 minutes is about 4 to 5
+  trips each and 3 minutes about 6 to 7 (`tests/quarter.js`).
+- A timeout replays the same trip from its seed up to the frame where it was called, so the cut is exactly what was seen;
+  the possession then restarts from that spot with a new call and the clocks where they stopped.
+- Screens: `src/app/quarter.ts` (game plan, live quarter, reveal, call grade, the final screen's splits, shot charts, film
+  session and rewatch). Hooks `S.q4hook` let the normal offense and defense screens serve the timeout play and the plan's defense.
+- Everything V2 adds to the coach lives under `C.v2`, so the classic fingerprint still sees V1's coach unchanged.
+- Friend games stay Possessions for now: a live 4th needs both coaches online at once.
 
 ## Rules that keep play identical
 

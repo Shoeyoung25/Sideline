@@ -10,4 +10,4 @@ export function engine2(): boolean {
   if (q) ST.set(ENGINE_KEY, q[1] === '2');
   return ST.get(ENGINE_KEY, false) === true;
 }
-export function bootEngine(): void { C.engine(engine2()); }
+export function bootEngine(): void { C.v2.engine(engine2()); }
