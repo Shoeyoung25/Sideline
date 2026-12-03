@@ -5,6 +5,9 @@ description: Sideline's visual identity in index.html and board.js (painted-cour
 
 # Art direction: painted courts
 
+> Since Dec 3 2026 the code is TypeScript in `src/` (CODE.md): `engine.js` is built from `src/engine/*.ts`, `coach.js` from `src/coach/`, `app.js` from `src/app/`, `board.js` from `src/board/`, `data.js` from `src/data/`. Function names are unchanged. Edit `src/`, run `npm run build`, commit both; never edit the root `.js` files.
+
+
 The rules in `playability-ux` still hold (court is the world, one white tray, every pressable thing has a lip, Archivo only, motion on transform and opacity only), with one change from Dec 1 2026: the palette is night navy and basketball orange. Orange is the ball, and the ball is what you play, so every next tap is orange (`--go`). Yellow (`--hi`, `GO` in board.js) survives only on the court canvas, as the spotlight ring on the man with the ball. This skill is the how.
 
 ## Tokens (`:root` in index.html)

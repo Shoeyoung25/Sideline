@@ -1,0 +1,31 @@
+# The test gates on every pull request and every push to main: the built files match src/, types, modules, the engine
+# against Classic V1, determinism, the feel baseline, the event contract, the sim worker and the main browser tests.
+# Same list as npm test (tests/run.mjs).
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Browser for the browser tests
+        run: |
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - run: npm test

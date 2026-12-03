@@ -1,0 +1,9 @@
+// The coach package: every part, in the order the original file ran them, and its public object.
+import './core';
+import './playbook';
+import './defense';
+import './run';
+import './computer';
+import './auction';
+import './teams';
+export { C } from './core';

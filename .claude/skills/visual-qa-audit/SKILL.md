@@ -5,6 +5,9 @@ description: Screenshot and layout checks for Sideline across nine phone, tablet
 
 # Visual QA audit
 
+> Since Dec 3 2026 the code is TypeScript in `src/` (CODE.md): `engine.js` is built from `src/engine/*.ts`, `coach.js` from `src/coach/`, `app.js` from `src/app/`, `board.js` from `src/board/`, `data.js` from `src/data/`. Function names are unchanged. Edit `src/`, run `npm run build`, commit both; never edit the root `.js` files.
+
+
 1. Serve the repo: `python3 -m http.server 8765` (from the repo root).
 2. Run `node tests/visual.js /tmp/visual` (add a filter such as `320` or `land` to run one size).
 3. Read `/tmp/visual/report.txt`. Every line should end in `ok`. The checks:

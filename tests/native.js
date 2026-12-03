@@ -71,7 +71,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   // the privacy policy is one tap from How it works, and the page itself is there
   await A.evaluate('__sl.go("home")'); await A.waitForTimeout(450); await A.getByRole('button', { name: 'How it works' }).click(); await A.waitForTimeout(200);
   const pl = A.locator('#overlay a', { hasText: 'Privacy policy' }); ok(await pl.count() === 1 && /privacy\.html$/.test(await pl.getAttribute('href')), 'How it works links the privacy policy');
-  const pr = await A.request.get('http://localhost:8765/privacy.html'); ok(pr.ok() && /no tracking/i.test(await pr.text()), 'privacy.html is served');
+  const pr = await A.evaluate('fetch("/privacy.html").then(function(r){return r.ok?r.text():""})'); ok(/no tracking/i.test(pr), 'privacy.html is served'); // fetched by the page, so tests/serve.js can answer it
 
   // the keyboard: the web view does not shrink for it, so a low text box must still end up above it
   await A.keyboard.press('Escape'); await A.evaluate('__sl.ui.setup={lvl:1,n:5,teams:"deal"}; __sl.go("setup")'); await A.locator('.foot .btn').click(); await A.waitForTimeout(450);

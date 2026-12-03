@@ -5,6 +5,9 @@ description: Rules for any player-facing change in Sideline (app.js, board.js, i
 
 # Playability and UX (app.js, board.js, index.html)
 
+> Since Dec 3 2026 the code is TypeScript in `src/` (CODE.md): `engine.js` is built from `src/engine/*.ts`, `coach.js` from `src/coach/`, `app.js` from `src/app/`, `board.js` from `src/board/`, `data.js` from `src/data/`. Function names are unchanged. Edit `src/`, run `npm run build`, commit both; never edit the root `.js` files.
+
+
 ## Non-negotiables (from the project brief)
 - **One call per possession.** Anything new must fit inside the offense call or the defense call, or appear only when it matters, like the late-game calls.
 - **No guessing.** If the player cannot see why something happened, show it (result card, coach's report) or cut it.

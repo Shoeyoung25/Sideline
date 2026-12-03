@@ -5,6 +5,9 @@ description: Headless Monte Carlo balance tests for Sideline: NBA calibration ba
 
 # Sim balance (tests/)
 
+> Since Dec 3 2026 the code is TypeScript in `src/` (CODE.md): `engine.js` is built from `src/engine/*.ts`, `coach.js` from `src/coach/`, `app.js` from `src/app/`, `board.js` from `src/board/`, `data.js` from `src/data/`. Function names are unchanged. Edit `src/`, run `npm run build`, commit both; never edit the root `.js` files.
+
+
 Run these from the repo root, in this order after an engine change:
 
 1. `node tests/balance.js 4000`: computer against computer, dealt teams, measured like an NBA season.
