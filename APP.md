@@ -65,6 +65,35 @@ To have GitHub publish the rules on every change and clear old games once a week
 
 Without that secret, publish the rules by hand as described in SETUP.md. The app works either way.
 
+## Accounts for friend records (Try V2)
+
+With Try V2 on, friend games keep a win-loss record per coach (overall, against each friend, streaks). It uses Firebase
+Authentication: a silent guest account, optional Sign in with Apple, and Delete account inside the app (Your record).
+Until the steps below are done, everything else works and Your record just says records are not switched on yet.
+
+1. **Turn on guest accounts**: https://console.firebase.google.com/project/sideline-ba3b3/authentication/providers ,
+   **Get started** if asked, then **Add new provider**, **Anonymous**, **Enable**, **Save**.
+2. **Publish the new database rules** (they add accounts, seats, results and records, and keep friend games working
+   exactly as before): Actions, **Friend-game database**, **Run workflow** (needs the `FIREBASE_SERVICE_ACCOUNT` secret
+   above), or paste `database.rules.json` into https://console.firebase.google.com/project/sideline-ba3b3/database/sideline-ba3b3-default-rtdb/rules and **Publish**.
+3. **Sign in with Apple** (needs the Apple Developer Program):
+   - https://developer.apple.com/account/resources/identifiers/list : open the App ID `io.github.shoeyoung25.sideline`,
+     tick **Sign in with Apple**, **Save**. (The app now asks for this capability; the TestFlight build fails to sign
+     until it is ticked.)
+   - For the website: **+**, **Services IDs**, Description `Sideline web`, Identifier `io.github.shoeyoung25.sideline.web`,
+     Register; open it, tick **Sign in with Apple**, **Configure**, Primary App ID the one above, Domains
+     `sideline-ba3b3.firebaseapp.com`, Return URL `https://sideline-ba3b3.firebaseapp.com/__/auth/handler`, Save.
+   - **Keys**, **+**, name `Sideline Sign in with Apple`, tick **Sign in with Apple**, Configure with the App ID, Register,
+     download the `.p8` and note its Key ID.
+   - Back in Firebase, **Authentication**, **Sign-in method**, **Add new provider**, **Apple**, Enable. Services ID
+     `io.github.shoeyoung25.sideline.web`, Apple team ID, Key ID and the `.p8` contents. Save.
+   - Firebase, **Authentication**, **Settings**, **Authorized domains**: add `sideline-dys.pages.dev` (and
+     `shoeyoung25.github.io` if the GitHub Pages copy is used), so the web sign-in popup is allowed there.
+
+App Store Connect privacy answers once accounts are on: **User ID** (the random account id) and **Gameplay Content**
+(friend games and records), both **linked to the user**, used for **App Functionality** only, no tracking.
+`native/ios/App/App/PrivacyInfo.xcprivacy` says the same.
+
 ## For whoever works on the code
 
 - `native/` is the app: `package.json`, `capacitor.config.json` and the Xcode project in `native/ios`. The website root has
@@ -73,8 +102,10 @@ Without that secret, publish the rules by hand as described in SETUP.md. The app
   research, docs and tooling) and fails if a file `index.html` loads is missing.
 - On a Mac: `cd native && npm ci && npm run ios:sync && npx cap open ios`, then run it on a simulator or your phone.
   The Capacitor CLI needs Node 24 or newer.
-- Plugins in the app: App, Haptics, Keyboard, Preferences, Share, SplashScreen, StatusBar. The game reaches them as
-  `window.Capacitor.Plugins.<Name>` (no bundler), always with a web fallback.
+- Plugins in the app: App, Haptics, Keyboard, Preferences, Share, SplashScreen, StatusBar, plus the app's own
+  SignInWithApple (in `native/ios/App/App/CapacitorView.swift`, registered by `SidelineBridgeViewController`). The game
+  reaches them as `window.Capacitor.Plugins.<Name>` (no bundler), always with a web fallback.
 - `node native/scripts/app-art.js` redraws the app icon and the launch screen.
-- `vendor/` holds the Firebase SDK (10.12.2) so friend games load no code from other sites.
-- `tests/dbrules.js` checks the database rules against the Firebase emulator (instructions at the top of the file).
+- `vendor/` holds the Firebase SDK (10.12.2: app, database, auth) so friend games and accounts load no code from other sites.
+- `tests/dbrules.js` checks the database rules against the Firebase emulators, and `tests/online-e2e.js` plays a whole
+  sealed friend game on two phones against them, then checks both records and Delete account (instructions at the top of each file).

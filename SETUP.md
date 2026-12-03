@@ -6,7 +6,8 @@
 |---|---|---|
 | The game (static files) | Cloudflare Pages, project `sideline` | https://sideline-dys.pages.dev/ |
 | Source | GitHub, `Shoeyoung25/Sideline`, branch `main` | Every push redeploys the site in under a minute |
-| Friend games | Firebase Realtime Database, project `sideline-ba3b3` | One record per game at `rooms/t-<code>/g`, its last-active time at `rooms/t-<code>/t` |
+| Friend games | Firebase Realtime Database, project `sideline-ba3b3` | One record per game at `rooms/t-<code>/g`, its last-active time at `rooms/t-<code>/t`, seats `p`, final result `f` |
+| Friend records (Try V2) | Firebase Authentication (anonymous, Sign in with Apple) + the same database | `users/<uid>/p` coach name, `/g/<room>` finished games, `/k/<room>` a sealed call (owner only). See APP.md, "Accounts for friend records" |
 | iPhone app | `native/`, built and sent to TestFlight by GitHub Actions | See APP.md |
 
 No build step on Cloudflare. Build command empty, output directory `/`. The code is TypeScript in `src/`; `npm run build`

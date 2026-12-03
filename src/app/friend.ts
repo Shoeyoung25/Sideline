@@ -5,18 +5,23 @@ import { BB } from '@sl/data';
 import { $, VIEWS, add, h, ls, lsSet, ui } from './base';
 import { MAXTURNS } from './games';
 import { S } from './state';
-import { backBtn, btn, foot, go, leave, render } from './frame';
+import { backBtn, btn, closeSheet, foot, go, leave, render, sheet } from './frame';
 import { endSheet, friendRow } from './gamelist';
 import { newGame } from './cpu';
 import { C } from '@sl/coach';
 import { afterWatch, playOut, watch } from './watch';
+import { isV2 } from './v2';
+import { recordStrip } from './record';
+import * as OL from '@sl/online';
 
 // ---------- a game with a friend: one shared record, each coach adds his call to it ----------
-export var FB = { apiKey: 'AIzaSyASIwaxJLMKH_OrkbPwFTeAykEgccJzNZ8', authDomain: 'sideline-ba3b3.firebaseapp.com', databaseURL: 'https://sideline-ba3b3-default-rtdb.firebaseio.com', projectId: 'sideline-ba3b3', storageBucket: 'sideline-ba3b3.firebasestorage.app', messagingSenderId: '124150828119', appId: '1:124150828119:web:7baa6af5b83980fe492712' };
-export var DOCV = 3, HOME_URL = 'https://sideline-dys.pages.dev/';
+export var FB = OL.FB;
+// Version 3: calls sit in the shared record in the clear. Version 4 (Try V2): calls are sealed (src/online/seal.ts), so the
+// coach who calls second cannot peek at the first call. Both open on this build; new games are 4 with V2 on.
+export var DOCV = 3, DOCV_SEALED = 4, HOME_URL = 'https://sideline-dys.pages.dev/';
 // a friend game can only be played on the same player list: ids are positions in it (games from before the signature are let in)
-export function docOk(d) { return !!d && d.v === DOCV && (!d.rs || d.rs === ST.sig(BB)); }
-export function db() { var fb = window.firebase; if (!fb || typeof fb.database !== 'function') return null; try { if (!(fb.apps && fb.apps.length)) fb.initializeApp(FB); return fb.database(); } catch (e) { return null; } }
+export function docOk(d) { return !!d && (d.v === DOCV || d.v === DOCV_SEALED) && (!d.rs || d.rs === ST.sig(BB)); }
+export function db() { return OL.fbDb(); }
 // the friend-game library loads after the game is up: anything that needs the server waits for it once, then goes on
 export function needDb(tried, retry) { if (tried || db() || !window.sidelineFb) return false; window.sidelineFb().then(function () { retry(); }); return true; }
 export function refOf(code) { var d = db(); return d ? d.ref('rooms/t-' + code.toLowerCase() + '/g') : null; }
@@ -34,6 +39,7 @@ export function docStatus(d, me) {
   if (g.ended) return { txt: g.ended.by === me ? 'You ended it' : 'They ended it', go: false, fin: true, sc: sc };
   if (!g.joined) return { txt: 'Waiting for them to join', go: false, lobby: true };
   if (g.phase === 'final') return { txt: 'Final: watch the end', go: false, fin: true, sc: sc };
+  if (d.v === DOCV_SEALED && OL.bothSealed(d.pend)) return { txt: 'Both calls are in: open it', go: true, sc: g.phase === 'auction' ? null : sc }; // either app plays it out
   if (g.phase === 'auction') return { txt: d.pend[me] ? 'Auction: waiting on them' : 'Auction: your bids', go: !d.pend[me], sc: null };
   if (d.pend[me]) return { txt: 'Waiting on them', go: false, sc: sc };
   return { txt: 'Your move', go: true, sc: sc };
@@ -48,7 +54,7 @@ VIEWS.friend = function (sc, hud) {
   var st = ui.fsetup = ui.fsetup || { n: 7, teams: 'auction' }, inp = h('input.txt', { placeholder: 'CODE', maxlength: 6, autocapitalize: 'characters', autocomplete: 'off', 'aria-label': 'Game code' }), mine = turns();
   function seg(key, opts, label) { return h('.seg', { role: 'group', 'aria-label': label }, opts.map(function (o) { return h('button' + (st[key] === o[0] ? '.on' : ''), { text: o[1], onclick: function () { st[key] = o[0]; render(); } }); })); }
   if (mine.length) peek();
-  add(sc, h('p', { text: 'Each coach makes a call when they have a minute. When both are in, the possession plays out and you each watch it when you next open the game.' }),
+  add(sc, h('p', { text: 'Each coach makes a call when they have a minute. When both are in, the possession plays out and you each watch it when you next open the game.' }), recordStrip(),
     mine.length ? h('.sec', h('.row', h('h3.grow', { text: 'Your games', style: 'margin:0' }), btn('All games', function () { go('games'); }, '.plain.sm.lnk')), h('.glist', mine.map(friendRow))) : null,
     h('.sec', h('h3', { text: 'Start one' }), h('.lab', { text: 'Possessions each' }), seg('n', [[5, '5'], [7, '7'], [10, '10']], 'Possessions each'),
       h('.lab', { text: 'Teams', style: 'margin-top:12px' }), seg('teams', [['auction', 'Auction'], ['deal', 'Deal the teams']], 'Teams'),
@@ -57,41 +63,116 @@ VIEWS.friend = function (sc, hud) {
     h('.sec', h('h3', { text: 'Join one' }), h('.row', h('.grow', inp), btn('Join', function () { netOpen(inp.value, false); }, '.sm'))),
     ui.err ? h('.banner', { role: 'alert', text: ui.err }) : null);
 };
-export function netClose() { if (S.net.ref) { try { S.net.ref.off('value'); } catch (e) { /* fine */ } } S.net = { ref: null, code: '', busy: false, pend: [null, null], rep: null, hold: null, doc: null }; }
-export function netCreate(n, teams, tries, tried) {
-  if (needDb(tried, function () { netCreate(n, teams, tries, true); })) { ui.err = ''; S.net.busy = true; render(); return; } S.net.busy = false;
+export function netClose() { if (S.net.ref) { try { S.net.ref.off('value'); } catch (e) { /* fine */ } } S.net = { ref: null, code: '', busy: false, pend: [null, null], rep: null, hold: null, doc: null, seated: '' }; }
+export function netCreate(n, teams, tries, tried, acct) {
+  if (needDb(tried, function () { netCreate(n, teams, tries, true, acct); })) { ui.err = ''; S.net.busy = true; render(); return; } S.net.busy = false;
+  if (isV2() && !acct) { S.net.busy = true; render(); OL.ensure().then(function () { netCreate(n, teams, tries, true, true); }); return; } // sealed calls need an account: a guest one is made now if needed
+  var sealed = isV2() && !!OL.account().uid;
   var abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ', code = '', i; for (i = 0; i < 4; i++) code += abc[Math.floor(Math.random() * abc.length)];
   var ref = refOf(code); if (!ref) { ui.err = 'Could not reach the game server. Check your connection.'; render(); return; }
   var seed = Math.floor(Math.random() * 1e9) + 1, g = newGame('friend', n, 0, seed); g.joined = false;
   if (teams === 'deal') { g.deal = true; g.teams = C.deal(seed); g.phase = 'play'; } else g.auc = C.aucNew(seed); // dealt teams skip the auction: The teams comes up as soon as the other coach joins
-  var doc = JSON.stringify({ v: DOCV, rs: ST.sig(BB), rev: 1, G: g, pend: [null, null], rep: null });
+  var doc = JSON.stringify({ v: sealed ? DOCV_SEALED : DOCV, rs: ST.sig(BB), rev: 1, G: g, pend: [null, null], rep: null });
   ref.transaction(function (cur) { if (cur == null) return doc; return; }, function (err, ok) {
     if (err) { ui.err = 'Could not reach the game server. Check your connection.'; render(); return; }
-    if (!ok) { if ((tries || 0) < 4) netCreate(n, teams, (tries || 0) + 1, true); return; }
-    keep(code, 0); stamp(ref, code); netOpen(code, true);
+    if (!ok) { if ((tries || 0) < 4) netCreate(n, teams, (tries || 0) + 1, true, acct); return; }
+    keep(code, 0); stamp(ref, code); S.net.busy = false;
+    if (!sealed) { netOpen(code, true); return; }
+    // take seat 0 before anyone can join; if that fails the game falls back to calls in the clear (version 3)
+    OL.claimSeat(code, 0).then(function (s) { return s[0] === OL.account().uid; }, function () { return false; }).then(function (seated) {
+      if (seated) { netOpen(code, true); return; }
+      ref.transaction(function (cur) { var d; try { d = JSON.parse(cur); } catch (e) { return; } if (!d || d.G.joined) return; d.v = DOCV; return JSON.stringify(d); }, function () { netOpen(code, true); }, false);
+    });
   }, false);
 }
+var seatAsked = '';
 export function netOpen(code, created, tried) {
   code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6); if (code.length < 4) { ui.err = 'Type the 4 letter game code.'; render(); return; }
   if (needDb(tried, function () { if (S.V === 'lobby' && S.net.code === code && !S.G) netOpen(code, created, true); })) { netClose(); S.net.code = code; S.G = null; ui.err = ''; S.V = 'lobby'; render(true); return; }
   netClose(); var ref = refOf(code); if (!ref) { ui.err = 'Could not reach the game server. Check your connection.'; render(); return; }
   var known = turns().filter(function (t) { return t.code === code; })[0];
+  if (!known && isV2() && seatAsked !== code) { seatAsked = code; S.net.code = code; S.G = null; ui.err = ''; S.V = 'lobby'; render(true); mySeat(code).then(function (seat) { if (S.V !== 'lobby' || S.net.code !== code || S.G) return; if (seat != null) keep(code, seat); netOpen(code, created, true); }); return; } // a game this account sits in, opened on another phone: same seat
+  seatAsked = '';
   S.net.ref = ref; S.net.code = code; S.ME = known ? known.me : 1; ui.err = ''; ui.perms = {}; ui.pid = null; ui.call = null; ui.bids = {}; ui.shot = null; S.G = null; S.V = 'lobby'; render(true);
   ref.on('value', function (sn) { var v = sn.val(), d = null; if (v == null) { if (!created) { ui.err = 'No game with code ' + code + '. Check the code.'; netClose(); go('friend'); } return; } try { d = JSON.parse(v); } catch (e) { return; } stamp(ref, code); onDoc(d); },
     function () { ui.err = 'The game server refused the connection.'; netClose(); go('friend'); });
 }
 export function netAct(fn) {
-  if (S.net.busy || !S.net.ref) return; S.net.busy = true; render();
+  if (S.net.busy || !S.net.ref) return; S.net.busy = true; render(); queued = null;
   S.net.ref.transaction(function (cur) { if (cur == null) return cur; var d; try { d = JSON.parse(cur); } catch (e) { return; } if (fn(d) === false) return; d.rev = (d.rev || 0) + 1; return JSON.stringify(d); },
-    function (err) { S.net.busy = false; if (err) { ui.err = 'Could not save your move. Check your connection and try again.'; render(); return; } stamp(S.net.ref, S.net.code); }, false);
+    function (err) { S.net.busy = false; var q = queued; queued = null; if (q && !err) { sendSealed(q); return; } if (err) { ui.err = 'Could not save your move. Check your connection and try again.'; render(); return; } stamp(S.net.ref, S.net.code); }, false);
 }
 export function docBids(d, me, bids) {
-  var g = d.G; if (g.phase !== 'auction' || d.pend[me]) return false; d.pend[me] = { b: bids };
-  if (d.pend[0] && d.pend[1]) { C.aucResolve(g.auc, [d.pend[0].b, d.pend[1].b]); d.pend = [null, null]; if (g.auc.done) { g.teams = [C.lineup(g.auc.own[0]), C.lineup(g.auc.own[1])]; g.phase = 'play'; } }
+  var g = d.G; if (g.phase !== 'auction' || d.pend[me]) return false;
+  if (d.v === DOCV_SEALED) { queued = { move: { b: bids }, stage: stageOf(g) }; return false; } // sent outside the transaction (sendSealed)
+  d.pend[me] = { b: bids };
+  if (d.pend[0] && d.pend[1]) bidsIn(d, [d.pend[0].b, d.pend[1].b]);
 }
+function bidsIn(d, bids) { var g = d.G; C.aucResolve(g.auc, bids); d.pend = [null, null]; if (g.auc.done) { g.teams = [C.lineup(g.auc.own[0]), C.lineup(g.auc.own[1])]; g.phase = 'play'; } }
 export function docPlan(d, me, plan, seed) {
-  var g = d.G; if (g.phase !== 'play' || d.pend[me]) return false; if ((me === g.off) !== !!plan.pick) return false; d.pend[me] = plan;
-  if (d.pend[0] && d.pend[1]) { var o = g.off; d.rep = playOut(g, d.pend[o].pick, d.pend[1 - o].call, seed); d.pend = [null, null]; }
+  var g = d.G; if (g.phase !== 'play' || d.pend[me]) return false; if ((me === g.off) !== !!plan.pick) return false;
+  if (d.v === DOCV_SEALED) { queued = { move: plan, stage: stageOf(g) }; return false; }
+  d.pend[me] = plan; d.wt = Date.now();
+  if (d.pend[0] && d.pend[1]) plansIn(d, [d.pend[0], d.pend[1]], seed);
+}
+function plansIn(d, moves, seed) { var g = d.G, o = g.off; d.rep = playOut(g, moves[o].pick, moves[1 - o].call, seed); d.pend = [null, null]; }
+
+// ---------- sealed calls (game record version 4, src/online/seal.ts) ----------
+// The turn a call belongs to: an auction round or a possession. Calls are kept per turn and never reused.
+export function stageOf(g) { return g.phase === 'auction' ? 'a' + g.auc.round : 'p' + g.pos; }
+// A call made on a sealed game: docBids/docPlan leave it here, and netAct sends it once its transaction has stood down.
+var queued = null;
+export function sendSealed(q) {
+  var code = S.net.code, me = S.ME; S.net.busy = true; render();
+  function fail(msg) { S.net.busy = false; ui.err = msg; render(); }
+  OL.ensure().then(function (acct) {
+    if (!acct.uid) { fail('Could not sign in to the game server. Check your connection and try again.'); return null; }
+    return OL.seatsOf(code).then(function (seats) {
+      if (seats[me] !== acct.uid) { fail('This game is tied to another account, so your call cannot be sent from here.'); return null; }
+      return OL.putCall(code, q.stage, me, OL.makeCall(q.move)); // written once: a call already there (sent before) stands
+    });
+  }).then(function (call) {
+    if (call === undefined || S.net.code !== code) return;
+    if (!call) { fail('Could not send your call. Check your connection and try again.'); return; }
+    var h = OL.sealOf(q.stage, me, call);
+    S.net.ref.transaction(function (cur) {
+      if (cur == null) return cur; var d; try { d = JSON.parse(cur); } catch (e) { return; }
+      if (d.v !== DOCV_SEALED || d.G.ended || d.G.phase === 'final' || stageOf(d.G) !== q.stage || d.pend[me]) return;
+      d.pend[me] = { h: h }; d.wt = Date.now(); d.rev = (d.rev || 0) + 1; return JSON.stringify(d);
+    }, function (err) { S.net.busy = false; if (err) { ui.err = 'Could not save your move. Check your connection and try again.'; render(); return; } stamp(S.net.ref, code); }, false);
+  }).catch(function () { fail('Could not send your call. Check your connection and try again.'); });
+}
+// Both seals are in: read both calls (the rules allow it now), check them and play. Either coach's app can do it, and the
+// transaction makes sure it happens once.
+var opening = '';
+export function openCalls(d) {
+  var code = S.net.code, st = stageOf(d.G), key = code + '|' + st; if (opening === key) return; opening = key;
+  OL.getCalls(code, st).then(function (calls) {
+    if (S.net.code !== code || !S.net.ref) { opening = ''; return; }
+    if (calls[0] && calls[1]) netAct(function (x) {
+      if (x.v !== DOCV_SEALED || stageOf(x.G) !== st || !OL.bothSealed(x.pend) || x.G.ended) return false;
+      var r = OL.openBoth(x.pend, st, calls); if (!r) return false;
+      if (x.G.phase === 'auction') bidsIn(x, [r.moves[0].b, r.moves[1].b]); else plansIn(x, r.moves, r.seed);
+    });
+    setTimeout(function () { if (opening !== key) return; opening = ''; var nd = S.net.doc; if (S.net.code === code && nd && nd.v === DOCV_SEALED && stageOf(nd.G) === st && OL.bothSealed(nd.pend) && !nd.G.ended) openCalls(nd); }, 4000); // not played yet (busy, offline, the other app first): look again
+  }).catch(function () { opening = ''; });
+}
+// Joining: on a sealed game the joining coach needs seat 1 under their account first (the rules keep calls to the seats).
+var joining = '';
+function joinAs1(d) {
+  var code = S.net.code;
+  if (d.v !== DOCV_SEALED) { if (isV2()) OL.claimSeat(code, 1).catch(function () { /* records only */ }); netAct(function (x) { if (x.G.joined) return false; x.G.joined = true; }); return; }
+  if (joining === code) return; joining = code;
+  OL.claimSeat(code, 1).then(function (s) {
+    joining = ''; if (S.net.code !== code) return;
+    var me = OL.account().uid;
+    if (me && s[1] === me) { netAct(function (x) { if (x.G.joined) return false; x.G.joined = true; }); return; }
+    ui.err = !me ? 'This game needs a connection to the game server to join. Check your connection and try again.' : 'This game already has two coaches.'; netClose(); go('friend');
+  }, function () { joining = ''; });
+}
+// Which seat the signed-in account holds in a game, or null (no account, not seated, or slow: then it opens as before).
+export function mySeat(code) {
+  return Promise.race([OL.ensure().then(function (m) { return m.uid ? OL.seatsOf(code).then(function (s) { return s[0] === m.uid ? 0 : s[1] === m.uid ? 1 : null; }) : null; }), new Promise(function (ok) { setTimeout(function () { ok(null); }, 4000); })]).catch(function () { return null; });
 }
 // the shared record changed (or we finished watching something): work out which screen this coach belongs on
 export function onDoc(d, force) {
@@ -102,7 +183,9 @@ export function onDoc(d, force) {
   var g = d.G, s = seen(), was = S.G; S.G = g; S.G.mode = 'friend';
   if (!turns().some(function (t) { return t.code === S.net.code; })) keep(S.net.code, S.ME);
   if (g.ended) { if (d.rep && d.rep.id !== s.rep) { watch(d.rep, afterWatch); return; } go('final'); return; }
-  if (!g.joined) { if (S.ME === 1) { netAct(function (x) { if (x.G.joined) return false; x.G.joined = true; }); return; } go('lobby'); return; }
+  if (!g.joined) { if (S.ME === 1) { joinAs1(d); return; } go('lobby'); return; }
+  if (isV2() && !S.net.seated) { S.net.seated = S.net.code; OL.claimSeat(S.net.code, S.ME).catch(function () { /* records only */ }); } // a game joined before V2 was on, or on a phone that had no account yet
+  if (d.v === DOCV_SEALED && OL.bothSealed(d.pend) && !g.ended && g.phase !== 'final') openCalls(d);
   var target;
   if (g.auc && g.auc.last && (s.auc || 1) < g.auc.round) target = 'reveal';
   else if (g.phase === 'auction') target = 'auction';

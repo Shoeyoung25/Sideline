@@ -21,10 +21,10 @@ small { color: rgba(255,253,248,.6); }
 <body>
 <main>
 <h1>Privacy</h1>
-<small>Sideline, the basketball coaching game. Updated December 2, 2026.</small>
+<small>Sideline, the basketball coaching game. Updated December 3, 2026.</small>
 
 <h2>The short version</h2>
-<p>Sideline has no accounts, no ads, no analytics and no tracking. It never asks for your name, email, contacts, location, photos, camera or microphone.</p>
+<p>Sideline has no ads, no analytics and no tracking. It never asks for your name, email, contacts, location, photos, camera or microphone. The only account is an optional one for your record in games with friends (see below), and you can delete it from inside the app.</p>
 
 <h2>What stays on your phone</h2>
 <p>Your games against the computer, your finished games, the plays you draw, your lessons and your settings are saved on your device only. Deleting the app (or clearing the website's data) deletes them.</p>
@@ -36,14 +36,26 @@ small { color: rgba(255,253,248,.6); }
 <li>the teams, the score and each possession's calls and result,</li>
 <li>the names you gave any plays you drew and ran in that game.</li>
 </ul>
-<p>It holds nothing that identifies you or your device. Anyone with the game code can open that game, so share the code only with the person you are playing. Finished and abandoned game records are not used for anything else and may be deleted at any time.</p>
+<p>It holds nothing that identifies you or your device. (A game started with Try V2 on also notes the random account id in each seat, and keeps each call where only the two coaches can read it, see below.) Anyone with the game code can open that game, so share the code only with the person you are playing. Finished and abandoned game records are not used for anything else and may be deleted at any time.</p>
 <p>Like any website or server, Google's servers see your device's internet address when your phone connects. We do not store or use it. Google's own policy: <a href="https://policies.google.com/privacy">policies.google.com/privacy</a>.</p>
+
+<h2>Your friend record and account (Try V2)</h2>
+<p>With Try V2 on, Sideline keeps your win-loss record from games with friends. For that it makes a guest account when you first open the friend screen. Joining a game someone started with Try V2 on makes one too, because its calls are kept per account. A guest account is a random id from Google Firebase Authentication. It has no name, email or phone number. On the game server, the account holds:</p>
+<ul>
+<li>a coach name: one is made up for you (like Coach 412) and you can change it. Coaches you play can see it,</li>
+<li>each finished game with a friend: the score, whether it was ended early, when it ended, and the other coach's account id and coach name,</li>
+<li>while a game is going, each call you make in it is kept with the game, readable only by you, and by the other coach once they have made their own call for that turn. That way neither coach can peek. It is cleared with the game.</li>
+</ul>
+<p>Each game also notes which account sits in each seat and each coach's view of the final score; a game counts only when both agree. Games and everything kept with them are cleared after 60 days without play.</p>
+<p>If you choose <b>Sign in with Apple</b>, the guest account is linked to your Apple ID so your record follows you to a new phone. Sideline asks Apple for no name and no email; Firebase keeps only the private id Apple gives for Sideline.</p>
+<p><b>Deleting your account:</b> open a game with a friend, then Your record, then Delete account. Your coach name and record are deleted from the server and the account itself is deleted. (Switching from a guest account to an Apple ID that already has a record deletes the guest account the same way.) If you signed in with Apple, Sideline also tells Apple to end its access. Games you already played stay in the other coach's record, with the coach name you had then.</p>
+<p>None of this is used for advertising, sold or shared, and it is never combined with anything else about you.</p>
 
 <h2>Sharing</h2>
 <p>When you tap Share, your phone's own share sheet opens with a line of text and a link. Nothing is sent unless you choose where to send it.</p>
 
 <h2>Children</h2>
-<p>Sideline collects no personal information from anyone, including children.</p>
+<p>Sideline does not ask anyone, including children, for personal information. The friend record keeps only a random account id and a coach name the player can change.</p>
 
 <h2>Changes</h2>
 <p>If this policy changes, the new version will be posted on this page with a new date.</p>

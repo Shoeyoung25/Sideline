@@ -15,7 +15,7 @@ const check = process.argv.includes('--check');
 // Each package, and the global its classic script sets. Inside a classic bundle, importing another package reads its
 // global (loaded earlier by index.html, or required earlier in Node) instead of bundling a second copy.
 const GLOBALS = { '@sl/data': ['BB', 'BB'], '@sl/engine': ['E', 'BBEngine'], '@sl/coach': ['C', 'Coach'], '@sl/board': ['B', 'Board'], '@sl/store': ['S', 'SLStore'] };
-const ALIAS = Object.fromEntries(['data', 'engine', 'coach', 'board', 'learn', 'store', 'native', 'app', 'contract', 'sim', 'telemetry'].map((p) => ['@sl/' + p, join(root, 'src', p, 'index.ts')]));
+const ALIAS = Object.fromEntries(['data', 'engine', 'coach', 'board', 'learn', 'store', 'native', 'app', 'contract', 'sim', 'telemetry', 'online'].map((p) => ['@sl/' + p, join(root, 'src', p, 'index.ts')]));
 
 // [output file, entry, packages it may read from globals]
 const FILES = [
