@@ -8,6 +8,7 @@ import { writeFileSync, copyFileSync, mkdtempSync, readFileSync, existsSync, rmS
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const check = process.argv.includes('--check');
@@ -57,6 +58,26 @@ for (const [file, entry, ext, o = {}] of FILES) {
   });
 }
 for (const [f, e] of FILES) if (existsSync(join(root, e))) { const p = join(out, f); writeFileSync(p, BANNER + '\n' + readFileSync(p, 'utf8')); }
+// The build stamp. index.html asks version.json for the newest stamp on every open (and when the app comes back to the
+// screen), and loads every game file as file.js?v=<stamp>, so a phone only gets new code when the stamp changes. It used to
+// be typed by hand and was forgotten for a day of merges (Dec 4 2026: friends kept the old game). Now it is a hash of
+// everything the site serves, so any change to a served file changes it, and --check fails until it is rebuilt.
+const STAMP_RE = /var BUILD = '[^']*'/;
+const SERVED = ['index.html', 'sw.js', 'manifest.webmanifest', 'privacy.html'];
+function stamp(dir) { // dir holds the freshly built FILES; the hand-written files come from the repo root
+  const h = createHash('sha256');
+  for (const [f, e] of FILES) if (existsSync(join(root, e))) h.update(f + '\0' + readFileSync(join(dir, f)) + '\0');
+  for (const f of SERVED) if (existsSync(join(root, f))) h.update(f + '\0' + readFileSync(join(root, f), 'utf8').replace(STAMP_RE, "var BUILD = ''") + '\0');
+  return h.digest('hex').slice(0, 10);
+}
+const BUILD = stamp(out), indexNow = readFileSync(join(root, 'index.html'), 'utf8');
+const indexNew = indexNow.replace(STAMP_RE, "var BUILD = '" + BUILD + "'"), versionNew = JSON.stringify({ v: BUILD }) + '\n';
+if (!STAMP_RE.test(indexNow)) { console.error("index.html has no var BUILD = '...' line"); process.exit(1); }
+if (check) {
+  const stale = indexNow !== indexNew || !existsSync(join(root, 'version.json')) || readFileSync(join(root, 'version.json'), 'utf8') !== versionNew;
+  if (stale) { console.error('Build stamp out of date (run npm run build and commit index.html and version.json): should be ' + BUILD); rmSync(out, { recursive: true, force: true }); process.exit(1); }
+}
+if (!check) { writeFileSync(join(root, 'index.html'), indexNew); writeFileSync(join(root, 'version.json'), versionNew); console.log('Build stamp ' + BUILD); }
 if (check) {
   const bad = FILES.filter(([f, e]) => existsSync(join(root, e)) && (!existsSync(join(root, f)) || readFileSync(join(root, f), 'utf8') !== readFileSync(join(out, f), 'utf8'))).map(([f]) => f);
   if (bad.length) { console.error('Out of date (run npm run build and commit): ' + bad.join(', ')); rmSync(out, { recursive: true, force: true }); process.exit(1); }

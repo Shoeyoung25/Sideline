@@ -10,6 +10,16 @@
 | Friend records (Try V2) | Firebase Authentication (anonymous, Sign in with Apple) + the same database | `users/<uid>/p` coach name, `/g/<room>` finished games, `/k/<room>` a sealed call (owner only). See APP.md, "Accounts for friend records" |
 | iPhone app | `native/`, built and sent to TestFlight by GitHub Actions | See APP.md |
 
+**One link: https://sideline-dys.pages.dev/** (Shuyang, Dec 4 2026). GitHub Pages still publishes the repo at
+`shoeyoung25.github.io/Sideline/`, but that copy only forwards to the one link and carries the phone's saved games and
+friend account along (the script at the top of `index.html`; gate `tests/onelink.js`). Keep GitHub Pages switched on so
+old links and home-screen icons keep forwarding; switching it off would strand anything still saved on that address.
+
+How updates reach phones: `npm run build` stamps a hash of every served file into `index.html` (`var BUILD`) and
+`version.json`, and `npm run build -- --check` (a test gate) fails when the stamp is stale, so every change ships a new
+stamp. Each open, and each time Sideline comes back to the screen, the page asks `version.json` for the newest stamp and
+reloads into it (on the home screen only, never mid-game). Game files load as `file.js?v=<stamp>`.
+
 No build step on Cloudflare. Build command empty, output directory `/`. The code is TypeScript in `src/`; `npm run build`
 writes the root script files and they are committed (CODE.md), so Cloudflare serves them as they are.
 

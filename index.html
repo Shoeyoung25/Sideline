@@ -5,11 +5,74 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sideline</title>
+<script>
+/* One link (Dec 4 2026, Shuyang: "everything is the new V2, and only at one link"). Sideline lives at HOME. Opened at the
+   other address it was once published at, the page forwards to HOME and brings this phone's saved games, lessons, settings
+   and friend account along. They ride after the # of the new address, which browsers never send to any server, and the new
+   page takes them out of the address at once. Friend-game invites (?g=CODE) keep working. Where both addresses already hold
+   saved games on one phone, the one with more saved keeps them. Tests: tests/onelink.js. */
+(function () {
+  var L = window.SL_LINK || { home: 'https://sideline-dys.pages.dev/', old: [['shoeyoung25.github.io', '/Sideline']] };
+  var TAG = '#sl-move=', DB = 'firebaseLocalStorageDb', ST = 'firebaseLocalStorage', AUTH = /^firebase:authUser:/;
+  function isOld() { for (var i = 0; i < L.old.length; i++) if (location.hostname === L.old[i][0] && location.pathname.indexOf(L.old[i][1]) === 0) return true; return false; }
+  function wait(p, ms, v) { return Promise.race([p, new Promise(function (ok) { setTimeout(function () { ok(v); }, ms); })]); }
+  function b64(b) { var s = ''; for (var i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function unb64(t) { var s = atob(t.replace(/-/g, '+').replace(/_/g, '/')), b = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; }
+  function pipe(b, S) { return new Response(new Blob([b]).stream().pipeThrough(new S('deflate-raw'))).arrayBuffer().then(function (a) { return new Uint8Array(a); }); }
+  function pack(o) { var raw = new TextEncoder().encode(JSON.stringify(o)); return typeof CompressionStream !== 'function' ? Promise.resolve('j' + b64(raw)) : pipe(raw, CompressionStream).then(function (z) { return 'z' + b64(z); }, function () { return 'j' + b64(raw); }); }
+  function unpack(t) { var b = unb64(t.slice(1)); return (t.charAt(0) === 'z' ? pipe(b, DecompressionStream) : Promise.resolve(b)).then(function (b) { return JSON.parse(new TextDecoder().decode(b)); }); }
+  // the friend account: the sign-in library keeps it in this database (same layout on every address)
+  function idb(mode, fn) { return new Promise(function (ok) { try {
+    var r = indexedDB.open(DB, 1);
+    r.onupgradeneeded = function () { if (!r.result.objectStoreNames.contains(ST)) r.result.createObjectStore(ST, { keyPath: 'fbase_key' }); };
+    r.onsuccess = function () { var db = r.result; try { var tx = db.transaction(ST, mode), st = tx.objectStore(ST), out = fn(st); tx.oncomplete = function () { db.close(); ok(out.v); }; tx.onerror = tx.onabort = function () { db.close(); ok(null); }; } catch (e) { db.close(); ok(null); } };
+    r.onerror = r.onblocked = function () { ok(null); };
+  } catch (e) { ok(null); } }); }
+  function readAuth() { return idb('readonly', function (st) { var out = { v: [] }, q = st.getAll(); q.onsuccess = function () { out.v = (q.result || []).filter(function (x) { return x && AUTH.test(x.fbase_key); }); }; return out; }); }
+  function writeAuth(recs) { return idb('readwrite', function (st) { var q = st.getAll(); q.onsuccess = function () { (q.result || []).forEach(function (x) { if (x && AUTH.test(x.fbase_key)) st.delete(x.fbase_key); }); recs.forEach(function (x) { st.put(x); }); }; return { v: true }; }); }
+  function saved() { var o = {}; try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (!/^__/.test(k)) o[k] = localStorage.getItem(k); } } catch (e) { /* storage off */ } return o; }
+  function size(o) { var n = 0; for (var k in o) n += k.length + String(o[k]).length; return n; }
+
+  if (isOld()) {
+    window.__slMoving = true; // the game never starts here (index.html's loader checks this)
+    var g = (location.search.match(/[?&]g=([A-Za-z0-9]{4,8})/) || [])[1], dest = L.home + (g ? '?g=' + g : ''), gone = false;
+    var go = function (data) { if (gone) return; gone = true; location.replace(dest + (data ? TAG + data : '')); };
+    setTimeout(function () { go(''); }, 6000); // nothing here may hold anyone up
+    var ls = saved();
+    wait(readAuth(), 1500, []).then(function (fb) {
+      fb = fb || [];
+      if (!fb.length && !size(ls)) return '';
+      var fit = function () { return pack({ v: 1, ls: ls, fb: fb }).then(function (t) { // a very long address may not open: drop the biggest saved item, never the account
+        if (t.length <= 1500000) return t;
+        var big = null; for (var k in ls) if (!big || ls[k].length > ls[big].length) big = k;
+        if (!big) return ''; delete ls[big]; return fit();
+      }); };
+      return fit();
+    }).catch(function () { return ''; }).then(function (data) {
+      // this address keeps no offline copy any more (the saved games stay too, untouched)
+      var clean = Promise.all([navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }) : 0,
+        window.caches ? caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }) : 0]).catch(function () {});
+      wait(clean, 800).then(function () { go(data); });
+    });
+  } else if (location.hash.indexOf(TAG) === 0) {
+    var t = location.hash.slice(TAG.length);
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* keep going */ }
+    window.__slMove = wait(unpack(t).then(function (o) {
+      if (!o || o.v !== 1 || !o.ls) return;
+      var mine = saved();
+      if (size(o.ls) <= size(mine)) return; // this address already has as much: keep it
+      try { for (var k in mine) localStorage.removeItem(k); for (var k2 in o.ls) localStorage.setItem(k2, o.ls[k2]); } catch (e) { /* storage full or off */ }
+      if (o.fb && o.fb.length) return writeAuth(o.fb);
+    }).catch(function () {}), 4000);
+  }
+})();
+</script>
 <meta name="theme-color" content="#0b1531">
 <meta name="description" content="Sideline, the basketball coaching game. Draw the play, beat the defense: call plays and defenses against the computer or a friend.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Sideline">
 <meta property="og:description" content="Draw the play. Beat the defense. The basketball coaching game.">
+<link rel="canonical" href="https://sideline-dys.pages.dev/">
 <meta property="og:url" content="https://sideline-dys.pages.dev/">
 <meta property="og:image" content="https://sideline-dys.pages.dev/icon-512.png">
 <meta name="twitter:card" content="summary">
@@ -425,7 +488,7 @@ html.kb #overlay { padding-bottom: var(--kb, 0px); } /* the iPhone app's keyboar
    (bypassing the cache) which build is current, reloads if this page is older, and loads the game files
    under that build's name so a stale copy can never be used. */
 (function () {
-  var BUILD = 'Dec 4 01:15'; window.SIDELINE_BUILD = BUILD;
+  var BUILD = '1989210c3e'; window.SIDELINE_BUILD = BUILD;
   // Every file downloads at once and still runs in order (async = false), and nothing blocks the first paint.
   // The friend-game library starts first, so it has run before app.js needs it.
   function add(src) { var s = document.createElement('script'); s.src = src; s.async = false; document.body.appendChild(s); }
@@ -448,15 +511,27 @@ html.kb #overlay { padding-bottom: var(--kb, 0px); } /* the iPhone app's keyboar
   }
   window.sidelineLatest = function () { return Promise.race([fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { return String(j.v); }), new Promise(function (ok, no) { setTimeout(function () { no(new Error('slow')); }, 2500); })]); }; // a slow network never holds up the first screen
   window.sidelineReload = function (v) { var g = (location.search.match(/[?&]g=([A-Za-z0-9]{4,8})/) || [])[1]; location.replace(location.pathname + '?v=' + encodeURIComponent(v) + (g ? '&g=' + g : '')); };
+  if (window.__slMoving) return; // this is the old address: the page is forwarding to the one link (script in <head>)
   var asked = (location.search.match(/[?&]v=([^&]+)/) || [])[1];
-  window.sidelineLatest().then(function (v) {
+  (window.__slMove || Promise.resolve()).then(function () { return window.sidelineLatest(); }).then(function (v) {
     if (v !== BUILD && decodeURIComponent(asked || '') !== v) { window.sidelineReload(v); return; }
     load(v);
   }).catch(function () { load(BUILD); });
+  // A phone keeps a tab, or a home-screen Sideline, open for days without loading it again, so the check above alone
+  // left friends on an old build. Ask again whenever Sideline comes back to the screen (and every 15 minutes while it is
+  // up); when there is a newer build, reload into it the next time the coach is on the home screen, never mid-game.
+  var newer = null, asked2 = Date.now();
+  function idle() { var st = window.__sl && window.__sl.state ? window.__sl.state() : null; var typed = document.querySelector('#screen input'); return (!st || st.V === 'home') && !document.querySelector('#overlay.show') && !(typed && typed.value); }
+  function apply() { if (newer && document.visibilityState !== 'hidden' && idle()) { var v = newer; newer = null; window.sidelineReload(v); } }
+  function check(gap) { if (Date.now() - asked2 < gap) return apply(); asked2 = Date.now(); window.sidelineLatest().then(function (v) { if (v && v !== BUILD) newer = v; apply(); }, function () {}); }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') check(60000); });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) check(0); }); // brought back from the back-forward cache
+  setInterval(function () { check(15 * 60000); }, 20000);
+  window.sidelineUpdateCheck = function () { check(0); }; // tests
 })();
 // a phone that cannot load the game (no signal on a first visit, a file cut off) gets a way out, not an endless loading bar
-setTimeout(function () { var b = document.querySelector('#screen > .boot'); if (window.__sl || !b) return; b.innerHTML = '<b>Sideline</b><p class="bootmsg" role="alert">Sideline could not load. Check your connection, then try again.</p>'; var r = document.createElement('button'); r.className = 'btn go'; r.style.width = 'auto'; r.textContent = 'Try again'; r.onclick = function () { location.reload(); }; b.appendChild(r); }, 15000);
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
+setTimeout(function () { var b = document.querySelector('#screen > .boot'); if (window.__sl || window.__slMoving || !b) return; b.innerHTML = '<b>Sideline</b><p class="bootmsg" role="alert">Sideline could not load. Check your connection, then try again.</p>'; var r = document.createElement('button'); r.className = 'btn go'; r.style.width = 'auto'; r.textContent = 'Try again'; r.onclick = function () { location.reload(); }; b.appendChild(r); }, 15000);
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.__slMoving) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () {}); // updateViaCache: the browser asks the server for sw.js itself every time, never its own cached copy
 window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.sidelineInstall = e; });
 </script>
 </body>
