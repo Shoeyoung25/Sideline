@@ -4,7 +4,7 @@
    is never saved). So the phone that watches it plays the same trip again from the same start with a recorder: the engine
    is seeded, so it comes out the same, and the V2 court gets its recording. The new recording is used only when that
    second run gives exactly the frames in the record; two browsers may differ in the last bits of Math, and then the trip
-   plays on the V1 board as before, never a different trip from the one in the books.
+   gets a recording rebuilt from the frames in the record (court2.ts recFor), never a different trip from the one in the books.
    Coached trips: friend.ts keeps the game as it was before the trip (rep.re.g0) and the offense's pick (rep.re.pick).
    Live 4th trips (q4friend.ts): the record's game is still the one before the trip until the trip goes in the books. */
 import { C } from '@sl/coach';
@@ -30,7 +30,7 @@ export function coachedRec(rep) {
     var g = JSON.parse(JSON.stringify(rep.re.g0)), pick = rep.re.pick, call = rep.call;
     var res = C.run(g, C.offPlan(pick.play, g, false, pick.fb), C.defPlan(call, g.teams[1 - g.off]), seed, { watch: rc.watch });
     if (sameTrip(res, rep.res)) attachRec(rep, rc.finish());
-  } catch (e) { /* the V1 board, as before */ }
+  } catch (e) { /* rebuilt from its frames when it is watched (court2.ts recFor) */ }
   return rep;
 }
 /** A live 4th quarter trip from the shared record (L = d.live), with G the game before it: its recording, or null. */

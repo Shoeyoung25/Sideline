@@ -14,6 +14,7 @@ const QUICK = [
   ['determinism', node('tests/determinism.js')],
   ['classic V1 side by side', node('tests/classic.js')],
   ['event contract', node('tests/contract.js')],
+  ['V2 court from frames', node('tests/fromframes.js')],
   ['feel', node('tests/feel.js')],
   ['store', node('tests/store.js')],
   ['handoff', node('tests/handoff.js')],

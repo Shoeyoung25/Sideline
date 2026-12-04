@@ -4,3 +4,4 @@ export type { RunRequest, RunResult } from './run';
 export { Recorder } from './record';
 export { SimClient } from './client';
 export { SIM_PROTOCOL } from './protocol';
+export { recFromFrames } from './fromframes';

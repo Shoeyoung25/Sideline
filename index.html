@@ -451,6 +451,7 @@ html.kb #overlay { padding-bottom: var(--kb, 0px); } /* the iPhone app's keyboar
 .q4clock .sc { font: 900 15px/1 var(--f); font-style: normal; color: var(--ink); background: var(--hi); display: flex; align-items: center; justify-content: center; min-width: 30px; padding: 0 6px; }
 .q4clock .sc:empty { display: none; }
 .q4banner { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%) rotate(-3deg); z-index: 4; background: var(--hi); color: var(--ink); font: 900 18px/1.15 var(--f); text-transform: uppercase; text-align: center; padding: 12px 16px; border-radius: 14px; box-shadow: 0 5px 0 var(--ink); max-width: 86%; animation: rise var(--base) var(--ease) backwards; }
+.courtwait { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); z-index: 3; background: rgba(11,21,49,0.86); color: var(--chalk, #fffdf8); font: 800 15px/1.3 var(--f); text-align: center; padding: 12px 16px; border-radius: 14px; max-width: 80%; }
 .tobtn:disabled { opacity: .45; filter: grayscale(.6); }
 .reveal { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 18px; background: rgba(11,21,49,.72); cursor: pointer; }
 .reveal .rv { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 420px; }
@@ -488,7 +489,7 @@ html.kb #overlay { padding-bottom: var(--kb, 0px); } /* the iPhone app's keyboar
    (bypassing the cache) which build is current, reloads if this page is older, and loads the game files
    under that build's name so a stale copy can never be used. */
 (function () {
-  var BUILD = '06ad08f182'; window.SIDELINE_BUILD = BUILD;
+  var BUILD = 'f218847f3c'; window.SIDELINE_BUILD = BUILD;
   // Every file downloads at once and still runs in order (async = false), and nothing blocks the first paint.
   // The friend-game library starts first, so it has run before app.js needs it.
   function add(src) { var s = document.createElement('script'); s.src = src; s.async = false; document.body.appendChild(s); }

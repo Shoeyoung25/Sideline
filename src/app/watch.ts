@@ -10,7 +10,7 @@ import { HOME_URL, dropTurn, markSeen, onDoc, shareOut } from './friend';
 import { sfx } from './sound';
 import { B } from '@sl/board';
 import { E } from '@sl/engine';
-import { attachRec, canCourt, maybeRecorder, v2On, warmCourt } from './court2';
+import { attachRec, canCourt, courtWait, loadCourt, maybeRecorder, recFor, v2On } from './court2';
 var watchGen = 0, slowAgo = 9; // trips since the last slow-mo replay (this phone, this session)
 import { finalV2, gradeLine, keepRep, revealOf } from './quarter';
 
@@ -89,19 +89,29 @@ VIEWS.watch = function (sc, hud) {
   function begin(pl) { cur = pl; if (fin) return; if (held) { pl.still(); return; } var rv = revealOf(rep); if (rv && ui.revealed !== rep.id) { ui.revealed = rep.id; held = rv; add(stage, rv); pl.still(); rv.onclick = go2; setTimeout(function () { if (held === rv) go2(); }, 2300); } else pl.start(); } // a live 4th opens on its reveal card first; Skip during it ends the trip for good
   function playV1() { if (S.V !== 'watch' || ui.rep !== rep || gen !== watchGen) return; S.player = B.player(cv, { frames: r.frames, log: r.log, off: rep.off, pts: r.pts }, { names: names, mine: S.ME, spots: rep.dpts || [], speed: fast ? 2.2 : 1, w: f.w, depth: f.depth, noName: f.noName, trait: function (i, code) { var p = C.P(ids[i]); return (p.r.tn && p.r.tn[E.BADGE_IDS[code - 30]]) || ''; } }, cbs); begin(S.player); }
   if (S.player && S.player.destroy) { S.player.destroy(); S.player = null; } // a V2 court holds a WebGL canvas: free it before the next one
-  else if (S.player && v2On()) { S.player.stop(); S.player = null; } // Try V2: an older board never plays on under a newer screen
+  else if (S.player) { S.player.stop(); S.player = null; } // an older board never plays on under a newer screen
   var gen = ++watchGen; // a newer render of this screen wins; an older one never starts a player
-  if (v2On() && rep.rec && canCourt()) { // Try V2: the Studio Ink court
-    if (!window.SLCourt) { warmCourt(); setTimeout(function () { if (gen === watchGen) playV1(); }, 0); return; } // not here yet: this trip plays on the V1 board, never a blank stage
-    var SL = window.SLCourt, host = h('div.court2', { style: 'width:' + f.w + 'px;height:' + B.size(f.w, f.depth) + 'px;margin:0 auto;position:relative' }); cv.replaceWith(host);
+  if (!v2On()) { setTimeout(playV1, 0); return; } // the archived V1 board: ?v2=0 on a test machine only
+  // the V2 court, every trip: its recording (made when it was played, or rebuilt from its frames), once court.js is here
+  var rec = recFor(rep, r, ids);
+  function noCourt(why) { // this phone cannot draw the court (no WebGL, the GPU said no): the story and the result, never the old board
+    if (gen !== watchGen || S.V !== 'watch' || fin) return; stage.dataset.board = 'none';
+    add(stage, h('.courtwait', { role: 'status', text: why || 'This phone could not draw the court. Here is how it went.' }));
+    r.log.forEach(function (l) { logLine(l[1], l[2]); }); prog(1); cbs.done();
+  }
+  function playV2(SL) {
+    if (gen !== watchGen || S.V !== 'watch' || ui.rep !== rep) return;
+    if (!SL || !rec) { noCourt(SL ? '' : 'The court did not load. Here is how it went.'); return; }
+    var host = h('div.court2', { style: 'width:' + f.w + 'px;height:' + B.size(f.w, f.depth) + 'px;margin:0 auto;position:relative' }); cv.replaceWith(host); stage.dataset.board = 'v2';
     var roster = ids.map(function (id, i) { var p = C.P(id); return { name: names[i], hgt: p.r.hgt || 78, wgt: p.r.wgt || 215, team: i < 5 ? 0 : 1, num: (i % 5) + 1, mine: (i < 5 ? 0 : 1) === S.ME }; });
-    var cp = SL.courtPlayer(host, { rec: rep.rec, frames: r.frames, log: r.log, pts: r.pts }, { roster: roster, mine: S.ME, speed: fast ? 2.2 : 1, depth: f.depth, name: f.noName ? '' : S.T && S.T.name, tags: B.TAG, label: 'The possession playing out. The story is read below.', calm: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches), replay: SL.replayHook || null, replayCtx: { score: rep.pre.slice(), possLeft: Math.max(1, (S.G.total || 0) - rep.pos), sinceLast: slowAgo }, onReplay: function (played) { slowAgo = played ? 0 : slowAgo + 1; },
+    var cp = SL.courtPlayer(host, { rec: rec, frames: r.frames, log: r.log, pts: r.pts }, { roster: roster, mine: S.ME, speed: fast ? 2.2 : 1, depth: f.depth, name: f.noName ? '' : S.T && S.T.name, tags: B.TAG, label: 'The possession playing out. The story is read below.', calm: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches), replay: SL.replayHook || null, replayCtx: { score: rep.pre.slice(), possLeft: Math.max(1, (S.G.total || 0) - rep.pos), sinceLast: slowAgo }, onReplay: function (played) { slowAgo = played ? 0 : slowAgo + 1; },
       trait: function (i, code) { var p = C.P(ids[i]); return (p.r.tn && p.r.tn[E.BADGE_IDS[code - 30]]) || ''; } }, cbs);
     S.player = cp; begin(cp);
-    cp.ready.then(function (ok) { if (ok || gen !== watchGen || S.player !== cp) return; cp.destroy(); S.player = null; host.replaceWith(cv); if (!fin) playV1(); }); // the GPU said no: the V1 board
-    return;
+    cp.ready.then(function (ok) { if (ok || gen !== watchGen || S.player !== cp) return; cp.destroy(); S.player = null; host.replaceWith(cv); noCourt(); }); // the GPU said no
   }
-  setTimeout(playV1, 0);
+  if (!canCourt()) { setTimeout(function () { noCourt(); }, 0); return; }
+  if (window.SLCourt) { playV2(window.SLCourt); return; }
+  var unwait = courtWait(stage); loadCourt().then(function (SL) { unwait(); playV2(SL); }); // the first trip on a slow network waits for the court
 };
 VIEWS.final = function (sc, hud) {
   var a = S.G.score[S.ME], b = S.G.score[1 - S.ME], won = a > b && !S.G.ended; hudGame(hud, S.G.ended ? 'Ended early' : 'Final', null, S.G.ended ? (S.G.mode === 'friend' ? 'Game ' + S.net.code : 'vs CPU') : null);
