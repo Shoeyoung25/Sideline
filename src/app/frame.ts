@@ -10,6 +10,7 @@ import { armBack, tut } from './start';
 import { netClose, onDoc } from './friend';
 import { situation } from './offense';
 import { saveCpu } from './games';
+import { helpFor, helpSheet } from './lessons';
 
 // ---------- frame ----------
 // A double tap must not reach the next screen: when a tap changes the screen, a second tap within 350 ms and 40 px of it is
@@ -114,6 +115,7 @@ export var navBack = 0; // the screen that Back leads to slides in from the left
 export function hudGame(hud, title, backFn, sub) {
   var inGame = S.G && S.G.teams && S.G.phase !== 'auction', at = S.V === 'watch' && ui.rep ? ui.rep.pos : S.G ? S.G.pos : 0; // while a trip plays, the scoreboard is about that trip, not the next one
   add(hud, backBtn(backFn || function () { leave(); }), h('.ttl' + (inGame && String(title || '').length > 10 ? '.long' : ''), title || '', sub ? h('small', { text: sub }) : inGame ? h('small', { text: situation(at) }) : null));
+  if (S.G && S.G.mode !== 'learn' && helpFor(S.V) && !(S.G.q4 && S.G.q4.stage === 'to')) add(hud, h('button.help', { 'aria-label': 'Help and lessons for this screen', onclick: function () { buzz(); helpSheet(); } }, '?')); // Learn, any time: not during a lesson, and not mid-timeout
   if (inGame) { var dots = []; if (S.G.total <= 24) for (var di = 0; di < S.G.total; di++) dots.push(h('i' + (di < at ? '.d' : di === at ? '.n' : '')));
     add(hud, h('.sbw', { role: 'img', 'aria-label': 'Score: you ' + S.G.score[S.ME] + ', ' + who(1 - S.ME) + ' ' + S.G.score[1 - S.ME] + '. ' + situation() }, h('.sb', h('span.t', 'You'), h('b.me', { text: S.G.score[S.ME], 'data-l': 'You' }), h('b.op', { text: S.G.score[1 - S.ME], 'data-l': who(1 - S.ME) }), h('span.t.op', who(1 - S.ME))), dots.length ? h('.dots', dots) : null)); }
 }

@@ -31,6 +31,7 @@ const SIZES = [[390, 800, 'phone'], [320, 568, 'small'], [844, 390, 'sideways']]
         2: () => click('.chip', 'Flip the play'), 3: () => click('.chip', 'Step 1'), 6: () => click('.foot .btn.go') },
       calls: { 0: () => click('.seg.shot button', 'Try 3'), 1: () => click('.dk', 'Leash'), 2: async () => { await click('.sheet .box.tap', 'Freedom'); await click('.sheet .btn', 'Done'); }, 3: () => click('.dk', 'If it breaks'), 4: () => click('.sheet .btn', 'Done') },
       defense: { 3: () => click('.dk', 'Matchups'), 4: () => click('.sheet .btn', 'Done'), 5: async () => { await click('.stage .bl.tools button[aria-label^="Steal"]'); const r = await pg.evaluate(() => { const b = document.querySelector('.stage canvas').getBoundingClientRect(); return [b.left + b.width * 0.3, b.top + b.height * 0.35]; }); await pg.mouse.click(r[0], r[1]); }, 6: () => click('.dock > .seg button', 'Zone'), 7: () => click('.dock .seg button', 'Box and 1'), 9: () => click('.dock > .btn.go') },
+      q4: { 4: () => click('.foot .btn.go'), 6: async () => { await pg.waitForFunction(() => { const b = document.querySelector('.tobtn'); return b && !b.disabled; }, null, { timeout: 15000 }).catch(() => 0); await click('.tobtn'); } },
       auction: { 2: () => click('.bid button[aria-label^="Raise"]'), 3: () => click('.foot .btn.go') }
     };
     for (const id of ids) {
@@ -91,7 +92,7 @@ const SIZES = [[390, 800, 'phone'], [320, 568, 'small'], [844, 390, 'sideways']]
     if (after.games || after.log) { bad++; console.log(tag + ': a practice game was saved into your games'); }
     await pg.evaluate(() => __sl.go('home')); await pg.waitForTimeout(300);
     const home = await pg.evaluate(() => ({ go: document.querySelector('.dock.home .btn.go').textContent, tile: [...document.querySelectorAll('.menu .dk')].map(e => e.textContent).join(' | ') }));
-    if (home.go !== 'Play' || !/All 8 done/.test(home.tile)) { bad++; console.log(tag + ': home after every lesson: ' + JSON.stringify(home)); }
+    if (home.go !== 'Play' || home.tile.indexOf('All ' + ids.length + ' done') < 0) { bad++; console.log(tag + ': home after every lesson: ' + JSON.stringify(home)); }
     if (tag === 'phone' || tag === 'small') { await pg.evaluate(() => __sl.go('learn')); await pg.waitForTimeout(300); await pg.screenshot({ path: OUT + '/learn_list_' + tag + '.png' }); }
     if (errs.length) { bad++; console.log(tag + ' PAGE ERRORS:\n' + errs.join('\n')); }
     console.log(tag + ': ' + ids.length + ' lessons run');
