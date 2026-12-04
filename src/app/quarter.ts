@@ -87,7 +87,7 @@ VIEWS.plan = function (sc, hud) {
   var q = S.G.q4, friend = S.G.mode === 'friend';
   if (friend && S.net.pend && S.net.pend[S.ME]) { planWait(sc, hud); return; } // locked in: waiting for the other coach
   var d = planDraft(), timeout = q.stage === 'to', myBall = S.G.off === S.ME, ids = S.G.teams[S.ME]; sc.classList.add('planpg');
-  hudGame(hud, timeout ? 'Timeout' : 'Game plan', null, '4th quarter · ' + clk(q.clock) + ' · ' + q.to[S.ME] + ' timeout' + (q.to[S.ME] === 1 ? '' : 's') + ' left');
+  hudGame(hud, timeout ? 'Timeout' : 'Game plan', null, timeout ? clk(q.clock) + ' left · timeouts ' + q.to[S.ME] + '–' + q.to[1 - S.ME] : '4th quarter · ' + Math.round(q.len / 60) + ' minutes'); // short enough for one line on the smallest phone, in the live screen's words
   function seg(list, val, fn) { return h('.seg', list.map(function (o) { return h('button' + (val === o[0] ? '.on' : ''), { text: o[1], onclick: function () { fn(o[0]); buzz(); render(); } }); })); }
   if (timeout && myBall) add(sc, h('.sec.tobox', h('h3', { text: (friend && q.toBy !== S.ME ? 'Their timeout. ' : '') + 'Your ball, ' + clk(q.clock) + ' left' }), h('p.small.muted', { text: 'Play stopped. The shot clock is at ' + Math.ceil(q.resume ? q.resume.sc : 24) + '. Draw up a play for this trip, or change the plan for the rest of the quarter.' }),
     friend && ui.toOne ? h('p', { text: 'This trip: ' + String(ui.toOne.name).replace(/\s*\(.*\)$/, '') }) : null,
@@ -171,7 +171,7 @@ export function liveScene(sc, hud, o) {
   }
   // a stop from outside (the other coach called a timeout): the floor freezes where it is
   function freeze(txt) { if (over) return; over = true; if (S.player) S.player.stop(); toBtn.disabled = true; sfx('whistle'); add(stage, h('.q4banner', { text: txt })); }
-  add(sc, stage, dock);
+  add(sc, stage, dock); clearClock(stage, sclock);
   var f = fitBoard(stage), side = getComputedStyle(sc).flexDirection === 'row';
   if (side) dock.classList.add('grow'); else if (f.depth > 50) { stage.style.flex = '0 1 ' + Math.round((parseFloat(getComputedStyle(stage).paddingTop) || 0) + B.size(f.w, 50)) + 'px'; f.depth = 50; f.noName = true; dock.classList.add('grow'); } // a tall phone stops the floor past half court, as the replay does
   var trait = function (i, code) { var p = C.P(ids[i]); return (p.r.tn && p.r.tn[E.BADGE_IDS[code - 30]]) || ''; }, ended = false;
@@ -193,6 +193,14 @@ export function liveScene(sc, hud, o) {
   return { freeze: freeze, frame: function () { return fi; }, rep: rep };
 }
 
+// the play's name stops short of the clock board (a sideways phone or a long name used to run it under the clock): it gets
+// the room left of the board, with the shot clock counted in even before it shows, and steps its size down to fit
+function clearClock(stage, sclock) {
+  var tl = stage.querySelector('.tl'), tr = stage.querySelector('.tr'), pill = tl && tl.firstChild; if (!pill || !tr) return;
+  var sr = stage.getBoundingClientRect(), r = tr.getBoundingClientRect(); if (!sr.width || !r.width) return;
+  tl.style.right = Math.max(0, Math.round(sr.right - r.left + 10 + (sclock.textContent ? 0 : 36))) + 'px';
+  var fs = parseFloat(getComputedStyle(pill).fontSize) || 19; while (pill.scrollWidth > pill.clientWidth + 1 && fs > 13) { fs -= 1; pill.style.fontSize = fs + 'px'; }
+}
 // ---------- the reveal: both calls side by side, and a one-line verdict (coached trips, V2) ----------
 export function revealOf(rep) {
   if (!isV2() || !rep || !rep.dtxt || rep.q4 || !rep.call) return null;
@@ -222,8 +230,8 @@ export function finalV2() {
   out.push(h('.sec', h('h3', { text: 'Shot charts' }), h('.charts', chart(me, 'You'), chart(1 - me, who(1 - me)))));
   var tk = takeaways(); if (tk.length) out.push(h('.sec', h('h3', { text: 'Film session' }), h('.box', tk.map(function (t, i) { return h('.pl', h('span.mag.sm', { text: i + 1 }), h('div', { style: 'flex:1;min-width:0' }, h('.nm', { text: t[0] }), h('.meta', { text: t[1] }))); }))));
   // every trip with its grade; tap one to watch it again (while the app is open)
-  var mineL = G.hist.map(function (x, i) { return [x, i]; });
-  out.push(h('.sec', h('h3', { text: 'Every trip' }), h('p.small.muted', { text: 'Light: your trips. Dark: theirs, graded for your defense. Grades come from how good the look was, not whether it went in. Tap a trip to watch it again.' }), h('.tripgrid', mineL.map(function (xi) {
+  var mineL = G.hist.map(function (x, i) { return [x, i]; }); var canRe = G.hist.filter(function (x) { return x.pos != null && repOf(x.pos); }).length; // replays live only while the app stays open
+  out.push(h('.sec', h('h3', { text: 'Every trip' }), h('p.small.muted', { text: 'Light: your trips. Dark: theirs, graded for your defense. Grades come from how good the look was, not whether it went in.' + (canRe === G.hist.length ? ' Tap a trip to watch it again.' : canRe ? ' Tap a trip to watch it again (trips from before the app was closed have no replay).' : '') }), h('.tripgrid', mineL.map(function (xi) {
     var x = xi[0], m = x.off === me, g = m ? C.v2.gradeOf(x.xp || 0) : C.v2.dgradeOf(x.xp || 0), rp = x.pos != null ? repOf(x.pos) : null;
     return h('button.tg2' + (m ? '.me' : '.op') + (rp ? '' : '.nor'), { 'aria-label': (m ? 'Your trip' : 'Their trip') + (x.q4 ? ' in the 4th' : '') + ': ' + String(x.name).replace(/\s*\(.*\)$/, '') + ', ' + x.pts + ' points, grade ' + g + (rp ? '. Tap to rewatch.' : ''), onclick: function () { if (!rp) return; buzz(); watch(rp, function () { go('final'); }); } },
       h('b.g-' + g, { text: g }), h('span', { text: x.pts ? '+' + x.pts : '0' }), x.q4 ? h('i', { text: '4Q' }) : null);
