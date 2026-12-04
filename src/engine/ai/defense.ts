@@ -198,6 +198,7 @@ Sim.prototype.updDefense = function (dt) {
         var pT = this.rv && this.ball.fly && this.ball.fly.type === 'pass' && this.ball.fly.to === M.i; // V2: the ball is in the air to his man
         var mb = dist(M.x, M.y, bx, by), hf = (d.roles[j] === 'home' ? 0.04 : d.roles[j] === 'help' ? 0.55 : d.help === 'help' ? 0.62 : 0.1) * clamp(mb / 22, 0.2, 1.3) * (pr === 'tight' || pr === 'contest' ? 0.5 : 1) * clamp(1.75 - M.r.three / 66, 0.3, 1.1);
         var inb = this.rv && !pressing && M.slot === o.handler && (!o.inbPassed || t < (o.inbT1 || 0)); // V2: the half-court inbound cannot be stolen, so nobody stands in its line: his man takes him goal side
+        if (this.rv && hf > 0 && E.V2.CORNER_H) { var hc = w2h(off, M.x, M.y), cz = clamp((Math.abs(hc.hx) - 17) / 3, 0, 1) * clamp((17 - hc.hy) / 3, 0, 1); hf *= 1 - E.V2.CORNER_H * cz * clamp((M.r.three - 60) / 25, 0, 1); } /* V2: the corner three is the shortest three and the one the help leaves open: the man guarding a corner shooter helps less, the better the shooter (no help off a 85+ corner shooter beyond 1 - CORNER_H) */
         if (pressing || d.deny[M.slot] || spP || inb) hf = 0;
         var ub = unit(hp.x, hp.y, bx, by), hx = hp.x + ub.x * 6, hy = hp.y + ub.y * 6;
         tx = bxp + (hx - bxp) * hf; ty = byp + (hy - byp) * hf;
