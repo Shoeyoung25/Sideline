@@ -40,6 +40,8 @@ export interface Body {
   hold: boolean;   // has the ball
   hw: number;      // 0..1: how far the hands are into holding the ball (blends over BLEND seconds as he gets it or lets it go)
   dw: number;      // 0..1: how far into dribbling it (the ball goes to the floor over a quarter second, not in one frame)
+  hi?: number;     // 1 near a pass he throws over his head (a lob, an overhead or a skip): his hands go up, over a man
+  hic?: number;    // 1 near a catch he makes over his head
   mix: { act: Action; ap: number; w: number }[]; // the poses to draw, weighted: the current action blends in over BLEND seconds out of
                    // whatever was showing when it began (itself maybe a blend), so a quick run of actions never snaps
   hd: number;      // the way the body is travelling (radians, drawing coordinates)
@@ -82,7 +84,7 @@ export class Motion {
   private drawn: Flight[] = [];
   private tEnd: number;          // when the play ended (the 'end' event): after it the recorder parks the ball at the hoop
   private endHolder = -1;
-  private handoffs: { from: number; to: number; t: number }[] = [];        // who has the ball when the play ends (a foul on the catch: the catcher keeps it)
+  private handoffs: { from: number; to: number; t: number; d?: number }[] = [];        // who has the ball when the play ends (a foul on the catch: the catcher keeps it)
 
   constructor(rec: Recording, roster: Roster[]) {
     this.rec = rec; this.off = rec.off; this.roster = roster; this.events = rec.events;
@@ -104,6 +106,7 @@ export class Motion {
       const h = this.holder(s / HZ);
       if (ph >= 0 && h >= 0 && h !== ph) this.handoffs.push({ from: ph, to: h, t: s / HZ }); // hand to hand, no flight (a handoff)
       else if (s > 0 && ph < 0 && h >= 0 && !this.prevFlight(s / HZ) && !this.flightAt((s - 1) / HZ)) this.handoffs.push({ from: -1, to: h, t: s / HZ }); // picked up off the floor
+      else if (s > 0 && ph < 0 && h >= 0) { const pf = this.prevFlight(s / HZ) || this.flightAt((s - 1) / HZ); if (pf && pf.kind === 'ft') this.handoffs.push({ from: -1, to: h, t: s / HZ, d: 0.6 }); } // a free throw he shoots again: it comes back to him off a bounce
       ph = h;
       for (let i = 0; i < 10; i++) {
         const tg = h === i ? 1 : 0; hw[i] = hw[i] < 0 ? tg : hw[i] + clamp(tg - hw[i], -rate, rate); this.HW[s * 20 + i] = hw[i];
@@ -253,11 +256,25 @@ export class Motion {
       }
       if (left > 1e-3) mx[mx.length - 1].w += left;
     }
-    o.hd = B[a + 8] + wrap(B[b + 8] - B[a + 8]) * u;
+    o.hd = B[a + 8] + wrap(B[b + 8] - B[a + 8]) * u; o.hi = this.hiAt(i, t, 0); o.hic = this.hiAt(i, t, 1);
     const fa = (s0 * 10 + i) * 6, fb = (s1 * 10 + i) * 6, FT = this.FT, fe = o.ft || (o.ft = [0, 0, 0, 0, 0, 0]);
     for (let k = 0; k < 6; k++) fe[k] = FT[fa + k] + (FT[fb + k] - FT[fa + k]) * u;
 
     return o;
+  }
+
+  /** 1 near a pass of player i released over the head (k 0), or a catch made over it (k 1): the flight starts (ends) above 6 ft, a
+   *  lob, an overhead, a skip. Else 0. */
+  private hiT: { t: number; k: number }[][] | null = null;
+  private hiAt(i: number, t: number, k: number): number {
+    if (!this.hiT) {
+      const L: { t: number; k: number }[][] = []; for (let j = 0; j < 10; j++) L.push([]);
+      for (const f of this.rec.flights) { if (f.kind === 'shot' || f.kind === 'ft' || f.kind === 'loose') continue; if (f.from >= 0 && f.z0 >= 6) L[f.from].push({ t: f.t0, k: 0 }); if (f.to >= 0 && f.z1 >= 6) L[f.to].push({ t: f.t1, k: 1 }); }
+      this.hiT = L;
+    }
+    // the hands are up from 0.3 s before to 0.3 s after, easing down over the next 0.3 s, so they never jump in a frame
+    let hi = 0; for (const e of this.hiT[i]) { if (e.k !== k) continue; const d = Math.abs(e.t - t); if (d < 0.6) { const w = clamp((0.6 - d) / 0.3, 0, 1); hi = Math.max(hi, w * w * (3 - 2 * w)); } }
+    return hi;
   }
 
   private ballRow(t: number) { const T = this.rec.tracks, m = T.t.length, k = clamp(Math.floor(Math.min(t, this.tEnd - 1.5 / T.hz) * T.hz), 0, m - 1), o = k * BALL_FIELDS, b = T.b; return { x: b[o], y: b[o + 1], z: b[o + 2], h: b[o + 3], fl: b[o + 4], k }; }
@@ -323,17 +340,21 @@ export class Motion {
     if (fl) {
       const e = ease(clamp((t - fl.t0) / Math.max(1e-3, fl.t1 - fl.t0), 0, 1));
       // a bounce pass still meets the floor: its height is bent only before the bounce (toward the passer) and after (the catcher)
-      const u = clamp((t - fl.t0) / Math.max(1e-3, fl.t1 - fl.t0), 0, 1), bz = fl.kind === 'bounce', e0 = bz ? Math.max(0, 1 - u / 0.55) : 1 - e, e1 = bz ? Math.max(0, (u - 0.55) / 0.45) : e;
+      // a high pass (a lob, an overhead or a skip) goes up out of the hands at once and comes down into them late: its height is bent
+      // toward the hands only over the first and last fifth, so it clears the man it was thrown over (a body in its line)
+      const u = clamp((t - fl.t0) / Math.max(1e-3, fl.t1 - fl.t0), 0, 1), bz = fl.kind === 'bounce', hi = fl.kind === 'lob' || fl.kind === 'overhead' || fl.kind === 'skip';
+      const e0 = bz ? Math.max(0, 1 - u / 0.55) : hi ? 1 - ease(clamp(u / 0.2, 0, 1)) : 1 - e, e1 = bz ? Math.max(0, (u - 0.55) / 0.45) : hi ? ease(clamp((u - 0.8) / 0.2, 0, 1)) : e;
       if (fl.from >= 0) { const h = this.handoffAt(fl.from, fl.t0, handAt) || handAt(fl.from, fl.t0), p = this.w(fl.fx, fl.fy); b.x += (h[0] - p.x) * (1 - e); b.y += (h[1] - p.y) * (1 - e); b.z += (h[2] - fl.z0) * e0; }
       if (fl.to >= 0) { const h = handAt(fl.to, fl.t1), p = this.w(fl.tx, fl.ty); b.x += (h[0] - p.x) * e; b.y += (h[1] - p.y) * e; b.z += (h[2] - fl.z1) * e1; }
-    } else if (b.holder >= 0) { const p = this.handoffAt(b.holder, t, handAt, [b.x, b.y, b.z]); if (p) { b.x = p[0]; b.y = p[1]; b.z = p[2]; } }
+    } else if (b.holder >= 0) { const p = this.handoffAt(b.holder, t, handAt, [b.x, b.y, b.z]); if (p) { b.x = p[0]; b.y = p[1]; b.z = p[2]; if (this.handoffs.some((q) => q.d && q.to === b.holder && t >= q.t - 1e-6 && t < q.t + q.d)) { b.kind = 'air'; b.holder = -1; } } } // a free throw coming back to the shooter is in the air until he has it
     return b;
   }
   /** Where the ball is while it slides into player i's hands from a handoff or off the floor (null when it is not). */
   private handoffAt(i: number, t: number, handAt: (i: number, at: number) => number[], at?: number[]): number[] | null {
-    const ho = this.handoffs.find((q) => q.to === i && t >= q.t && t < q.t + 0.15); if (!ho) return null;
-    const q = ho.from >= 0 ? null : this.ball(ho.t - 1 / HZ), h = q ? [q.x, q.y, q.z] : handAt(ho.from, ho.t), e = at || handAt(i, t), u0 = (t - ho.t) / 0.15, u = u0 * u0 * (3 - 2 * u0);
-    return [h[0] + (e[0] - h[0]) * u, h[1] + (e[1] - h[1]) * u, h[2] + (e[2] - h[2]) * u];
+    const ho = this.handoffs.find((q) => q.to === i && t >= q.t - 1e-6 && t < q.t + (q.d || 0.15)); if (!ho) return null;
+    const d = ho.d || 0.15, q = ho.from >= 0 ? null : this.ball(ho.t - 1 / HZ), h = q ? [q.x, q.y, q.z] : handAt(ho.from, ho.t), e = at || handAt(i, t), u0 = clamp((t - ho.t) / d, 0, 1), u = u0 * u0 * (3 - 2 * u0);
+    const dip = ho.d ? Math.sin(Math.PI * u) * Math.max(0, (h[2] + e[2]) / 2 - 0.5) : 0; // the long one bounces off the floor on its way
+    return [h[0] + (e[0] - h[0]) * u, h[1] + (e[1] - h[1]) * u, h[2] + (e[2] - h[2]) * u - dip];
   }
 
   /** The events between two times (for sounds and call-outs), in order. */

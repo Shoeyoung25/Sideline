@@ -124,10 +124,12 @@ export class Recorder {
       from = this.holder >= 0 ? this.holder : this.flights.length ? this.flights[this.flights.length - 1].from : -1; to = f.to; derived = true; // a tipped pass goes on from the same passer
       const len = hyp(f.tx - f.fx, f.ty - f.fy), r = this.rim(sim), rimD = hyp(f.tx - r.x, f.ty - r.y);
       let lane = 99; for (let k = 0; k < 10; k++) { const q = P[k]; if (q.team === sim.offTeam) continue; lane = Math.min(lane, segDist(q.x, q.y, f.fx, f.fy, f.tx, f.ty)); }
-      kind = rimD < 9 && len > 14 && lane < 4 ? 'lob' : len > 30 && Math.abs(f.tx - f.fx) > 22 ? 'skip' : len > 30 || (lane < 2 && len > 18) ? 'overhead' : len < 16 && lane < 2.5 ? 'bounce' : 'chest';
-    } else { kind = 'loose'; from = this.holder; }
-    const z0 = kind === 'bounce' ? 3.5 : kind === 'overhead' || kind === 'skip' ? 7.5 : kind === 'loose' ? 3 : 4.5, z1 = kind === 'loose' ? 1 : 4;
-    const fl: Flight = { id, kind, from, to, t0: t, t1: t + (f.dur || 0), fx: f.fx, fy: f.fy, tx: f.tx, ty: f.ty, z0, z1, apex: kind === 'lob' ? 12 : kind === 'skip' || kind === 'overhead' ? 9.5 : kind === 'chest' ? 5 : Math.max(z0, z1), derived };
+      kind = f.style ? f.style : rimD < 9 && len > 14 && lane < 4 ? 'lob' : len > 30 && Math.abs(f.tx - f.fx) > 22 ? 'skip' : len > 30 || (lane < 2 && len > 18) ? 'overhead' : len < 16 && lane < 2.5 ? 'bounce' : 'chest'; // the V2 engine routes the pass itself (style)
+    } else { kind = 'loose'; from = this.holder; if (f.pass != null && f.by >= 0) to = f.by; } // a picked-off pass ends in the hands of the man who picked it off
+    let z0 = kind === 'bounce' ? 3.5 : kind === 'overhead' || kind === 'skip' ? 7.5 : kind === 'loose' ? 3 : 4.5, z1 = kind === 'loose' ? 1 : 4, apex = kind === 'lob' ? 12 : kind === 'skip' || kind === 'overhead' ? 9.5 : kind === 'chest' ? 5 : Math.max(z0, z1);
+    if (f.style) derived = false; if (f.pap != null) { z0 = f.pz0; z1 = f.pz1; apex = f.pap; }
+    else if (kind !== 'loose' && kind !== 'bounce' && f.dur > 0) apex = Math.min(apex, apexUnderG(z0, z1, f.dur)); // no higher than real gravity lets it rise in the time it is in the air // V2: a lob's heights and its airtime come from the engine, as one flight under gravity
+    const fl: Flight = { id, kind, from, to, t0: t, t1: t + (f.dur || 0), fx: f.fx, fy: f.fy, tx: f.tx, ty: f.ty, z0, z1, apex, derived };
     if (kind === 'shot') {
       const ls = sim.lastShot || {}, op = ls.open != null ? Math.round(ls.open * 100) : Math.round(Math.max(0, Math.min(1, ((ls.d1 || 0) - 1.5) / 4.5)) * 100);
       const blockedBy = f.blocked && ls.byI != null ? ls.byI : -1;
@@ -150,7 +152,7 @@ export class Recorder {
       const sh = P[from], hgt = sh && sh.r ? sh.r.hgt / 12 : 6.5; fl.z0 = hgt * 1.15; fl.z1 = 10; fl.apex = Math.round(arcApex(fl.z0, 10, 15, 45) * 100) / 100;
       fl.derived = true;
     }
-    if (kind !== 'loose' && kind !== 'shot' && kind !== 'ft') this.passAt.push({ i: from, t });
+    if ((kind !== 'loose' || f.pass != null) && kind !== 'shot' && kind !== 'ft') this.passAt.push({ i: from, t }); // a picked-off pass is still thrown
     this.flights.push(fl); this.cur = fl;
     this.ev({ t, k: 'release', i: from, j: to, flight: id });
     if (kind === 'loose' && f.by >= 0) this.ev({ t, k: 'steal', i: f.by, j: from, flight: id, note: String(f.label || '') });
@@ -248,6 +250,11 @@ const MOVING = new Set(['idle', 'stance', 'jog', 'run', 'sprint', 'slide', 'back
 function arcApex(z0: number, z1: number, d: number, entry: number): number {
   const T = Math.tan(entry * Math.PI / 180), H = z1 - z0, b = -(H + T * d) / (d * d), a = -T - 2 * b * d; // z = z0 + a x + b x^2
   if (b >= 0) return Math.max(z0, z1); const x = -a / (2 * b); return x <= 0 ? Math.max(z0, z1) : z0 + a * x + b * x * x;
+}
+/** The apex of a flight from z0 to z1 lasting T seconds under gravity (32.2 ft/s²); the higher end when it must be thrown down. */
+function apexUnderG(z0: number, z1: number, T: number): number {
+  const C = T * Math.sqrt(32.2 / 2), lo = Math.max(z0, z1); if (Math.sqrt(lo - Math.min(z0, z1)) >= C) return lo;
+  let a = lo, b = lo + 40; for (let k = 0; k < 40; k++) { const m = (a + b) / 2; if (Math.sqrt(m - z0) + Math.sqrt(m - z1) > C) b = m; else a = m; } return a;
 }
 function r2(v: number) { return Math.round((v || 0) * 100) / 100; }
 function segDist(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {

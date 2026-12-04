@@ -93,12 +93,12 @@ Sim.prototype.pumpFake = function (G, p) {
 // drawing agree). Real numbers: release a bit above the head; 45 degrees into the rim is ideal (Noah), flat shots clank the front.
 Sim.prototype.flight2 = function (f, p, s, dunk) {
   var r = p.r, hgt = (r.hgt || 79) / 12, d = Math.max(1, s.dist), V = E.V2, P = 1 - s.open;
-  var z0 = dunk ? 10.3 : s.type === 'rim' ? hgt + 1.8 : hgt * 1.2 + 0.4, entry;
+  var z0 = dunk ? 10.8 /* put down through the rim from above it: a dunk never rises */ : s.type === 'rim' ? hgt + 1.8 : hgt * 1.2 + 0.4, entry;
   if (dunk) entry = 80;
   else if (s.type === 'rim') entry = 55 + (this.rand() - 0.5) * 6;
   else if (s.type === 'short') entry = (p.driving || p.dribbled ? 54 : 48) + (this.rand() - 0.5) * 6; // a floater goes up high over the help
   else { var sk = s.type === 'three' ? r.three : r.mid; entry = clamp(V.ENTRY + (sk - 80) * 0.12 - (p.dribbled ? 1.5 : 0) - P * 5 - Math.max(0, d - 25) * 0.6 + (this.rand() - 0.5) * 5, 36, 52); } // a hand in his face or a deep one flattens it
-  var apex = arcApex(z0, 10, d, entry), dur = dunk ? 0.22 : Math.sqrt(2 * Math.max(0.05, apex - z0) / G32) + Math.sqrt(2 * Math.max(0.05, apex - 10) / G32);
+  var apex = dunk ? z0 : arcApex(z0, 10, d, entry), dur = dunk ? 0.22 : Math.sqrt(2 * Math.max(0.05, apex - z0) / G32) + Math.sqrt(2 * Math.max(0.05, apex - 10) / G32);
   f.z0 = Math.round(z0 * 100) / 100; f.apex = Math.round(apex * 100) / 100; f.entry = Math.round(entry * 10) / 10; f.dur = Math.max(0.2, dur); f.g0 = this.relG0 != null ? this.relG0 : this.t; this.relG0 = null;
   f.result = this.rimResult(f, s, entry);
   (this.st.arc = this.st.arc || []).push([s.type, f.apex, Math.round(f.dur * 100) / 100, f.entry]);
@@ -278,4 +278,4 @@ Sim.prototype.ghost = function (S) {
 };
 
 // what the V2 upgrades add to the public objects (tests/lib/fingerprint.js leaves them out when it compares with Classic V1)
-E.V2_API = { E: ['REAL', 'V2'], Sim: ['releaseTime', 'gather', 'updGather', 'flight2', 'rimResult', 'missLanding', 'orbK', 'foulZone', 'puRoom', 'floater', 'chainOut', 'chainStart', 'updTrans', 'endTrans', 'updDefTrans', 'transRead', 'ghost', 'handLag', 'projDist', 'pumpFake', 'cutThrough'] };
+E.V2_API = { E: ['REAL', 'V2'], Sim: ['releaseTime', 'gather', 'updGather', 'flight2', 'rimResult', 'missLanding', 'orbK', 'foulZone', 'puRoom', 'floater', 'chainOut', 'chainStart', 'updTrans', 'endTrans', 'updDefTrans', 'transRead', 'ghost', 'handLag', 'projDist', 'pumpFake', 'cutThrough', 'laneBody', 'passRoute'] };

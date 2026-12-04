@@ -372,7 +372,7 @@ Sim.prototype.advance = function (dt) { // the inbound: in to the ball handler, 
   var o = this.o, off = this.offTeam, H = this.holder(), I = this.op(o.inb), hd = this.op(o.handler);
   if (!o.inbPassed) {
     if (this.t - o.t0 < 0.65) return;
-    o.inbPassed = true; o.safe = true; this.pass(I, hd); o.safe = false; o.passes = 0;
+    o.inbPassed = true; o.safe = true; this.pass(I, hd); o.safe = false; o.passes = 0; if (this.ball.fly) o.inbT1 = this.t + this.ball.fly.dur;
     var w = h2w(off, o.setup[I.slot][0], o.setup[I.slot][1]); I.tx = w.x; I.ty = w.y; I.sp = 0.9;
     this.ev(I.name + ' inbounds to ' + hd.name + '.', 'i'); return;
   }

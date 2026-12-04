@@ -138,6 +138,19 @@ With the switch on, a shot flight in the recording is engine-made (`derived: fal
 `shot.result` come from the engine, and `shot.gather` is when the shooting motion began. The shooter's `shoot` action runs
 from the gather (phase 0) through the release (phase 0.55) to the landing, so the body and the ball line up.
 
+## Passes past bodies (Dec 4 2026)
+
+`passRoute` (passing.ts) picks how each V2 pass travels and puts it on the flight (`style`, and for a lob `pz0`, `pz1`, `pap`): a
+body in its line (`laneBody`, judged now and where everyone will be as it arrives) means a lob over a man in the middle of the
+lane, fronting the catcher or between the ball and a rim catch, an overhead over the passer's own man, or a bounce under him on a
+short pass. A lob is released and caught over the head and timed as real flight under 32.2 ft/s². An open lane takes a chest pass.
+A man glued in the line, right on the passer or the catcher, adds `E.V2.BODY` to `passRisk` (nothing gets past him), and if the
+pass is picked off he is the one who gets it. The recorder takes the route as the flight kind and caps every derived pass arc
+to real gravity; the court raises the hands for passes and catches over the head (`Body.hi`, `Body.hic`). A dunk is put down
+through the rim and never rises. The inbound catcher's man plays goal side (the inbound cannot be stolen), and the catcher's man
+steps round the line of a pass in the air to his man. Measured with tests/courtmotion.js at 320 trips: V2 balls through a body
+went from 1.21 frames a trip to 0.24. What is left is very short passes in a crowd, where the drawn hands reach a man in contact.
+
 ## Bookkeeping
 
 Every name the V2 engine adds to `E`, `C` or `Sim.prototype` is listed in `E.V2_API`; `tests/lib/fingerprint.js` skips them

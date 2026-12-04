@@ -29,7 +29,7 @@ Sim.prototype.updFT = function (dt) {
       this.ev(S.name + ' misses the last one on purpose. Live ball!', 'miss');
       this.ftSeq = null; this.lastShot.ftm = F.made; this.lastShot.tank = true;
       var ang = Math.PI / 2 + (this.rand() - 0.5) * 2.2, rr = 3 + this.rand() * 4;
-      b.h = -1; b.reb = { at: this.t + 0.6, t0: this.t, fx: hp.x, fy: hp.y, x: clamp(hp.x + Math.cos(ang) * rr, 2, 48), y: hp.y + Math.sin(ang) * rr * (off === 0 ? -1 : 1), z0: 10 };
+      b.h = -1; b.reb = { at: this.t + 0.6, t0: this.t, fx: hp.x, fy: hp.y, x: clamp(hp.x + Math.cos(ang) * rr, 2, 48), y: hp.y + Math.sin(ang) * rr * (off === 0 ? -1 : 1), z0: 10 }; b.x = hp.x; b.y = hp.y; b.z = 10; // off the rim from the rim (not from where the ball was a step ago)
       this.lateOreb = true; this.o.sel = F.lead - F.made >= 3 ? 'three' : 'bal'; this.o.nCrash = 4; for (var c = 0; c < 5; c++) this.o.crash[c] = this.op(c) !== S;
       var R = b.reb; this.P.forEach(function (q) { if (q !== S) { q.tx = q.tx + (R.x - q.tx) * 0.6; q.ty = q.ty + (R.y - q.ty) * 0.6; q.sp = 1; } });
       return;
