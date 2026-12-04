@@ -11,6 +11,7 @@ import { C } from '@sl/coach';
 import { B } from '@sl/board';
 import { playerLine } from './cards';
 import { isV2 } from './v2';
+import { S } from './state';
 import { clk } from './quarter';
 
 // ---------- home ----------
@@ -30,7 +31,8 @@ VIEWS.home = function (sc) {
       h('.menu', tile('board', 'Learn', nDone >= total ? 'All ' + total + ' done' : nDone + ' of ' + total + ' lessons', function () { go('learn'); }, h('span.pbar', h('i', { style: 'width:' + Math.round(nDone / total * 100) + '%' }))),
         tile('hoop', 'Quick game', 'vs computer', quick),
         tile('people', 'Friend', liveNow ? '4th quarter live' : yourMove ? 'Your move' : turns.length ? turns.length + ' game' + (turns.length === 1 ? '' : 's') : 'Turn-based', function () { go('friend'); }, yourMove ? h('span.dot', { text: yourMove }) : null)),
-      h('.icons', btn(nGoing ? 'Games · ' + nGoing : 'Games', function () { go('games'); }, '.plain.sm'), btn('How it works', howSheet, '.plain.sm'), btn('Players', poolSheet, '.plain.sm'), btn(ls('sideline.sound', true) ? 'Sound on' : 'Sound off', function () { lsSet('sideline.sound', !ls('sideline.sound', true)); render(); }, '.plain.sm'))));
+      h('.icons', btn(nGoing ? 'Games · ' + nGoing : 'Games', function () { go('games'); }, '.plain.sm'), canInstall() ? btn('Install', install, '.plain.sm') : null, btn('How it works', howSheet, '.plain.sm'), btn('Players', poolSheet, '.plain.sm'), btn(ls('sideline.sound', true) ? 'Sound on' : 'Sound off', function () { lsSet('sideline.sound', !ls('sideline.sound', true)); render(); }, '.plain.sm'))));
+  if (ls('sl2.news', '') === 'v2') { lsSet('sl2.news', ''); setTimeout(function () { if (S.V === 'home') newsSheet(); }, 500); } // once, for a phone that played the old version
   var wm = title.querySelector('.wm'), fitWm = function () { if (!wm.isConnected) return; wm.style.fontSize = ''; var fs = parseFloat(getComputedStyle(wm).fontSize), probe = h('span', { text: 'Sideline', style: 'font:inherit;font-stretch:inherit;text-transform:uppercase;white-space:nowrap;position:absolute;visibility:hidden' }); wm.appendChild(probe); var tw = probe.offsetWidth; probe.remove(); var room = wm.clientWidth - 28; if (tw > room) wm.style.fontSize = Math.floor(fs * room / tw) + 'px'; }; fitWm(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitWm);
   setTimeout(function () { var box = title.querySelector('.court'), w = box.clientWidth || 360, depth = Math.max(30, Math.min(92, (box.clientHeight || 400) / (w / 53) - 2.5)); var L = ['hpnr', 'pin', 'back', 'dho'].map(function (id) { return C.PLAYS.filter(function (p) { return p.id === id; })[0]; });
     B.inkOn(cv, L[0], w, { depth: depth, noName: true }, 620, L); }, 30); // the wordmark is already up top, so the floor stays clean under the menu
@@ -60,3 +62,24 @@ export function poolSheet() {
   sheet(h('h2', { text: 'The player pool' }), h('p.muted.small', { text: BB.players.length + ' players. Nine ratings and up to two traits each. Tap one for his card.' }),
     h('div', by.map(function (p) { return playerLine(p); })), h('div', { style: 'margin-top:14px' }, btn('Close', function () { closeSheet(); })));
 }
+
+// ---------- once, for someone who played the old version: what changed, and that the old saves were cleared ----------
+export function newsSheet() {
+  sheet(h('h2', { text: 'Sideline V2 is here' }),
+    h('p', { text: 'A new court, a smarter engine, and a new way to finish a game: Possessions + 4th quarter, with a game plan, a running clock and timeouts.' }),
+    h('p', { text: 'It is a fresh start: games and plays from the old version were cleared. Your lessons done and settings are kept.' }),
+    h('.row', { style: 'margin-top:14px' }, btn('Learn the 4th', function () { closeSheet(true); tut.start('q4'); }), btn('Got it', function () { closeSheet(); }, '.go')));
+}
+// ---------- Add to Home Screen: Chrome's own prompt when it offers one, the steps on an iPhone's Safari ----------
+function standalone() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || (navigator as any).standalone === true; }
+function iosSafari() { var ua = navigator.userAgent; return (/iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|GSA\//.test(ua); }
+export function canInstall() { return !standalone() && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) && (!!window.sidelineInstall || iosSafari()); }
+export function install() {
+  var ev = window.sidelineInstall;
+  if (ev) { window.sidelineInstall = null; try { ev.prompt(); (ev.userChoice || Promise.resolve()).then(function () { if (S.V === 'home') render(); }); } catch (e) { render(); } return; }
+  sheet(h('h2', { text: 'Add Sideline to your Home Screen' }),
+    h('p', { text: 'It opens full screen like an app, and lessons and games against the computer work with no signal.' }),
+    h('p', { text: '1. Tap the Share button in Safari (the square with an arrow).' }), h('p', { text: '2. Scroll down and tap Add to Home Screen.' }), h('p', { text: '3. Tap Add.' }),
+    h('div', { style: 'margin-top:14px' }, btn('Got it', function () { closeSheet(); })));
+}
+window.addEventListener('appinstalled', function () { window.sidelineInstall = null; if (S.V === 'home') render(); });
