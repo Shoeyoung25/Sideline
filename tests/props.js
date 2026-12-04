@@ -10,7 +10,7 @@
 //   7. The court is symmetric: mirror every player left to right and a shot is worth the same.
 // Probes run with the random stream stubbed and every position put back, so the trips play on exactly as they would have
 // (checked at the end: the same seeds with and without probes score the same).
-// REPORT-ONLY for now (tests/lib/bank.js): exits 0 unless --strict.
+// Report-only except checks marked gate (1, 1b and 2 since the contest rules; 4 since the passing vision PR); --strict makes every miss fail.
 // node tests/props.js [trips per seed] [--strict]
 const B = require('./lib/bank.js'), { E, dist, seg } = B;
 const N = +process.argv.find((a, i) => i > 1 && /^\d+$/.test(a)) || 1000, SEEDS = [99, 7, 123], EPS = 1e-9, t0 = Date.now();
@@ -78,15 +78,15 @@ for (const s of SEEDS) B.sweep({ n: N, seed: s }, W);
 const pts = (w) => { let p = 0; B.sweep({ n: 150, seed: 5 }, w.concat([{ end(sim) { p += sim.score[0] + sim.score[1]; } }])); return p; };
 const quiet = pts([]) === pts(W);
 
-const r = (k, label, hi) => { const c = tk(k); return B.rate(label, c.hits, c.n, 0, hi, { ex: c.ex }); };
+const r = (k, label, hi, gate) => { const c = tk(k); return B.rate(label, c.hits, c.n, 0, hi, { ex: c.ex, gate: !!gate }); };
 // 3. waiting: the value of waiting does not exist as one function yet (the old clock bars are spread through decide and live)
 const wFn = typeof E.Sim.prototype.waitValue === 'function' ? 'waitValue' : null;
 const checks = [
-  r('closerPm', '1. Nearest defender 1.5 ft closer: make chance goes UP', 0),
-  r('closerEv', '1b. Nearest defender 1.5 ft closer: shot value (with fouls) goes UP', 0.01),
-  r('betterPm', '2. Shooter +5 on every shooting rating: make chance goes DOWN', 0),
+  r('closerPm', '1. Nearest defender 1.5 ft closer: make chance goes UP', 0, true), // gates since the contest rules (ai/contest.ts, Dec 4 2026)
+  r('closerEv', '1b. Nearest defender 1.5 ft closer: shot value (with fouls) goes UP', 0.01, true),
+  r('betterPm', '2. Shooter +5 on every shooting rating: make chance goes DOWN', 0, true),
   B.value('3. Less clock raises the value of waiting' + (wFn ? '' : ' (pending: no value-of-waiting function yet)'), 0, wFn ? 1 : 0, 0, 0, { min: 1 }),
-  r('laneRisk', '4. A defender steps into the middle of the pass line: risk goes DOWN', 0),
+  r('laneRisk', '4. A defender steps into the middle of the pass line: risk goes DOWN', 0.0005, true), // gate since the passing vision PR (was .045): every body in the line counts (ai/vision.ts laneBodies)
   r('catchCloser', '5. Catcher\'s nearest man 1.5 ft closer: catch value goes UP', 0.01),
   r('pureShot', '6. Judging a shot draws a random number, moves someone, or changes', 0),
   r('purePass', '6b. Judging a pass or a catch draws a random number, moves someone, or changes', 0),

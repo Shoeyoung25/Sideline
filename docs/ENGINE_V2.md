@@ -196,3 +196,53 @@ this file name the old files; this is where each part went.
 
 Unchanged: `core.ts`, `sim.ts` (the Sim and the start of a trip), `movement.ts`, `freethrows.ts`, `calls.ts`, `frame.ts`, `api.ts`
 (now also `E.V2_API`).
+
+## Passing vision as rules (Dec 4 2026, restructure wave 2, first PR)
+
+`src/engine/ai/vision.ts` now judges every defender in the line of a pass, not only the squarest one (`laneBodies`, one entry a
+defender; `laneBody` is the squarest of them):
+
+- **Risk.** Each glued body (right on the passer or the catcher) adds its own `E.V2.BODY` term and the pass takes the largest, so a
+  man stepping into the middle of the lane can never hide the one fronting the catcher. Before, the squarest body stood in for all
+  of them, and 4.5% of the time a defender stepping into the line made the pass look safer (tests/props.js property 4, now a gate).
+  `E.V2.BODY` went from 0.25 to 0.12: a pass now meets every glued man, so each counts for less; this is the one knob the PR uses.
+- **Route.** One rule for every body: a man in the middle of the lane or fronting the catcher is thrown over (a lob, 12+ ft); near the
+  rim any body in the line means a lob from 15+ ft; the passer's own man alone means an overhead or a bounce. The tallest body sets
+  the lob's height. Before, a fronted big at the rim got a line drive 26% of the time (12-14 ft entries, and entries where the
+  passer's own man was squarer than the fronter); now 7% (tests/scenarios.js 11b, now a gate with 11).
+- **Recorder.** A pass caught and thrown on in the same engine step is recorded as a catch and a throw by the catcher. Before, the
+  next flight was drawn from the old passer's hands, an 18 ft jump (courtmotion seed 345).
+
+Measured on the 9 band seeds (tests/equiv.js, 2000 possessions a seed) against main before the change: every measure within its
+tolerance (points per possession 1.172 to 1.177, rim FG .624 to .624, 3P% .358 to .378, ORB% .284 to .267). Fingerprint and
+equivalence baselines re-saved. Left over: a pointer man (`jumper`) who leaves his catcher to stand in the lane stops counting
+as a jumper (rare, property 4 allows 0.05%).
+
+## Contest rules: a closer man never makes a shot easier (Dec 4 2026)
+
+The edge-case bank found that moving the nearest defender 1.5 ft closer raised the make chance in 6.1% of moments, and the shot's
+value (with free throws) in 7.0%. Three causes, each replaced by one general rule (V2 only; Classic V1 is unchanged):
+
+| Cause | Rule now | Where |
+| --- | --- | --- |
+| The closeout projection let a man already inside his closeout stop step back out to it before the release (also why a quicker release looked more contested) | Nobody backs off a rising shooter: the distance that counts is the closest he comes on his route to his spot, never closer than the ground he can cover in time allows | `projDist`, `ai/contest.ts` |
+| The wide-open cost (`OPEN0`, 4 points) faded faster than the hand's cost grew, and skill and Deadeye discounted it | Wide open is a floor: a jumper pays the larger of the open cost and the hand. Skill and Deadeye discount only the hand | `jumperCost`, `ai/contest.ts` |
+| Flat badge bonuses switched on at a distance (Mismatch under 5 ft, Giant Slayer and Post spin under 4 ft, strength under 3.2 ft, Limitless and Physical under 3.6 ft), and Challenger and Ace followed whichever man had the most pressure | Each man's contest is priced on its own with his badges and the shooter's counters against him (shares of that man's cost, `E.V2.CTR`); the shot pays the most expensive. Counters on one jumper contest stack the usual way there and stay out of the shot's other badge pile. A floor pressure (denier, known action, switch, must-have three) is priced with the shooter's best counter, so it only adds | `jumperCost`, `rimCounters` |
+
+Free throws on a jumper now come with the hand (`jumperContact`): none on a look no tighter than open, the zone's full rate
+(`FOUL_MID`, `FOUL_THREE`, `FOUL_SHORT`) from pressure `FT_P` (about 2.5 ft). The rate never rises faster than the contest takes
+points away, so contact never makes a closer man worth having (a floater, hurt least by a hand, ramps slowest). The rim keeps its
+contact model.
+
+**A man the lob went over is behind the catcher** for `OVER_T` (0.6 s) after the catch: he counts like a man on the wrong side, so
+he cannot block the finish, but he still fouls it from behind (rim free throws use his contact as before). After passing vision made
+lobs over fronters common, 1,745 of about 6,000 rim tries per sweep came off one, with the fronter still scored as a full contest.
+
+Calibration after merging passing vision (#63): `CK` 1.7 to 1.74 holds the contest gap (gap3 .063, about the 7.6 points of the
+cost term), and `B3` .12 to .125 holds corner share and 3PA share with mid-range share above its floor.
+
+`tests/props.js` checks 1 (make chance), 1b (shot value, 1% allowed) and 2 (a better shooter) now fail the build: 0 of 9,433,
+0.1% and 0 of 12,766 moments. On the 9 band seeds (2,000 trips each, against main at ead5b0c): rim FG% .624 to .669 (the moved
+measure in `tests/equiv.js`), rim share .398 to about .41, 3PA share .383 to .388, 3P% .378 to .368, free throws per FGA .245 to
+.238, mid-range share .219 to .208, corner share .427 to .439, points per possession 1.177 to 1.204. Every engine2 band holds on
+the 9-seed average and on `tests/engine2.js`'s own seeds.

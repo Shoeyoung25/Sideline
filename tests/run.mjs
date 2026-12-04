@@ -34,7 +34,7 @@ const SLOW = [
   ['browser: saved games', web('tests/games.js')], ['browser: lessons', web('tests/learn.js')], ['browser: motion', web('tests/motion.js')],
   ['browser: native', web('tests/native.js')], ['browser: defense court', web('tests/defcourt.js')], ['browser: editor', web('tests/editor.js')],
   ['browser: visual', web('tests/visual.js')], ['browser: V2 court', web('tests/court.js')], ['browser: V2 court labels', web('tests/courtlabels.js')], ['browser: accessibility', web('tests/a11y.js')], ['browser: 4th quarter', web('tests/q4browser.js')], ['slow-mo replay, 400 possessions', node('tests/replay.js', '400')], ['V2 court motion, 320 possessions', node('tests/courtmotion.js', '320')], ['browser: V2 engine', web('tests/engine2web.js')],
-  ['edge cases (report only)', node('tests/scenarios.js')], ['engine properties (report only)', node('tests/props.js')], ['oddity scan (report only)', node('tests/oddities.js')]
+  ['edge cases (gates: 11, 11b)', node('tests/scenarios.js')], ['engine properties (gate: 4)', node('tests/props.js')], ['oddity scan (report only)', node('tests/oddities.js')]
 ];
 let failed = [];
 for (const [name, [cmd, args]] of all ? QUICK.concat(SLOW) : QUICK) {

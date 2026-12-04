@@ -70,7 +70,9 @@ export class Recorder {
     const b = sim.ball, P = sim.P;
     // the ball: a new flight, or the end of one
     if (b.fly !== this.fly) {
-      if (this.cur) this.land(sim, t);
+      const of = this.fly, caught = !!(of && of.type === 'pass' && b.fly && b.h < 0 && sim.t >= of.t0 + of.dur - 1e-9);
+      if (caught) this.holder = of.to; // the pass was caught and thrown on in the same step: the catcher holds it, then throws (seed 345 drew the next pass from the old passer, an 18 ft jump)
+      if (this.cur) this.land(sim, t, caught);
       this.fly = b.fly;
       if (b.fly) this.launch(sim, t, b.fly);
     }
@@ -166,11 +168,11 @@ export class Recorder {
     return u < 0.42 ? 'front-rim' : u < 0.78 ? 'back-rim' : 'side-rim';
   }
 
-  private land(sim: Sim, t: number) {
+  private land(sim: Sim, t: number, caught = false) {
     const fl = this.cur!, f = this.fly;
     fl.t1 = t; fl.tx = f.tx; fl.ty = f.ty;
     if (fl.kind === 'shot' || fl.kind === 'ft') this.ev({ t, k: fl.shot && fl.shot.result === 'blocked' ? 'block' : 'rim', i: fl.from, j: fl.shot ? fl.shot.blockedBy : -1, flight: fl.id, note: fl.shot ? fl.shot.result : '', derived: true });
-    else if (fl.kind !== 'loose' && sim.ball.h === fl.to) { this.ev({ t, k: 'catch', i: fl.to, j: fl.from, flight: fl.id }); this.catchAt.push({ i: fl.to, t }); }
+    else if (fl.kind !== 'loose' && (caught || sim.ball.h === fl.to)) { this.ev({ t, k: 'catch', i: fl.to, j: fl.from, flight: fl.id }); this.catchAt.push({ i: fl.to, t }); }
     this.cur = null;
   }
 

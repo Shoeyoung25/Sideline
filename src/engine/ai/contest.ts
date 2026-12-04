@@ -1,7 +1,7 @@
 // @ts-nocheck
 /* CONTESTING: where a defender's hand really is at release, how far a closeout gets, the pump fake (split from the engine files by topic, Dec 4 2026; code unchanged). */
 import { E, clamp, dist, pd, unit } from '../core';
-import { Sim } from '../sim';
+import { Sim, bg } from '../sim';
 
 // CONTESTS. A defender's hand follows his body: what bothers the shot at release is where he was a beat before it (HAND, about
 // 0.2 s on a jumper), not where his feet land as the ball leaves. A man who has been in the shooter's face through the gather contests
@@ -18,10 +18,67 @@ Sim.prototype.handLag = function (G, lag) {
 Sim.prototype.projDist = function (q, p, tRel) {
   var avail = tRel - E.V2.HAND - 0.08 - Math.max(0, q.stun) * 0.8 - Math.max(0, (q.reactUntil || 0) - this.t); // 0.08: he has to get going
   var dd = pd(q, p); if (avail <= 0) return dd;
-  var gx = q.tx - q.x, gy = q.ty - q.y, gl = Math.sqrt(gx * gx + gy * gy); if (gl < 0.3) return dd;
-  var v = (10 + q.r.spd / 99 * 6) * 0.97; if (q.cgo) v = Math.max(v, (E.V2.CLV0 + q.r.spd / 99 * E.V2.CLVK) * 0.97); /* he sees the sprint coming */ var m = Math.min(gl, v * avail), nx = q.x + gx / gl * m, ny = q.y + gy / gl * m;
-  return dist(nx, ny, p.x, p.y);
+  var gx = q.tx - q.x, gy = q.ty - q.y, gl = Math.sqrt(gx * gx + gy * gy); if (gl < 1e-6) return dd;
+  var v = (10 + q.r.spd / 99 * 6) * 0.97; if (q.cgo) v = Math.max(v, (E.V2.CLV0 + q.r.spd / 99 * E.V2.CLVK) * 0.97); /* he sees the sprint coming */
+  // Nobody backs off a man rising to shoot. The distance that counts is the closest he comes on his way to his spot (never farther
+  // than he stands now), but no closer than the ground he can cover before the release allows. Both parts only shrink as he gets
+  // closer or the release gets slower, so a closer man, or a slower release, never makes the look more open (edge bank, tests/props.js).
+  var ux = gx / gl, uy = gy / gl, a = clamp((p.x - q.x) * ux + (p.y - q.y) * uy, 0, gl);
+  return Math.max(dd - v * avail, dist(q.x + ux * a, q.y + uy * a, p.x, p.y));
 };
+
+// PRICING A CONTEST (V2). Every defender's contest is priced on its own: his pressure, his badges (Challenger, Ace) and the shooter's
+// counters against him (Mismatch, size). The shot pays the most expensive one, and never less than a wide-open look costs (OPEN0).
+// Each man's price only grows as he closes, so the maximum does too: a closer defender never makes a shot easier. Shooting skill
+// and Deadeye beat a hand, not the open floor, so they discount only the hand.
+export function handCost(P, type) { return (Math.pow(P, 1.2) * E.CONTEST + E.SMOT * clamp((P - 0.7) / 0.3, 0, 1)) * (type === 'short' ? 0.6 : 1) * (type === 'three' ? E.V2.CK : 1); }
+export function jumperCost(sim, p, defs, prK, Pd, type, add) {
+  var r = p.r, B = E.V2.CTR, skr = type === 'three' ? r.three : type === 'mid' ? r.mid : (r.mid + r.ins) / 2;
+  var sks = p.dribbled ? clamp((skr * 0.6 + r.hnd * 0.4 - 78) / 50, 0, 0.35) : clamp((skr - 80) / 80, 0, 0.15), ded = bg(p, 'ded'), aced = sim.aceOf === p.i;
+  // one man's contest at pressure P: the hand (less the shooter's skill), less his counters, plus the man's own badges. Counters on one
+  // contest stack the way badges do (the best in full, the next for half, the next a quarter).
+  function price(P, q) {
+    var f = clamp((E.SKFADE - P) / 0.35, 0, 1), h = handCost(P, type) * (1 - f * sks);
+    var off = [['ded', p, 0.14 * f * ded], ['mini', p, q.r.hgt - r.hgt >= 3 ? B.mini * bg(p, 'mini') : 0], ['mis', p, Math.abs(q.r.size - r.size) >= 0.8 ? B.mis * bg(p, 'mis') : 0]];
+    var dfn = [['cha', q, 0.25 * bg(q, 'cha')], ['ace', q, aced ? B.ace * bg(q, 'ace') : 0]], So = stack(off), Sd = stack(dfn);
+    return { c: h * (1 - So) * (1 + Sd), h: h, off: off, dfn: dfn, So: So, Sd: Sd };
+  }
+  var best = null, gen = null, k, x;
+  for (k = 0; k < 5; k++) {
+    if (prK[k] > 0) { x = price(prK[k], defs[k]); if (!best || x.c > best.c) best = x; }
+    if (Pd > 0) { x = price(Pd, defs[k]); if (!gen || x.c < gen.c) gen = x; } // pressure the floor adds on top of the men (a denier, a known action, a switch, a must-have three): priced with his best counter, so it can only add
+  }
+  var w = best && (!gen || best.c >= gen.c) ? best : gen, hand = w ? w.c : 0, c = Math.max(-E.V2.OPEN0, hand);
+  if (w && hand > -E.V2.OPEN0) { // which badges mattered, for the game to show (priced here, so the shot's own badge pile leaves them out)
+    var so = w.h * w.So * (1 + w.Sd), sd = w.h * (1 - w.So) * w.Sd, to = 0, td = 0;
+    w.off.forEach(function (e) { to += e[2]; }); w.dfn.forEach(function (e) { td += e[2]; });
+    w.off.forEach(function (e) { if (e[2] > 0) add(e[1], e[0], so * e[2] / to, true); }); w.dfn.forEach(function (e) { if (e[2] > 0) add(e[1], e[0], sd * e[2] / td, true); });
+  }
+  return { c: c, hand: hand };
+}
+function stack(L) { var v = L.map(function (e) { return e[2]; }).sort(function (a, b) { return b - a; }), s = 0, w = 1; for (var i = 0; i < v.length; i++) { s += v[i] * w; w *= 0.5; } return Math.min(0.9, s); }
+// A jumper's free throws come with the hand: none on a look that costs no more than an open one, the zone's full rate F (FOUL_MID,
+// FOUL_THREE, FOUL_SHORT) from a tight one (pressure FT_P, about 2.5 ft). The rate never climbs faster than the contest takes points
+// away, so the contact a closer man brings never makes the try worth more than it was (a floater, hurt least by a hand, ramps slowest).
+export function jumperContact(hand, type, F, ftv, pm, pts) {
+  var o = -E.V2.OPEN0, span = Math.max(handCost(E.V2.FT_P, type) - o, F * (ftv - pm * pts) / (pts * Math.max(0.05, 1 - F)));
+  return F * clamp((hand - o) / Math.max(1e-6, span), 0, 1);
+}
+// At the rim the finisher's counters (Limitless, Physical, Giant Slayer, Post spin, size, strength) take a share of the first man's
+// contest at any distance, and Wall and Ace add to it. No counter switches on at a line on the floor.
+export function rimCounters(sim, p, n1, rc1, add) {
+  if (!n1 || rc1 <= 0) return rc1;
+  var r = p.r, B = E.V2.CTR, x, aced = sim.aceOf === p.i;
+  x = rc1 * 0.1 * bg(p, 'lmx'); rc1 -= x; add(p, 'lmx', x);
+  x = rc1 * B.phy * bg(p, 'phy'); rc1 -= x; add(p, 'phy', x);
+  if (n1.r.hgt - r.hgt >= 4) { x = rc1 * B.gia * bg(p, 'gia'); rc1 -= x; add(p, 'gia', x); }
+  if (p.dribbled) { x = rc1 * B.pos * bg(p, 'pos'); rc1 -= x; add(p, 'pos', x); }
+  if (Math.abs(n1.r.size - r.size) >= 0.8) { x = rc1 * B.mis * bg(p, 'mis'); rc1 -= x; add(p, 'mis', x); }
+  rc1 *= 1 - clamp((r.str - n1.r.str) * B.str, -0.2, 0.2); // a stronger finisher goes through the contact
+  x = rc1 * B.wal * bg(n1, 'wal'); rc1 += x; add(n1, 'wal', x);
+  if (aced) { x = rc1 * B.acer * bg(n1, 'ace'); rc1 += x; add(n1, 'ace', x); }
+  return rc1;
+}
 // the pump fake: a beat before he lets it go, a shooter who sees a man flying at him who will bother it far more than he thought
 // puts the ball down instead. A man flying at him at full speed cannot stop: he goes by, and the shooter gets the drive or a step-in.
 Sim.prototype.pumpFake = function (G, p) {

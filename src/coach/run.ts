@@ -6,7 +6,7 @@ import { C } from './core';
 // ---------- running a possession ----------
 // G: { teams: [[ids],[ids]], off, score, hist, hot, clutch }
 export function simOf(G, seed, opt) {
-  var sim = new E.Sim([G.teams[0].map(C.P), G.teams[1].map(C.P)], seed);
+  var sim = new E.Sim([G.teams[0].map(C.P), G.teams[1].map(C.P)], seed, G.rv == null ? undefined : !!G.rv); // the game's engine: V2, or a game begun on V1 plays on the frozen V1 copy
   sim.score = G.score.slice(); sim.hot = {}; if (G.hot) for (var k in G.hot) sim.hot[k] = G.hot[k];
   sim.clutch = !!G.clutch; sim.lastOwn = !!G.total && G.pos >= G.total - 2 && !C.v2.preQ4(G); if (opt && opt.sharp) sim.sharp = opt.sharp; sim.begin(G.off);
   if (G.rv != null) sim.rv = !!G.rv; if (sim.rv) { sim.chain = null; sim.use = C.v2.usage(G, G.off); } // the V2 engine switch for this game. Every trip starts with a half-court inbound (it cannot be stolen); only the live 4th quarter hands how the last trip ended to the next one (C.v2.q4Run), so fast breaks happen there only (Shuyang, Dec 3 2026)
