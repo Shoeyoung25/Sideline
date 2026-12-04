@@ -22,12 +22,13 @@ const QUICK = [
   ['slow-mo replay', node('tests/replay.js', '120')],
   ['V2 court motion', node('tests/courtmotion.js', '80')],
   ['live 4th quarter', node('tests/quarter.js', '60')],
+  ['V2 fingerprint', node('tests/v2print.js')],
   ['browser: games', web('tests/browser.js')],
   ['browser: beta bugs', web('tests/beta.js')],
   ['browser: fuzz', web('tests/fuzz.js')]
 ];
 const SLOW = [
-  ['balance', node('tests/balance.js')], ['V2 engine', node('tests/engine2.js')], ['V2 open floor', node('tests/transition.js')], ['V2 cutters', node('tests/cutters.js')], ['V2 pull-ups', node('tests/pullups.js')], ['late game', node('tests/lategame.js')], ['realism', node('tests/realism.js')],
+  ['balance', node('tests/balance.js')], ['V2 equivalence', node('tests/equiv.js')], ['V2 engine', node('tests/engine2.js')], ['V2 open floor', node('tests/transition.js')], ['V2 cutters', node('tests/cutters.js')], ['V2 pull-ups', node('tests/pullups.js')], ['late game', node('tests/lategame.js')], ['realism', node('tests/realism.js')],
   ['memory', node('tests/memory.js')], ['pointers', node('tests/pointers.js')], ['shot call', node('tests/shotcall.js')],
   ['reads', node('tests/reads.js')], ['open man', node('tests/openman.js')], ['openness', node('tests/openness.js')],
   ['browser: saved games', web('tests/games.js')], ['browser: lessons', web('tests/learn.js')], ['browser: motion', web('tests/motion.js')],
