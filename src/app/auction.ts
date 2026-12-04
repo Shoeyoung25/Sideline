@@ -20,7 +20,7 @@ VIEWS.auction = function (sc, hud) {
   add(sc, h('.sec', h('h3', { text: 'On the block' }), h('div', C.aucOpen(A).map(function (pid) {
     var p = C.P(pid), b = bids[pid] || 0;
     function set(v) { v = Math.max(0, v); var t = {}; for (var q in bids) t[q] = bids[q]; t[pid] = v; if (!v) delete t[pid]; var err = C.aucCheck(A, S.ME, t); if (err && v > b) { ui.err = err; render(); return; } ui.err = ''; ui.bids = t; render(); }
-    return h('.box.lot', playerLine(p, { tail: h('.bid', h('button', { text: '−', 'aria-label': 'Lower bid on ' + p.name, onclick: function (e) { e.stopPropagation(); set(b - 1); } }), h('b' + (b ? '' : '.zero'), { text: '$' + b, 'aria-label': 'Bid $' + b }), h('button', { text: '+', 'aria-label': 'Raise bid on ' + p.name, onclick: function (e) { e.stopPropagation(); set(b + 1); } })) }), miniGrid(p));
+    return h('.box.lot', playerLine(p, { nested: true, tail: h('.bid', h('button', { text: '−', 'aria-label': 'Lower bid on ' + p.name, onclick: function (e) { e.stopPropagation(); set(b - 1); } }), h('b' + (b ? '' : '.zero'), { text: '$' + b, 'aria-label': 'Bid $' + b }), h('button', { text: '+', 'aria-label': 'Raise bid on ' + p.name, onclick: function (e) { e.stopPropagation(); set(b + 1); } })) }), miniGrid(p));
   }))));
   if (ui.err) add(sc, h('.banner', { text: ui.err }));
   foot(btn(n ? 'Lock in $' + sum : 'Bid nothing this round', function () { if (n) lockBids(); else confirmSheet('Bid nothing this round?', 'You keep all $' + A.cash[S.ME] + ' for the rounds still to come. The other coach can take these players cheap.', 'Bid nothing', function () { lockBids(); }, 'Go back'); }, '.go'));
