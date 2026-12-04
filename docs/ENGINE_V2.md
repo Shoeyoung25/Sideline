@@ -289,3 +289,45 @@ league table for now.
 result: win 1, tie 0.5, lose 0. A shot that cannot change the result is no option, and when nothing reaches a tie the trip plays
 for the most points. `need3Now()` is now read off that rule (down three or more: only a three) and replays the old behavior exactly;
 `must2Now()` and the coach's must3 stay orders.
+
+## The catch rule (Dec 4 2026, decision chooser, first PR)
+
+Three moments used to judge a catch with their own hand-set bars. Now they share one rule, `catchShot` in `src/engine/ai/decide.ts`:
+
+| Moment | Old bar | Now |
+| --- | --- | --- |
+| A catch inside a step (`live`) | 1.12, plus 0.12 early in the clock, plus 0.08 for a poor reader, at the rim 1.02; checked again every 0.12 s | one look per catch |
+| The man the kick-out found (`o.soc`) | 1.1 for a three (less late), a flat 0.8 for anything else | the same rule |
+| A catch at the end of a step (`o.caught`) | 1.02 at the rim, 1.1 outside (no read error) | the same rule |
+
+The rule asks whether the shot is worth more than the rest of the trip. On one side is what he believes the shot is worth. That is his make chance, plus half his shot habits, a read error and the catch rhythm. Away from the rim it also counts the coach's shot call, the floater habit for a short shot, and the cost of a hand in his face early in the clock. On the other side is `waitNow`: the measured value of waiting plus the coach's pace and the stale-trip term. That is the same bar `decide` uses.
+
+The one knob is `E.V2.RHY` (0.1), what a fresh catch's rhythm is worth. It fades to nothing over `E.V2.RHY_T` (1.1 s). Lowering the bar this way does the same as lowering the 0.2 offset for catches, since a single look has none of the best-of-many optimism that offset corrects. Driving floaters and short catches now share one floater habit (`floatHab`).
+
+What the measurements showed, on 6 seeds with 2,500 trips each:
+- Passing up a short catch off a kick-out went on to score 1.12 a trip, against 1.00 for taking it. The old flat 0.8 bar was taking a worse shot.
+- Taking an early catch-and-shoot three scored 1.35, against 1.33 for passing it up. That is about even, so the old early bar of 1.24 or more was stricter than points ask for.
+- Checking the old catch every 0.12 s let the read error decide: the best of many noisy looks always comes up high eventually. One look per catch removes that.
+- A catch at the rim is worth much more than its make chance says: those trips scored 1.88, against a believed 1.31, because of fouls and putbacks. Without the rhythm, rim catches passed up turned into dump-offs into a fronting defender, which edge case 11b counts.
+
+Bands on the 9 seeds (`tests/engine2.js` on each seed group, averaged), all inside, and every group inside on its own:
+
+| Measure | Before | After |
+| --- | --- | --- |
+| Three-point attempt share | .384 | .439 (NBA .43) |
+| Corner share of threes | .438 (.453 on 41/52/63, over its .45 ceiling) | .360 |
+| Three-point % | .374 | .363 |
+| Points per possession | 1.204 | 1.187 |
+| Mid-range share | .214 | .203 (floor .20) |
+| Free throws per FGA | .235 | .207 (floor .20) |
+| At the rim FG% | .655 | .651 |
+
+The value of waiting still matches play (`tests/wait.js`). In finer bins with 4,000 trips a seed it matches the table within noise down to 7 s.
+
+`tests/wait.js` used to report a spread of 0 when every pass-up in a band scored 0. That happens for the last band (7 to 3.6 s), which has about 30 pass-ups. A band with under 50 pass-ups now uses the spread of all pass-ups, which is the defense thread's fix, taken as it is.
+
+**A contest bug the new shot mix exposed (property 1).** At the rim, the finisher's counters only priced the first man's share of the contest (`rimCounters`). Those are his strength, a size or height mismatch, and the wall and ace badges. The help's share got none of them. So moving a help defender closer could make him the "first man" and swap which share got priced, which raised the make chance (.541 to .562 in the example the gate caught). Both shares are now priced, each against its own man, so who counts as first no longer changes what the contact costs. Rim FG% held (.651).
+
+`tests/pullups.js` now takes its IQ forcing check from the defense thread's version. That version compares each reader's chance to force a contested drawn shot, found by replaying the roll. The old version counted the rolls, and the best readers get about 5 a sweep.
+
+Bands to watch next: mid-range share (.203) and free throws per FGA (.207). Both are close to their floors.
