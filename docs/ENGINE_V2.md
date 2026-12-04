@@ -253,26 +253,27 @@ the 9-seed average and on `tests/engine2.js`'s own seeds.
 
 **The value of waiting (W).** When the man with the ball weighs his options in `decide` and passes them all up, the trip goes on.
 W is what those trips went on to score, by shot clock, measured from seeded V2 play and kept in `E.WAIT.TABLE`. In V2 `decide`
-acts when its best believed option clears W + `E.WAIT.K` (0.25), instead of the hand-set clock bars 1.24 / 1.07 / 0.99 / 0.88
-(V1 keeps those). K is the one knob: believed values carry habits, the coach's shot call and a read error, and he acts on the best
+acts when its best believed option clears W + `E.WAIT.K` (0.2), instead of the hand-set clock bars 1.24 / 1.07 / 0.99 / 0.88
+(Classic V1, frozen in `src/engine-v1`, keeps those). K is the one knob: believed values carry habits, the coach's shot call and a read error, and he acts on the best
 of several noisy looks, so a believed number runs above what the look really yields. The pace call and the stale-trip term
 (drives, failed tries, passes) are unchanged.
 
-| Shot clock | Old bar | W measured | New bar (W + 0.25) |
+| Shot clock | Old bar | W measured | New bar (W + 0.2) |
 | --- | --- | --- | --- |
-| 19.5 to 14.5 s | 1.24 | 1.05 | 1.30 |
-| 13 s | 1.24 | 0.91 | 1.16 |
-| 11 s | 1.07 | 0.64 | 0.89 |
-| 8.5 s | 0.99 | 0.46 | 0.71 |
-| 4 to 5.5 s | 0.88 | 0.40 to 0.42 | 0.65 to 0.67 |
+| 19.5 to 14.5 s | 1.24 | 1.05 | 1.25 |
+| 13 s | 1.24 | 0.91 | 1.11 |
+| 11 s | 1.07 | 0.64 | 0.84 |
+| 8.5 s | 0.99 | 0.46 | 0.66 |
+| 4 to 5.5 s | 0.88 | 0.40 to 0.42 | 0.60 to 0.62 |
 
 What it showed: early in the clock the old bar was W + 0.19, but late it was W + 0.4 or more, so a player with 8 s left passed
 up looks worth much more than what the trip went on to give (pass-ups from 10 to 7 s went on to score about 0.45 to 0.65 a trip,
-while acting at the same clock scored about 1.0). With one offset across the clock he is a little pickier early and acts sooner late in the clock.
-Choosing K: 0.2 matched the old early bar and played like main, but cut turnovers (0.139 to 0.130) and its V2 band run on seeds
-99/7/123 dipped rim FG% to .608; 0.25 is closest to main on every measure (9 seeds: points 1.172 to 1.183, turnovers 0.139 to 0.136,
-trips 0.09 s shorter, all inside seed noise) and keeps every band. Rim FG% sits near its .62 floor on main too (the 9-seed average is
-.626 on main and .622 here; one 3-seed group swings about ±.01 on any reshuffle), so it is the band to watch.
+while acting at the same clock scored about 1.0). With one offset across the clock the early bar stays where it was (1.25 against 1.24) and he acts sooner late in the clock.
+Choosing K: on the 9 seeds after the passing-vision and contest PRs (62, 63), K 0.2, 0.3 and 0.35 all play like main on every
+`tests/equiv.js` measure; 0.2 is closest (points 1.204 to 1.204, turnovers 0.138 to 0.140, trips 0.08 s shorter). Rim FG% drops about
+0.014 at every K (0.669 to 0.655, inside the noise and well inside the .62 floor). V2 bands on the three seed groups: all hold on
+99/7/123 and 11/22/33; corner share of threes reads .453 on 41/52/63 against its .45 ceiling (9-seed average .438, main .433), so
+corner share and the .20 mid-range floor (.215 here) are the bands to watch.
 
 The table was measured three times (the bar changes who passes up what), with the second round averaged in, and it matches play
 in every clock band. `tests/wait.js` (in `npm test -- --all`) re-measures it on the 9 seeds and fails when the table drifts from
