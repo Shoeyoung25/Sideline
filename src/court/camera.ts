@@ -38,6 +38,12 @@ export class Camera {
       const half = visDeep / 2, by = opts.ball.y; y = Math.max(TOP + half, Math.min(opts.depth + 0.5 - half, by + 2));
     }
     if (visWide > wide + 1) x = 0;
+    // a body past the fitted depth (a short, wide stage shows only ~30 ft): slide down far enough to keep him on screen,
+    // never so far that the ball leaves the top
+    if (opts.all && opts.all.length) {
+      const half = visDeep / 2; let far = -1e9; for (const p of opts.all) far = Math.max(far, p.y);
+      const want = far + 3.2 - half; if (want > y) y = Math.max(y, Math.min(want, opts.ball.y - 2 + half, 94 - half));
+    }
     if (opts.box && !opts.calm) { // the shot: shooter, contest and rim, a little closer
       const b = opts.box, bw = Math.max(16, b.x1 - b.x0 + 12), bh = Math.max(16, b.y1 - b.y0 + 12), z = Math.min(1.32, Math.max(1, Math.min(w / bw, h / bh) / base));
       s = base * z;

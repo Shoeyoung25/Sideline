@@ -12,6 +12,7 @@ import type { Joints } from './rig';
 import { drawBody } from './body';
 import { buildFloor, drawCheer, drawHoop } from './floor';
 import { LOOK } from './look';
+import { Keepout, place, touches } from './place';
 
 export interface CourtData { rec: Recording; frames?: string[]; log: [number, string, string][]; pts: number }
 export interface CourtMeta {
@@ -51,6 +52,15 @@ export function courtPlayer(host: HTMLElement, data: CourtData, meta: CourtMeta,
   let frameDt = 1 / 60, pendingStart = false, cheerT = -1, rimT = -1, shotsSeen = new Set<number>(), replaying: { done: Promise<any>; stop: () => void } | null = null;
   const L: any = {}, perf = { frames: 0, ms: 0, worst: 0, zoom: 1, render: 0 };
   const bodies: Body[] = Array.from({ length: 10 }, () => ({} as Body)), tmpBody = {} as Body;
+  // words never cover a player, the ball or the rim: every inked body part's screen box, the ball and the hoop, each frame
+  const parts: number[][] = Array.from({ length: 10 }, () => []), keep = new Keepout(), was: Record<string, { who: number; off: number[] } | null> = {};
+  const debug = !!(window as any).__courtDebug;
+  /** Put label `key` (about player `who`, w x h px) at the nearest clear spot to (ax, ay) + prefs; null when there is none. */
+  function spot(key: string, who: number, w: number, h: number, ax: number, ay: number, prefs: number[][]) {
+    const pv = was[key] && was[key]!.who === who ? was[key]!.off : null, p = place(keep, w, h, ax, ay, prefs, W, Hh, pv);
+    if (!p.clear) { was[key] = null; return null; }
+    was[key] = { who, off: [p.x - ax, p.y - ay] }; return p;
+  }
   // the end, said once per run: after the play (and its replay), or at once on Skip
   function finishOnce() { if (fired || destroyed) return; fired = true; if (cb.done) cb.done(); }
   let rimShot: ShotMark | null = null;
@@ -146,50 +156,67 @@ export function courtPlayer(host: HTMLElement, data: CourtData, meta: CourtMeta,
     const order = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].sort((a, b) => (bodies[a].z - bodies[b].z) || (a - b));
     let ballDone = false; const high = ball.z > RIM.z + 0.2;
     const labels: { i: number; x: number; y: number; size: number }[] = [];
+    for (const p of parts) p.length = 0;
     for (const i of order) {
       if (!ballDone && !high && ball.z < bodies[i].z + bodies[i].H * 0.5 && ball.holder < 0) { drawBall(g, ball, tt); ballDone = true; }
       const kit = (i < 5 ? 0 : 1) === mineTeam ? LOOK.mine : LOOK.theirs;
-      const lab = drawBody(g, cam, bodies[i], J[i], kit, meta.roster[i] && meta.roster[i].hair != null ? meta.roster[i].hair! : (i * 7 + 3) % 5);
+      const lab = drawBody(g, cam, bodies[i], J[i], kit, meta.roster[i] && meta.roster[i].hair != null ? meta.roster[i].hair! : (i * 7 + 3) % 5, parts[i]);
       labels.push({ i, x: lab.x, y: lab.y, size: lab.size });
       if (ball.holder === i && !high) { drawBall(g, ball, tt); ballDone = true; }
     }
     if (!ballDone) drawBall(high ? gh : g, ball, tt);
     drawHoop(L.hoop, cam, net, rattle, true);
-    for (const lb of labels) { const tx: Text = L.num[lb.i]; tx.x = lb.x; tx.y = lb.y; tx.scale.set(lb.size / 12); tx.visible = lb.size >= 7; } // one text texture each, scaled: no text re-render per frame
+    // what no word may cover: the bodies, the ball (and where it goes next), the hoop
+    keep.clear(); for (const p of parts) keep.addAll(p);
+    { const q = cam.project(ball.x, ball.y, ball.z); keep.addCircle(q.x, q.y, 0.39 * q.s * 1.15 + 1.6); }
+    if (!ended) for (let k = 1; k <= 3; k++) { const bt = M.ball(Math.min(dur, tt + k * 0.12)); if (bt.holder < 0) { const q = cam.project(bt.x, bt.y, bt.z); keep.addCircle(q.x, q.y, 0.39 * q.s * 1.15 + 1.6); } }
+    { const c = cam.project(RIM.x, RIM.y, RIM.z), l = cam.project(-3, 3.75, 12.2), r = cam.project(3, 4.25, 12.2); keep.addCircle(c.x, c.y, 0.95 * c.s); keep.add(l.x - 1, l.y - 1, r.x + 1, r.y + 1); const n = cam.project(RIM.x, RIM.y, 8.4); keep.addCircle(n.x, n.y, 0.7 * n.s); }
+    // jersey numbers ride on each back (one text texture each, scaled: no text re-render per frame), hidden where a nearer body covers that back
+    for (let o = 0; o < labels.length; o++) {
+      const lb = labels[o], tx: Text = L.num[lb.i]; tx.x = lb.x; tx.y = lb.y; tx.scale.set(lb.size / 12); let vis = lb.size >= 7;
+      if (vis) { const nw = tx.width, nh = tx.height; for (let o2 = o + 1; o2 < labels.length && vis; o2++) { const pb = parts[labels[o2].i]; for (let k = 0; k < pb.length; k += 4) if (touches(lb.x, lb.y, nw, nh, pb, k)) { vis = false; break; } } }
+      tx.visible = vis;
+    }
     // the name of the man with the ball (or the shooter while it is in the air), under him
     notes(tt);
     const who = ball.holder >= 0 ? ball.holder : sh && tt < sh.t1 + 0.6 ? sh.shooter : -1;
     const stickerOn = !!(sh && tt >= sh.t0 - 0.05 && tt < sh.t1 + 0.2 && !ended);
     const calling = !!(note && tReal - note.t0 < 1.0 && note.i >= 0);
     L.name.visible = who >= 0 && !ended && !stickerOn && !calling; // one label at a time: the sticker at the shot, else a call-out, else the name
-    if (who >= 0) { const b = bodies[who], q = cam.project(b.x, b.y, 0), nm = (meta.roster[who] ? meta.roster[who].name : '').toUpperCase(); if (L.name.text !== nm) L.name.text = nm; L.name.x = Math.max(L.name.width / 2 + 3, Math.min(W - L.name.width / 2 - 3, q.x)); L.name.y = Math.min(Hh - 16, q.y + 2.4 * q.s); const ns = Math.round(Math.max(10, Math.min(13, q.s * 1.3))); if (L.name.style.fontSize !== ns) L.name.style.fontSize = ns; }
+    if (who >= 0 && L.name.visible) { // under him, else above, else the nearest clear floor
+      const b = bodies[who], q = cam.project(b.x, b.y, 0), nm = (meta.roster[who] ? meta.roster[who].name : '').toUpperCase(); if (L.name.text !== nm) L.name.text = nm; const ns = Math.round(Math.max(10, Math.min(13, q.s * 1.3))); if (L.name.style.fontSize !== ns) L.name.style.fontSize = ns;
+      const nw = L.name.width, nh = L.name.height, d = 2.4 * q.s, p = spot('name', who, nw, nh, q.x, q.y, [[0, d + nh / 2], [0, -d - nh / 2], [-(d + nw / 2), 0], [d + nw / 2, 0]]);
+      if (p) { L.name.x = p.x; L.name.y = p.y - nh / 2; } else L.name.visible = false;
+    }
     // the openness sticker: the only label at the shot
     const sk: Graphics = L.stick; sk.clear(); L.stickT.visible = false;
     if (sh && tt >= sh.t0 - 0.05 && tt < sh.t1 + 0.2 && !ended) {
       const o = sh.open, word = sh.result === 'blocked' ? 'BLOCKED' : o >= 85 ? 'WIDE OPEN' : o >= 55 ? 'OPEN' : o >= 30 ? 'CONTESTED' : 'SMOTHERED', col = sh.result === 'blocked' || o < 55 ? LOOK.tight : LOOK.open;
       const q = cam.project(sh.x, sh.y, 0); if (L.stickT.text !== word) L.stickT.text = word; const fz = Math.round(Math.max(11, Math.min(14, q.s * 1.4))); if (L.stickT.style.fontSize !== fz) L.stickT.style.fontSize = fz;
-      const w = L.stickT.width + 14, h = L.stickT.height + 6, age = Math.min(1, (tt - sh.t0 + 0.05) / 0.18), sc = calm ? 1 : 0.7 + 0.3 * Math.min(1, age * 1.4) + (age < 1 ? 0.08 * Math.sin(age * Math.PI) : 0);
-      // beside the shooter where it covers the fewest bodies (below, then above, then the side away from the edge)
-      const pts = bodies.map((b) => cam.project(b.x, b.y, b.H * 0.6)), rimQ = cam.project(RIM.x, RIM.y, RIM.z), cands = [[0, 3.4], [0, -3.6], [-1, 0], [1, 0], [0, 5.2]];
-      let x = q.x, y = q.y, best = 1e9;
-      for (const c of cands) {
-        let cx = c[0] ? q.x + c[0] * (w / 2 + 2.2 * q.s) : q.x, cy = q.y + c[1] * q.s; cx = Math.max(w / 2 + 4, Math.min(W - w / 2 - 4, cx)); cy = Math.max(h / 2 + 4, Math.min(Hh - h / 2 - 4, cy));
-        let cost = 0; for (let i = 0; i < 10; i++) { const dx = Math.max(0, Math.abs(pts[i].x - cx) - w / 2), dy = Math.max(0, Math.abs(pts[i].y - cy) - h / 2), r = 2.3 * q.s; if (dx < r && dy < r) cost += i === sh.shooter ? 3 : 1; }
-        if (Math.max(0, Math.abs(rimQ.x - cx) - w / 2) < rimQ.s * 1.2 && Math.max(0, Math.abs(rimQ.y - cy) - h / 2) < rimQ.s * 1.2) cost += 2; // never over the rim
-        cost += Math.abs(cx - q.x) / W * 0.5; if (cost < best) { best = cost; x = cx; y = cy; }
-      }
+      const w = L.stickT.width + 14, h = L.stickT.height + 6, W8 = w * 1.08, H8 = h * 1.08 + 2, age = Math.min(1, (tt - sh.t0 + 0.05) / 0.18), sc = calm ? 1 : 0.7 + 0.3 * Math.min(1, age * 1.4) + (age < 1 ? 0.08 * Math.sin(age * Math.PI) : 0);
+      // beside the shooter (below, then above, then a side), on floor where it covers no one, not the ball, not the rim
+      const p = spot('stick', sh.shooter, W8, H8, q.x, q.y, [[0, 3.4 * q.s], [0, -3.6 * q.s], [-(W8 / 2 + 2.2 * q.s), 0], [W8 / 2 + 2.2 * q.s, 0], [0, 5.2 * q.s]]);
+      const x = p ? p.x : 0, y = p ? p.y - 1 : 0;
+      if (p) {
       sk.roundRect(x - w / 2 * sc, y - h / 2 * sc + 2, w * sc, h * sc, 6).fill(LOOK.navy); sk.roundRect(x - w / 2 * sc, y - h / 2 * sc, w * sc, h * sc, 6).fill(col).stroke({ width: 1.5, color: LOOK.navy });
       L.stickT.visible = true; L.stickT.x = x; L.stickT.y = y; L.stickT.scale.set(sc);
+      }
     }
     // one call-out at a time, over the player it is about
     const cb2: Graphics = L.callBox; cb2.clear(); L.call.visible = false;
     if (calling && !stickerOn) { // never two labels at once: the sticker wins at the shot
       const n = note!, b = bodies[n.i], q = cam.project(b.x, b.y, b.H + b.z + 1), txt = n.txt.toUpperCase(); if (L.call.text !== txt) L.call.text = txt;
-      const w = L.call.width + 14, h = L.call.height + 7, x = Math.max(4, Math.min(W - w - 4, q.x - w / 2)), y = Math.max(4, q.y - h - (calm ? 0 : 4 * (1 - Math.min(1, (tReal - n.t0) / 0.15))));
+      const w = L.call.width + 14, h = L.call.height + 7, g0 = cam.project(b.x, b.y, 0), rise = calm ? 0 : 4 * (1 - Math.min(1, (tReal - n.t0) / 0.15));
+      // over the player it is about (it rises 4 px as it lands: room is kept for that and its shadow), else the nearest clear floor
+      const p = spot('call', n.i, w, h + 6, g0.x, g0.y, [[0, q.y - h / 2 - 1 - g0.y], [0, g0.y + 2.6 * q.s + h / 2 - g0.y], [-(w / 2 + 2.6 * q.s), 0], [w / 2 + 2.6 * q.s, 0]]);
+      if (p) {
+      const x = p.x - w / 2, y = p.y - (h + 6) / 2 + 4 - rise;
       cb2.roundRect(x, y + 2, w, h, 6).fill({ color: 0x000000, alpha: 0.6 }); cb2.roundRect(x, y, w, h, 6).fill(n.tone === 'go' ? LOOK.go : n.tone === 'red' ? LOOK.tight : LOOK.navy);
       L.call.visible = true; L.call.x = x + 7; L.call.y = y + 3.5; const cf = n.tone === 'navy' ? LOOK.chalk : LOOK.navy; if (L.callFill !== cf) { L.callFill = cf; L.call.style.fill = cf; }
+      }
     }
-    const tr0 = performance.now(); app.renderer.render(app.stage); perf.render += performance.now() - tr0;
+    if (debug) (window as any).__courtDbg = { parts: parts.map((p) => p.slice()), order: labels.map((l) => l.i), keep: keep.b.slice(), W, H: Hh, off: { name: L.name.visible && was.name ? was.name.off.concat(was.name.who, 0) : null, call: L.call.visible && was.call ? was.call.off.concat(was.call.who, note ? note.t0 : 0) : null, sticker: L.stickT.visible && was.stick ? was.stick.off.concat(was.stick.who, 0) : null } };
+    const tr0 = performance.now(); if (!(window as any).__courtNoRender) app.renderer.render(app.stage); perf.render += performance.now() - tr0;
     // tell the screen
     if (ball.holder >= 0 && ball.holder !== lastHolder) { if (lastHolder !== -2 && !ended) emit('catch'); lastHolder = ball.holder; if (cb.hold) cb.hold(ball.holder); }
     const fr = frameAt(Math.min(tt, dur)); if (cb.clock) cb.clock(fr ? fr[0] / 10 : Math.max(0, 24 - tt));
