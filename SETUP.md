@@ -7,8 +7,8 @@
 | The game (static files) | Cloudflare Pages, project `sideline` | https://sideline-dys.pages.dev/ |
 | Source | GitHub, `Shoeyoung25/Sideline`, branch `main` | Every push redeploys the site in under a minute |
 | Friend games | Firebase Realtime Database, project `sideline-ba3b3` | One record per game at `rooms/t-<code>/g`, its last-active time at `rooms/t-<code>/t`, seats `p`, final result `f` |
-| Friend records (Try V2) | Firebase Authentication (anonymous, Sign in with Apple) + the same database | `users/<uid>/p` coach name, `/g/<room>` finished games, `/k/<room>` a sealed call (owner only). See APP.md, "Accounts for friend records" |
-| iPhone app | `native/`, built and sent to TestFlight by GitHub Actions | See APP.md |
+| Friend records | Firebase Authentication (anonymous; Sign in with Apple is off) + the same database | `users/<uid>/p` coach name, `/g/<room>` finished games, `/k/<room>` a sealed call (owner only). See APP.md, "Accounts for friend records" |
+| iPhone app (archived) | `native/`, kept as the record; its workflow runs only by hand | Sideline is web only (Dec 3 2026). See APP.md |
 
 **One link: https://sideline-dys.pages.dev/** (Shuyang, Dec 4 2026). GitHub Pages still publishes the repo at
 `shoeyoung25.github.io/Sideline/`, but that copy only forwards to the one link and carries the phone's saved games and
@@ -22,6 +22,15 @@ reloads into it (on the home screen only, never mid-game). Game files load as `f
 
 No build step on Cloudflare. Build command empty, output directory `/`. The code is TypeScript in `src/`; `npm run build`
 writes the root script files and they are committed (CODE.md), so Cloudflare serves them as they are.
+
+Only the game can be opened on either address. Cloudflare Pages uploads the whole repo (it has no ignore file), so
+`_redirects` sends visits to the folders that are not the game (`classic/` with V1, `native/`, `proto/`, `src/`, `tests/`,
+`research/`, `docs/`, `scripts/`) back to the game; on GitHub Pages `_config.yml` leaves them out. They stay in the repo
+as the record. Cloudflare preview sites for branches should be off (Cloudflare dashboard, `sideline`, Settings, Builds,
+Branch control, Preview branch: None), so the only Cloudflare copy of the game is `main`.
+
+Workflows: `test.yml` (gates, every PR and push to main), `database.yml` (rules and weekly upkeep; does nothing until the
+`FIREBASE_SERVICE_ACCOUNT` secret is set), `ios.yml` (archived, manual only).
 
 ## Database rules
 

@@ -1,0 +1,17 @@
+# Cloudflare Pages has no way to leave files out of the site, so everything in the repo is uploaded.
+# These lines send any visit to a folder that is not part of the game back to the game, so the only page anyone can
+# open on sideline-dys.pages.dev is the current Sideline. The folders stay in the repo as the record (V1 included).
+/classic/*   /  302
+/native/*    /  302
+/proto/*     /  302
+/research/*  /  302
+/scripts/*   /  302
+/src/*       /  302
+/tests/*     /  302
+/docs/*      /  302
+/.github/*   /  302
+/.claude/*   /  302
+/README.md   /  302
+/APP.md      /  302
+/CODE.md     /  302
+/SETUP.md    /  302

@@ -9,4 +9,5 @@ A two-coach basketball game. Draft five current NBA players each, set your offen
 
 Open `index.html`, or serve the folder.
 
-The iPhone app (TestFlight) is the same game in a native shell: see APP.md.
+Sideline is played on the web at https://sideline-dys.pages.dev/ (the one link). The iPhone app in `native/` is archived
+(Sideline is web only); APP.md keeps the steps in case it comes back.

@@ -1,4 +1,7 @@
-# Sideline on iPhone (TestFlight)
+# Sideline on iPhone (TestFlight), archived
+
+> Archived Dec 4 2026: Sideline is web only, so the iPhone workflow (`.github/workflows/ios.yml`) runs only by hand and
+> nothing builds on push. `native/` and these steps stay as the record. The database and account sections below still apply.
 
 The iPhone app is the same game as the website, inside a native shell (Capacitor). It is built in the cloud by
 GitHub Actions on a Mac, so no Mac is needed. Everything is set up except the Apple accounts and keys, which only
