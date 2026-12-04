@@ -15,7 +15,7 @@ import { defaultCall } from './defense';
 import { watch } from './watch';
 import { isV2 } from './v2';
 import { liveFriend, planWait, submitQ4, toClock } from './q4friend';
-import { attachRec, canCourt, maybeRecorder, v2On, warmCourt } from './court2';
+import { attachRec, canCourt, courtWait, loadCourt, maybeRecorder, recFor, v2On, warmCourt } from './court2';
 
 // ---------- clocks ----------
 export function clk(s) { s = Math.max(0, s); if (s < 60) return s.toFixed(1); var m = Math.floor(s / 60), r = Math.floor(s - m * 60); return m + ':' + (r < 10 ? '0' : '') + r; }
@@ -138,7 +138,7 @@ VIEWS.live = function (sc, hud) {
       return { score: G.score, clock: q.clock, after: function () { if (S.V !== 'live') return; if (q.stage === 'live') render(); else { if (G.phase === 'final') sfx('buzzer'); route(); } } };
     } });
 };
-// One trip of the live 4th on the floor (the V2 court when there is a recording, else the V1 board): the game clock and shot
+// One trip of the live 4th on the floor (the V2 court; a trip with no recording gets one rebuilt from its frames): the game clock and shot
 // clock, the five with the ball lit, the story, and the Timeout button on your own ball. o: { res, rec, pick, call, t (the team
 // with the ball), banner, canTO, note, key, timeout(frame), done(rep) -> { score, clock, after } }. Both the game against the
 // computer and the friend game (q4friend.ts) play their trips here. Returns { freeze(text) } to stop it from outside.
@@ -177,19 +177,32 @@ export function liveScene(sc, hud, o) {
   if (side) dock.classList.add('grow'); else if (f.depth > 50) { stage.style.flex = '0 1 ' + Math.round((parseFloat(getComputedStyle(stage).paddingTop) || 0) + B.size(f.w, 50)) + 'px'; f.depth = 50; f.noName = true; dock.classList.add('grow'); } // a tall phone stops the floor past half court, as the replay does
   var trait = function (i, code) { var p = C.P(ids[i]); return (p.r.tn && p.r.tn[E.BADGE_IDS[code - 30]]) || ''; }, ended = false;
   var cbs = { log: logLine, prog: at, hold: function (i) { o5.forEach(function (el, k) { el.classList.toggle('ball', t * 5 + k === i); }); }, clock: function (sx) { var n = Math.max(0, Math.ceil(sx)), off = res.gc[fi] / 10 < 24 && sx >= res.gc[fi] / 10 - 0.05; sclock.textContent = off ? '' : String(n); }, done: function () { if (ended) return; ended = true; finish(); }, fx: function (k, v) { sfx(k, v); if (k === 'make' || k === 'block') haptic(k); } };
-  function playV1() { if (S.V !== 'live' || gen !== liveGen || over) return; stage.dataset.board = 'v1'; S.player = B.player(cv, { frames: res.frames, log: res.log, off: t, pts: res.pts }, { names: names, mine: S.ME, spots: rep.dpts || [], speed: 1.15, w: f.w, depth: f.depth, noName: f.noName, trait: trait }, cbs); S.player.start(); }
-  if (S.player && S.player.destroy) { S.player.destroy(); S.player = null; } // a V2 court holds a WebGL canvas: free it before the next one
-  var gen = ++liveGen; warmCourt();
-  setTimeout(function () {
+  function playV1() { if (S.V !== 'live' || gen !== liveGen || over) return; stage.dataset.board = 'v1'; S.player = B.player(cv, { frames: res.frames, log: res.log, off: t, pts: res.pts }, { names: names, mine: S.ME, spots: rep.dpts || [], speed: 1.15, w: f.w, depth: f.depth, noName: f.noName, trait: trait }, cbs); S.player.start(); } // the archived V1 board: ?v2=0 on a test machine only
+  function noCourt(why) { // this phone cannot draw the court: the story and the result, never the old board
+    if (S.V !== 'live' || gen !== liveGen || over || ended) return; stage.dataset.board = 'none';
+    add(stage, h('.courtwait', { role: 'status', text: why || 'This phone could not draw the court. Here is how it went.' }));
+    res.log.forEach(function (l) { logLine(l[1], l[2]); }); at(1); cbs.done();
+  }
+  function playV2(SL) {
     if (S.V !== 'live' || gen !== liveGen || over) return;
-    fitText(dock);
-    if (!(v2On() && rec && canCourt() && window.SLCourt)) { playV1(); return; } // no recording (a friend's trip from the server), no court yet, or no WebGL: the V1 board, never a blank stage
-    var SL = window.SLCourt, host = h('div.court2', { style: 'width:' + f.w + 'px;height:' + B.size(f.w, f.depth) + 'px;margin:0 auto;position:relative' }); cv.replaceWith(host); stage.dataset.board = 'v2';
+    if (!SL || !rec) { noCourt(SL ? '' : 'The court did not load. Here is how it went.'); return; }
+    var host = h('div.court2', { style: 'width:' + f.w + 'px;height:' + B.size(f.w, f.depth) + 'px;margin:0 auto;position:relative' }); cv.replaceWith(host); stage.dataset.board = 'v2';
     var roster = ids.map(function (id, i) { var p = C.P(id); return { name: names[i], hgt: p.r.hgt || 78, wgt: p.r.wgt || 215, team: i < 5 ? 0 : 1, num: (i % 5) + 1, mine: (i < 5 ? 0 : 1) === S.ME }; });
     var cp = SL.courtPlayer(host, { rec: rec, frames: res.frames, log: res.log, pts: res.pts }, { roster: roster, mine: S.ME, speed: 1.15, depth: f.depth, name: f.noName ? '' : S.T && S.T.name, tags: B.TAG, label: 'The 4th quarter playing live. The story is read below.', calm: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches),
       replay: SL.replayHook || null, replayCtx: { score: rep.pre.slice(), possLeft: res.clock <= 1 ? 1 : Math.ceil(res.clock / 14) + 1, clockLeft: res.clock, sinceLast: q4slow }, onReplay: function (played) { q4slow = played ? 0 : q4slow + 1; }, trait: trait }, cbs);
     S.player = cp; cp.start();
-    cp.ready.then(function (ok) { if (ok || gen !== liveGen || S.player !== cp) return; cp.destroy(); S.player = null; host.replaceWith(cv); if (!ended && !over) playV1(); }); // the GPU said no: the V1 board
+    cp.ready.then(function (ok) { if (ok || gen !== liveGen || S.player !== cp) return; cp.destroy(); S.player = null; host.replaceWith(cv); noCourt(); }); // the GPU said no
+  }
+  if (S.player && S.player.destroy) { S.player.destroy(); S.player = null; } // a V2 court holds a WebGL canvas: free it before the next one
+  var gen = ++liveGen; warmCourt();
+  if (v2On()) rec = recFor(rep, res, ids); // no recording (a friend's trip from the server this phone could not re-run exactly): rebuilt from its frames
+  setTimeout(function () {
+    if (S.V !== 'live' || gen !== liveGen || over) return;
+    fitText(dock);
+    if (!v2On()) { playV1(); return; }
+    if (!canCourt()) { noCourt(); return; }
+    if (window.SLCourt) { playV2(window.SLCourt); return; }
+    var unwait = courtWait(stage); loadCourt().then(function (SL) { unwait(); playV2(SL); }); // the court is still on its way: wait for it, never the old board
   }, banner ? 900 : 0);
   return { freeze: freeze, frame: function () { return fi; }, rep: rep };
 }

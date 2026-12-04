@@ -15,13 +15,14 @@ export var GYMS = {
   rec: { name: 'Rec Center', out: '#0d5a5e', floor: '#1e8f8a', arc: '#187d79', key: '#f2684a' },
   annex: { name: 'The Annex', out: '#232879', floor: '#3d49d6', arc: '#3440c2', key: '#ff8ab0' },
   top: { name: 'Blacktop', out: '#202229', floor: '#474b59', arc: '#3c404d', key: '#2fae7c' },
-  gym: { name: 'Field House', out: '#152247', floor: '#c98a3f', arc: '#bc7d33', key: '#24418c' }
+  gym: { name: 'Field House', out: '#152247', floor: '#cf9354', arc: '#cb8f51', key: '#24418c', wood: '#c4874a' } // every game screen: the V2 court's maple and navy paint (src/court/look.ts), so the board you call a play on is the floor it is played on
 };
 export function shade(hex, f) { var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; r = Math.round(r * f); g = Math.round(g * f); b = Math.round(b * f); return '#' + ((1 << 24) + (Math.min(255, r) << 16) + (Math.min(255, g) << 8) + Math.min(255, b)).toString(16).slice(1); }
 S.T = GYMS.rec;
 B.GYMS = GYMS;
 B.theme = function (id, flip) {
-  var g = GYMS[id] || GYMS.rec; S.T = flip ? { name: g.name, floor: shade(g.key, 0.92), arc: shade(g.key, 0.8), key: g.floor, out: shade(g.key, 0.46) } : g; BOARD = S.T.floor;
+  var g = GYMS[id] || GYMS.rec; if (g.wood) flip = false; // the V2 court never flips its paint (V1's flipped navy floor on defense is archived)
+  S.T = flip ? { name: g.name, floor: shade(g.key, 0.92), arc: shade(g.key, 0.8), key: g.floor, out: shade(g.key, 0.46) } : g; BOARD = S.T.floor;
   if (root.document) { var st = root.document.documentElement.style; st.setProperty('--out', S.T.out); st.setProperty('--floor', S.T.floor); st.setProperty('--key', S.T.key); st.setProperty('--arc', S.T.arc); var m = root.document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', S.T.out); }
   return S.T;
 };
