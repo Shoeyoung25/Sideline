@@ -153,7 +153,7 @@ Sim.prototype.updDefense = function (dt) {
       if (H === M) {
         var dOn = pr === 'sag' ? 4.3 : pr === 'tight' || spP === 'deny' || spP === 'lock' ? 1.9 : pr === 'contest' ? 1.4 : 3.2 + clamp((76 - M.r.three) / 16, -0.5, 1.1);
         if (this.rv && !M.dribbled && pr !== 'tight' && pr !== 'contest' && !spP && t - (M.catchT || -9) < 1.1 && t - (M.offScrT || -9) > 2) dOn += E.V2.CLGAP; // V2: a closeout on a catch arrives under control, a long arm away, so a shot fake does not send him flying (a man chasing a shooter off a screen stays on his hip instead)
-        r = dm - dOn; if (!pressing) r = Math.min(r, this.rv ? 26.5 + clamp((M.r.three - 70) / 12, 0, 1) * 5 : 26.5); r = Math.max(r, 1.5); /* V2: a shooter with range is picked up out past 30 ft, so a deep pull-up is not a free look */
+        r = dm - dOn; if (!pressing) r = Math.min(r, this.rv ? 26.5 + clamp((M.r.three - 80) / 10, 0, 1) * 5 : 26.5); r = Math.max(r, 1.5); /* V2: a deep shooter (Curry, Brunson) is picked up out past 30 ft, so a deep pull-up is not a free look */
         tx = hp.x + u.x * r; ty = hp.y + u.y * r;
       } else {
         var dOff = pr === 'sag' ? 3.6 : pr === 'tight' ? 2.2 : pr === 'contest' ? 1.6 : 3.4 + clamp((78 - M.r.three) / 14, -0.8, 1.4);
@@ -175,7 +175,7 @@ Sim.prototype.updDefense = function (dt) {
     }
     var tau = 0.12 + (99 - D.r.diq) / 99 * 0.3;
     if (this.rv) { D.cgo = false; var Bm = H || (this.ball.fly && this.ball.fly.type === 'pass' ? this.P[this.ball.fly.to] : null); /* V2 closeout: the man he has (or the zone spot he owns) has the ball or is about to catch it out on the floor. He reads it sooner and sprints, then chops his feet (move) */
-      if (Bm && pd(Bm, hp) > 15 && !Bm.driving && !(D.trailUntil > t) && !(D.mode && D.modeUntil > t) && D !== helper && j !== d.dblBy && (zone ? zBall === j : this.op(d.assign[j]) === Bm) && dist(D.x, D.y, tx, ty) > 4) { tau *= E.V2.CLTAU; D.cgo = true; } }
+      if (Bm && pd(Bm, hp) > 15 && !Bm.driving && !(D.trailUntil > t) && !(D.mode && D.modeUntil > t) && D !== helper && j !== d.dblBy && (zone ? zBall === j : E.V2.CLMAN && this.op(d.assign[j]) === Bm) && dist(D.x, D.y, tx, ty) > 4) { tau *= E.V2.CLTAU; D.cgo = true; } }
     var k = 1 - Math.exp(-dt / tau);
     D.tx += (clamp(tx, 1, 49) - D.tx) * k; D.ty += (clamp(ty, 1, 93) - D.ty) * k; D.sp = 0.97;
   }
