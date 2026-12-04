@@ -94,6 +94,19 @@ the Recording only when its frames match the record exactly. `node -r ./tests/se
 possessions on all 9 sizes, Reduce Motion and the frame budget. `tests/court/index.html?s=three&t=5.8` previews one moment (run
 `node tests/court/gen.js` first for the samples).
 
+How the bodies move (src/court/motion.ts, rig.ts): the feet are placed step by step when a possession loads (a planted foot
+stays put until the body has moved or turned far enough, then swings to where the body will be when it lands, one foot at a
+time), and every pose blends out of whatever was showing over 0.16 s (a chain, so a quick run of actions never snaps). The
+ball is drawn by `Motion.ballDrawn`: a flight's arc bends toward the passer's and catcher's hands over the whole flight, a
+handoff or a pick-up slides from hand to hand, after the play ends the ball stays with whoever had it (the recorder parks it
+at the hoop), and arcs are drawn under at most 70 ft/s² so a quick lob or flip never drops at 80 ft/s. The camera is a
+critically damped spring that also follows the aim's own speed (so a framing that slides steadily is not trailed), and it
+frames the ball, the rim near the play and all ten with room for the ring and name under each; a short screen (a phone held
+sideways) pulls back to 88% before it lets a far runner go, never the ball or the rim. `node tests/courtmotion.js [possessions]` steps real possessions at 60 fps through all of it and
+fails on pops, sliding feet, running backwards, the ball out of the hands, camera jerks or wobbles, and players or the ball
+off screen. It also reports passes that go through a defender's torso: that is where the engine puts the defender, not the
+drawing.
+
 ## Known follow-ups
 
 - `research/pool2/build.py` still writes a whole `data.js`. The player table now lives in `src/data/players.ts` (the `RAW`

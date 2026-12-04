@@ -15,7 +15,8 @@
 window.__courtDebug = true;
 var st = document.getElementById('stage'), side = innerWidth > innerHeight && innerHeight < 560, w = side ? Math.round(innerWidth * 0.58) : innerWidth;
 var depth = side ? 47 : Math.min(50, Math.max(30, (innerHeight - 170) / (w / 53) - 3));
-if (!side) st.style.height = Math.round(w / 53 * (depth + 4)) + 'px';
+var q = /stage=(\d+)x(\d+)x([\d.]+)/.exec(location.search); // ?stage=464x285x30: one of the app's own stages (a phone held sideways)
+if (q) { w = +q[1]; depth = +q[3]; st.style.flex = '0 0 auto'; st.style.width = w + 'px'; st.style.height = q[2] + 'px'; } else if (!side) st.style.height = Math.round(w / 53 * (depth + 4)) + 'px';
 var TAGS = { 1: 'screened', 2: 'switch', 3: 'beats him', 4: 'cut off', 5: 'double!', 6: 'open', 7: 'denied', 8: 'trap!' };
 function make(S, calm) { return SLCourt.courtPlayer(st, { rec: S.rec, frames: S.frames, log: S.log, pts: S.pts }, { roster: S.roster, mine: S.mine, depth: depth, name: 'Sideline', calm: !!calm, tags: TAGS, trait: function () { return 'hot hand'; } }, { done: function () { window.DONE = 1; } }); }
 function rects() { // every word on screen right now, from what Pixi actually drew
