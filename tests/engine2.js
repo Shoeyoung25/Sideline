@@ -1,6 +1,7 @@
 // The V2 engine (behind the switch, E.REAL): the same computer vs computer sweep as balance.js with the switch on, measured
 // against the real NBA numbers the V2 plan aims for (research: /mnt/project-files/v2-research/basketball-research.html).
-// node tests/engine2.js [possessions per seed] [--json]
+// node tests/engine2.js [possessions per seed] [--json]   default 10000 a seed (Dec 4 2026, was 3000): rare measures such as long twos
+// that draw free throws saw about 180 shots at 3000, so a few fouls either way crossed a band on noise alone. Bands unchanged.
 // Exits 1 when a V2 number is outside its band. The V1 gates (balance, feel, classic) run with the switch off and are unaffected.
 const B = require('./balance.js');
 // [key, label, low, high]: V2 targets (NBA 2026-27 unless noted; the pool is the league's best players, so a little hot is intended)
@@ -57,7 +58,7 @@ function sweep(N) {
 }
 if (require.main === module) {
   const C = require('../coach.js'), snap = () => JSON.stringify([C.PLAYS.map(p => p.id), C.LOOKS, C.COVERS.map(c => c.id), C.TABLE, C.ROLES, C.KIND, require('../engine.js').REAL]), before = snap();
-  const N = +process.argv[2] || 3000, t0 = Date.now(), r = sweep(N);
+  const N = +process.argv[2] || 10000, t0 = Date.now(), r = sweep(N);
   if (snap() !== before) { console.log('FAIL turning the V2 engine on and off again left the V1 playbook, looks or table changed'); process.exitCode = 1; return; }
   if (process.argv.includes('--json')) { console.log(JSON.stringify(r)); return; }
   let bad = 0;
