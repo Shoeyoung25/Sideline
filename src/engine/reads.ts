@@ -155,7 +155,7 @@ Sim.prototype.tryOptions = function () {
   for (k = 0; k < op.list.length; k++) {
     var q = op.list[k];
     if (q.k === 'pass') { var T = this.op(q.to), L0 = T && T !== H ? this.passOpt(H, T, 0, false, 0.6) : null; if (L0) this.noteLook(H, L0, 0.9); if (L0 && L0.per < 0.2 && L0.v >= 0.9) { /* a drawn option: the coach told him to look there */ o.opt = null; o.beats = null; o.gen = false; o.soc = T.slot; this.tag(6, T); this.ev(H.name + ' finds ' + T.name + ', who is open.', 'play'); this.pass(H, T); o.think = 0.3; return true; } }
-    else if (q.k === 'sh') { if (this.shotInfo(H).ev + this.readNoise(shotQ(H)) * 0.6 >= 0.88) { o.opt = null; this.shoot(H); return true; } }
+    else if (q.k === 'sh') { var qs = this.shotInfo(H); if ((!this.rv || this.forceDrawn(H, qs)) && qs.ev + this.readNoise(shotQ(H)) * 0.6 >= 0.88) { o.opt = null; this.shoot(H); return true; } }
     else if (q.k === 'lay' || q.k === 'drv') {
       if (pd(H, hp) < 6.8) { var e0 = this.shotInfo(H).ev; if (this.kickOut(H, e0)) return true; if (e0 >= 0.8) { o.opt = null; this.shoot(H); return true; } }
       else if (this.driveEV(H) >= (this.beaten(H) && this.laneOpen(H) ? 0.6 : 0.92)) { o.opt = null; var hh = w2h(this.offTeam, H.x, H.y); o.beats = [[{ k: 'lay', s: H.slot, x: clamp(hh.hx * 0.15, -3, 3), y: 6.5 }]]; o.gen = true; o.bi = 0; if (!this.startBeat(0)) { o.beats = null; o.think = 0.3; } return true; }
@@ -239,6 +239,7 @@ Sim.prototype.live = function (H) {
   if ((mine || (drawnSh && o.movers.indexOf(H) < 0))) { // his own shot, in rhythm on the catch
     var si = this.shotInfo(H), rim = pd(H, hp) < 7, bad = (this.need3Now() && si.type !== 'three') || (this.must2Now() && si.type === 'three');
     var bar = drawnSh ? 0.45 : rim ? 1.02 : 1.12 + 0.08 * (1 - iq) + (this.sc > 12.5 ? 0.12 : this.sc > 8 ? 0.04 : 0) - selB(o.sel, si.type); // early in the clock he can wait for a better one
+    if (this.rv && !rim && !bad) { if (drawnSh) { if (!this.forceDrawn(H, si)) drawnSh = false, bar = 9; } else bar += puTight(this, si)[0]; } /* V2: a drawn shot into a hand is a read, not an order (forceDrawn); a catch and shoot into a hand early in the clock needs more */
     if (!bad && (drawnSh ? el > 0.25 : si.d1 >= 3.5 || rim) && si.ev + 0.5 * tendS(this, H, si) + (drawnSh ? 0 : this.readNoise(shotQ(H)) * 0.4) >= bar) {
       if (rim && !drawnSh && this.kickOut(H, si.ev)) return true;
       if (!rim && this.extraPass(H, si)) return true;
@@ -251,6 +252,14 @@ Sim.prototype.live = function (H) {
     o.beats = [[{ k: 'lay', s: H.slot, x: clamp(hl.hx * 0.15, -3, 3), y: 6.5 }]]; o.bi = 0; o.gen = true; if (!this.startBeat(0)) { o.beats = null; o.think = 0.2; } return true;
   }
   return false;
+};
+/* V2 (Dec 4 2026): the shot the coach drew, when a hand is in his face (tighter than open) with time on the clock, is a read, not an
+   order: he looks for the open man or the drive first (decide). How often he forces it anyway falls with IQ: E.V2.FORCE0 for the
+   smartest player, up to FORCE0 + FORCE_IQ for the poorest reader. One roll per step, so he does not keep re-rolling until it says shoot. */
+Sim.prototype.forceDrawn = function (H, s) {
+  var o = this.o; if (s.type === 'rim' || this.sc <= 6 || s.open >= E.V2.PU_OPEN || this.need3Now() || this.must2Now()) return true;
+  o.fdK = o.fdK || {}; var key = o.bi + ':' + H.slot; if (o.fdK[key] == null) o.fdK[key] = this.rand() < E.V2.FORCE0 + E.V2.FORCE_IQ * (1 - Math.min(1, iqQ(H))) ? 1 : 0;
+  return o.fdK[key] === 1;
 };
 /* V2: what a pull-up has to beat besides its points (Dec 4 2026). A hand in his face early in the clock is a shot the defense
    wanted him to take: the tighter it is, the more he needs (E.V2.PU_TIGHT, half of it once the clock is short). And while the
@@ -318,7 +327,9 @@ Sim.prototype.runBeats = function () {
       var hl = w2h(this.offTeam, H.x, H.y); o.opt = null; this.tag(16, H); this.ev(H.name + ' has a lane and takes it.', 'play');
       o.beats = [[{ k: 'lay', s: H.slot, x: clamp(hl.hx * 0.15, -3, 3), y: 6.5 }]]; o.bi = 0; if (!this.startBeat(0)) { o.beats = null; o.think = 0.2; } return;
     }
-    if (o.endSh >= 0 && H && H.slot === o.endSh) { o.endSh = -1; if (o.gen || this.sc <= 4.5 || this.shotInfo(H).ev >= 0.45) { o.opt = null; this.shoot(H); return; } }
+    if (o.endSh >= 0 && H && H.slot === o.endSh) { o.endSh = -1; var es = this.shotInfo(H);
+      if (this.rv && !o.gen && this.sc > 4.5 && !this.forceDrawn(H, es)) { o.opt = null; if (this.decide(true)) return; } /* V2: contested, he reads it: the open man or the drive first, his own shot only if it is still the best look */
+      else if (o.gen || this.sc <= 4.5 || es.ev >= 0.45) { o.opt = null; this.shoot(H); return; } }
     o.endSh = -1;
     if (o.caught >= 0 && H && H.slot === o.caught && !o.opt) { // caught it with nothing drawn next: finish if it is clearly there
       var ci = this.shotInfo(H), atRim = pd(H, hp) < 7;

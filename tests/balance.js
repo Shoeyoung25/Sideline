@@ -28,11 +28,13 @@ function run(N, seed0, opt) {
   const v2 = !!(opt && opt.v2), was = E.REAL; C.v2.engine(v2); // the V2 engine switch (tests/engine2.js); off for every V1 gate
   try { return run1(N, seed0, v2); } finally { C.v2.engine(was); }
 }
+// V2 sweeps deal their teams from their own stream (Dec 4 2026), so an engine change does not reshuffle who plays: before, any
+// change in one trip moved every later deal and the fixed-seed V2 bands swung about .015 in 3P% on nothing. V1 keeps one stream (feel.js baseline).
 function run1(N, seed0, v2) {
-  const rand = C.rng(seed0 || 99), acc = { v2: { rel: [], arc: [], rb: [], fz: [], start: [] }, poss: 0, pts: 0, shots: [], fts: 0, ftm: 0, trips: 0, and1: 0, oreb: 0, dreb: 0, to: 0, scv: 0, dur: 0, hang: 0, byLook: {}, byKind: {}, reads: [] };
+  const rand = C.rng(seed0 || 99), drand = v2 ? C.rng((seed0 || 99) * 7919 + 1) : rand, acc = { v2: { rel: [], arc: [], rb: [], fz: [], start: [] }, poss: 0, pts: 0, shots: [], fts: 0, ftm: 0, trips: 0, and1: 0, oreb: 0, dreb: 0, to: 0, scv: 0, dur: 0, hang: 0, byLook: {}, byKind: {}, reads: [] };
   let n = 0;
   while (n < N) {
-    const teams = C.deal(Math.floor(rand() * 1e9) + 1), G = { teams, off: 0, score: [0, 0], hist: [], hot: {}, calls: [[], []], pos: 0, total: 14 };
+    const teams = C.deal(Math.floor(drand() * 1e9) + 1), G = { teams, off: 0, score: [0, 0], hist: [], hot: {}, calls: [[], []], pos: 0, total: 14 };
     for (let k = 0; k < 14 && n < N; k++, n++) {
       const off = G.off, def = 1 - off, lvl = [1, 2][Math.floor(rand() * 2)];
       const call = C.aiDef(G, def, lvl, rand), ai = C.aiOff(G, off, lvl, rand, G.calls[off]);
