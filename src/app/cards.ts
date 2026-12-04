@@ -15,9 +15,14 @@ export function strengths(p, n) { return BB.CARD.map(function (c) { return [c[1]
 export function traitTags(p) { return p.traits.map(function (t) { return h('span.tag', { text: BB.TRAIT[t].name }); }); }
 export function playerLine(p, o) {
   o = o || {};
-  return h('.pl', { onclick: o.onclick || function () { playerSheet(p); } }, o.lead || null,
-    h('.grow', { style: 'flex:1;min-width:0' }, h('.nm', { text: p.name }), h('.meta', { text: p.pos + ' · ' + C.ftin(p.r.hgt) + ' · ' + (o.meta || strengths(p)) }), p.traits.length ? h('div', traitTags(p)) : null, o.mini ? miniGrid(p) : null),
+  var open = o.onclick || function () { playerSheet(p); };
+  // a tail with its own buttons (the auction's bid buttons): the row is not one big button around them; a tap on it still opens the card,
+  // and for a keyboard or VoiceOver the name is the button
+  var el = h('.pl', o.nested ? {} : { onclick: open }, o.lead || null,
+    h('.grow', { style: 'flex:1;min-width:0' }, o.nested ? h('.nm', { text: p.name, onclick: open, 'aria-label': p.name + ', his card' }) : h('.nm', { text: p.name }), h('.meta', { text: p.pos + ' · ' + C.ftin(p.r.hgt) + ' · ' + (o.meta || strengths(p)) }), p.traits.length ? h('div', traitTags(p)) : null, o.mini ? miniGrid(p) : null),
     o.tail || h('.ov' + (p.r.ovr >= 90 ? '.top' : ''), { text: p.r.ovr }));
+  if (o.nested) el.addEventListener('click', function (e) { if (!(e.target as any).closest('button, [role=button]')) open(); });
+  return el;
 }
 export function playerSheet(p) {
   sheet(h('.row', h('.grow', h('h2', { text: p.name }), h('.muted.small', { text: p.pos + ' · ' + C.ftin(p.r.hgt) + ' · ' + p.team, style: 'margin-top:3px' })), h('.big', { text: p.r.ovr, style: 'font-size:46px' })),

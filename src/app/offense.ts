@@ -134,7 +134,7 @@ export function pickSpot(base, k, label) {
     h('.box', ids.map(function (pid, slot) { var p = C.P(pid); return playerLine(p, { lead: h('span.mag' + (perm[k] === slot ? '' : '.ghost'), { text: slot + 1 }), onclick: function () { ui.perms[base.id] = C.swapPerm(perm, k, slot); lineupSheet(); } }); })));
 }
 export function renameSheet(p) {
-  var inp = h('input.txt', { value: p.name, maxlength: 22, style: 'font-size:17px;letter-spacing:0;text-transform:none' });
+  var inp = h('input.txt', { value: p.name, maxlength: 22, 'aria-label': 'Play name', style: 'font-size:17px;letter-spacing:0;text-transform:none' });
   sheet(h('h2', { text: 'Rename play' }), h('div', { style: 'margin-top:12px' }, inp), h('div', { style: 'margin-top:12px' }, btn('Save', function () { var L = myPlays(); L.forEach(function (q) { if (q.id === p.id) q.name = inp.value.trim() || q.name; }); savePlays(L); closeSheet(true); render(); }, '.go')));
   setTimeout(function () { inp.focus(); }, 80);
 }
