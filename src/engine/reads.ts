@@ -4,7 +4,7 @@ import { Sim, bg } from './sim';
 import { clamp, dist, h2w, hoop, pd, segDist, w2h } from './core';
 import { E } from './core';
 import { iqQ, pasQ, seeQ, selB, shotQ } from './reading';
-import { tend } from './passing';
+import { tend, tendS } from './passing';
 
 // ---------- reads during a play ----------
 // A drawn play is the plan, not a blind script. At each drawn pass the passer weighs the man you drew against everyone he sees, and
@@ -229,7 +229,7 @@ Sim.prototype.live = function (H) {
     if (!pbad && pu.type !== 'rim' && pu.d1 >= (this.rv && pu.type === 'short' ? this.puRoom(pu) : this.rv && pu.type === 'three' ? (this.sc > 6 ? E.V2.PU3D : E.V2.PU3D - 0.4) : this.sc > 6 ? 3.4 : 2.8)) { /* early in the clock a pull-up needs real room: a hand in his face is a bad shot with 15 seconds left */
       var hab = pu.type === 'three' ? Math.max(0, H.r.three - 80) * 0.008 + 0.04 * bg(H, 'arc') + (this.rv ? E.V2.PU3 * Math.max(0, H.r.three - 76) : 0) : Math.max(0, (pu.type === 'mid' ? H.r.mid : (H.r.mid + H.r.ins) / 2) - 78) * 0.006 + 0.03 * bg(H, 'smo');
       var iqP = Math.min(1, iqQ(H)), early = pu.type !== 'three' ? 0 : this.sc > 12.5 ? 1 : this.sc > 8 ? 0.5 : 0, pbar = 1.0 + 0.08 * (1 - iqP) + (pu.type === 'three' ? early * (0.08 + 0.14 * iqP) : this.sc > 12.5 ? 0.1 : this.sc > 8 ? 0.03 : 0) - selB(o.sel, pu.type) + (H.driving ? 0.04 : 0) - (this.rv && pu.type === 'short' ? E.V2.PU_MID : 0); /* V2: the drive that meets a wall pulls up (the NBA's mid-range) */ /* early in the clock a smart player hunts a better look than a pull-up three: it has to be worth a good possession, not just a shot he likes (the mid pull-up a drop gives is left alone) */
-      if (pu.ev + hab * (1 - 0.5 * early) + 0.5 * tend(H, pu.type) * (1 - 0.5 * early) + this.readNoise(shotQ(H)) * 0.4 >= pbar) { if (this.extraPass(H, pu)) return true; o.opt = null; H.driving = false; this.ev(H.name + (pu.type === 'three' ? ' pulls up from three.' : ' stops and pulls up.'), 'play'); this.shoot(H); return true; }
+      if (pu.ev + hab * (1 - 0.5 * early) + 0.5 * tendS(this, H, pu) * (1 - 0.5 * early) + this.readNoise(shotQ(H)) * 0.4 >= pbar) { if (this.extraPass(H, pu)) return true; o.opt = null; H.driving = false; this.ev(H.name + (pu.type === 'three' ? ' pulls up from three.' : ' stops and pulls up.'), 'play'); this.shoot(H); return true; }
     }
   }
   if (H.driving) return false;
@@ -238,7 +238,7 @@ Sim.prototype.live = function (H) {
   if ((mine || (drawnSh && o.movers.indexOf(H) < 0))) { // his own shot, in rhythm on the catch
     var si = this.shotInfo(H), rim = pd(H, hp) < 7, bad = (this.need3Now() && si.type !== 'three') || (this.must2Now() && si.type === 'three');
     var bar = drawnSh ? 0.45 : rim ? 1.02 : 1.12 + 0.08 * (1 - iq) + (this.sc > 12.5 ? 0.12 : this.sc > 8 ? 0.04 : 0) - selB(o.sel, si.type); // early in the clock he can wait for a better one
-    if (!bad && (drawnSh ? el > 0.25 : si.d1 >= 3.5 || rim) && si.ev + 0.5 * tend(H, si.type) + (drawnSh ? 0 : this.readNoise(shotQ(H)) * 0.4) >= bar) {
+    if (!bad && (drawnSh ? el > 0.25 : si.d1 >= 3.5 || rim) && si.ev + 0.5 * tendS(this, H, si) + (drawnSh ? 0 : this.readNoise(shotQ(H)) * 0.4) >= bar) {
       if (rim && !drawnSh && this.kickOut(H, si.ev)) return true;
       if (!rim && this.extraPass(H, si)) return true;
       o.endSh = -1; o.opt = null; o.caught = -1; if (!drawnSh) { this.tag(6, H); this.ev(H.name + (rim ? ' catches it in close and goes straight up.' : ' catches it open and lets it fly.'), 'play'); }
@@ -415,7 +415,7 @@ Sim.prototype.updOffense = function (dt) {
   if (o.beats) { this.runBeats(); return; }
   o.think -= dt; if (o.think > 0) return;
   if (o.postFeed === H.slot) { o.postFeed = -1; o.soc = -1; o.free = true; if (this.postEV(H) > -9) { this.postUp(H); return; } } // fed in the post: he goes to work
-  if (o.soc === H.slot) { o.soc = -1; o.free = true; var sc0 = this.shotInfo(H); if (sc0.type === 'rim' && this.kickOut(H, sc0.ev)) return; if (sc0.ev >= 0.8) { this.shoot(H); return; } } // a roller or cutter who draws the help finds the open man
+  if (o.soc === H.slot) { o.soc = -1; o.free = true; var sc0 = this.shotInfo(H); if (sc0.type === 'rim' && this.kickOut(H, sc0.ev)) return; if (sc0.ev >= (this.rv && sc0.type === 'three' && this.sc > 4.5 && !this.need3Now() ? E.V2.SOC - (this.sc > 12 ? 0 : this.sc > 8 ? 0.06 : 0.12) - 0.5 * tendS(this, H, sc0) - this.readNoise(shotQ(H)) * 0.4 : 0.8)) { this.shoot(H); return; } } // a roller or cutter who draws the help finds the open man // V2: a shooter the kick-out found reads the closeout as the ball arrives: still open, he lets it fly; a man in his face, he attacks the closeout or swings it on (decide)
   if (o.pendingRead) { o.pendingRead = false; if (this.decide(true)) return; }
   if (!o.free && !o.forced && o.pi + 1 < o.plays.length) { this.loadPlay(o.pi + 1); return; }
   o.free = true; this.decide(false);

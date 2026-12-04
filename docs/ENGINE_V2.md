@@ -77,6 +77,44 @@ not a catch, a live call the coach just made wins, and he only goes if the shot 
 with his man beaten now finish at the rim 79% (was 27%) and stop for a jumper or floater 8% (was 39%); shut lanes still pull up, float or move it about 77% (`tests/cutters.js`).
 After (3 seeds x 3000): points per possession 1.20 (was 1.17), rim FG% .633, rim share of shots .41 (was .40), every band holds.
 
+## Threes and contests (Dec 4 2026)
+
+Shuyang asked whether players pull up from three too much without weighing the contest, or whether contests hurt too little.
+An audit of 9,000 seeded possessions (3 seeds x 3000) said yes to the second and to the spirit of the first:
+
+- **A contest barely changed the make chance.** Threes with the nearest man 2 to 4 ft away at release were *expected* to go in
+  more often (.372) than threes with him 4 to 6 ft away (.356). The contest cost on a tight three was only 3.7 points more than on a
+  wide open one; NBA tracking puts the gap near 7 to 8 (tight about .31 to .33, wide open about .387).
+- **Kick-out catches fired over the closeout.** 62% of all threes came from the "shoot on the catch" line after a kick-out or an
+  extra pass (`o.soc` in `updOffense`), which shot anything worth 0.8 points, so the closeout had already landed on 62% of them.
+- **Habits outweighed hands.** A shooter's lean toward the three (`tend`, about +0.15 points for everyone plus his shot chart) was
+  added in full even with a man in his face.
+- **The corner was overpriced.** Only 6.5% of passes went to the corner, but 57% of threes came from there (NBA about 26%): a
+  corner three got +8.5 points over an above-the-break one (NBA about +3.3), so wing and top catchers passed up their threes.
+- Pull-ups were not the problem: 12.6% of threes (NBA about 28%).
+
+Changes (all V2 only, constants in `E.V2`):
+
+| What | Where | Constant |
+| --- | --- | --- |
+| A hand at release costs more on a three | shooting.ts jumper branch | `CK` 1.9 (contest cost multiplier, threes only) |
+| Base three and corner repriced so the league rates stay NBA-like; wide-open jumpers (twos too) a touch harder | shooting.ts | `B3` 0.12, `COR` 0.05, `OPEN0` -0.04 (all jumpers) |
+| The lean toward the three fades as the closeout arrives (none at 2.5 ft, full from 4.5 ft) | passing.ts `tendS`, used by decide, live, catchEV and the kick-out catch | `HABD` 2.5 |
+| A kick-out or extra-pass receiver re-reads the closeout as the ball arrives: still open, he shoots; closed out, he goes to `decide` (attack the closeout, swing it, or shoot if it is still his best look) | reads.ts `o.soc` line | `SOC` 1.1 (bar, lower later in the clock) |
+| Floaters and short pull-ups a touch better, moving catches a touch worse | shooting.ts | `SB` 0.08, `MOVE` 0.12 |
+
+After (same seeds): contest cost gap (the `cost` term, man 2-4 ft vs 6+ ft) 7.6 points; on expected make rates by the nearest man's distance, tight .361 against wide open .395 (main: .372 against .376, so a contest used to be a wash). Made rates on the few hundred wide-open threes per sweep swing by 2 to 3 points, so judge the gap on these, not on `open3` minus `tight3`. Also, after rebasing on the cutter change (SB raised to 0.08 to hold mid-range share at .21): 3PA share .39 (was .39), 3P% .368, contest cost gap 7.3, pull-ups about 17% of threes, corner share .38,
+kick-out threes taken with a man within 4 ft 36% (was 62%), points per possession 1.19. `tests/engine2.js` now checks the contest
+gap (`gap3`, .06 to .11) and the corner share (`fcorner`, .20 to .45; NBA .26, the rest is spacing).
+
+The off-screen band (`screenK`) moved from 1.14 to 1.25: with above-the-break threes priced like the NBA's, a pin down that frees a
+wing shooter is worth more. Main itself measured 1.153 on 600 trips per cell (the old pass at 1.13 was within noise of the line).
+The computer calls these plays at about 0.97 a play, inside the NBA range.
+
+Known gaps: the closest defender sits 3.5 to 4.5 ft from most shooters at release (the closeout stops there), so the NBA's
+"tight" (2 to 4 ft) bucket is about half of all threes here against 17% in the NBA; the effective openness (`d1`) already reads that
+spacing, so make rates are right, but the bucket shares are not comparable one to one. Corner share is .40 against .26.
+
 ## Calibration (tests/engine2.js)
 
 `node tests/engine2.js 3000` plays 3 seeds of 3000 possessions with the switch on and checks each measure against a band
