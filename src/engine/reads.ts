@@ -3,7 +3,7 @@
 import { Sim, bg } from './sim';
 import { clamp, dist, h2w, hoop, pd, segDist, w2h } from './core';
 import { E } from './core';
-import { iqQ, pasQ, seeQ, selB, shotQ } from './reading';
+import { iqQ, pasQ, puTight, seeQ, selB, shotQ } from './reading';
 import { tend, tendS } from './passing';
 
 // ---------- reads during a play ----------
@@ -75,7 +75,7 @@ Sim.prototype.scan = function (H) { // a look around in the middle of a play
   if (best && o.late && best.T.slot === o.late.to) best = null; // that pass is already the play
   if (best) return this.audible(H, best.T, (dbl ? H.name + ' gets out of the double to ' : H.name + ' spots ') + best.T.name + ' ' + this.spotName(best.T) + '.', best.post);
   if (!o.gen && !H.driving && !n3 && H.r.oiq < 72 && !o.late) { // a poor reader forgets the play and shoots
-    var si = this.shotInfo(H); if (si.d1 >= 2.5 && si.ev + (72 - H.r.oiq) * 0.012 + this.readNoise(shotQ(H)) >= 1.1 && this.rand() < 0.3 * (o.fr === 0 ? 0.3 : o.fr > 1 ? 1.6 : 1)) {
+    var si = this.shotInfo(H); if (si.d1 >= (this.rv ? E.V2.FORGET_D1 : 2.5) && si.ev + (72 - H.r.oiq) * 0.012 - (this.rv ? puTight(this, si)[0] : 0) + this.readNoise(shotQ(H)) >= 1.1 && this.rand() < 0.3 * (o.fr === 0 ? 0.3 : o.fr > 1 ? 1.6 : 1)) { /* V2: even a man who forgets the play does not throw it up over a hand in his face (Dec 4 2026: Shamet took ~190 contested threes this way per 3,000 trips he ran) */
       if (o.tr && !o.tr.why && !o.tr.done) { o.tr.why = H.name + ' forgot the play and shot'; o.tr.at = o.bi + 1; }
       o.beats = null; o.opt = null; o.endSh = -1; o.free = true; this.offs().forEach(function (q) { q.driving = false; }); this.ev(H.name + ' forgets the play and lets it fly.', 'i'); this.shoot(H); return true;
     }
@@ -226,9 +226,10 @@ Sim.prototype.live = function (H) {
   o.liveAt = t + 0.12;
   if (H.dribbled && this.sc > 2.5 && t - (H.catchT || 0) > 0.5 && !(o.endSh >= 0) && !(o.tr && o.tr.shot)) { // the pull-up: a shot maker on the move rises up when the defense gives him room
     var pu = this.shotInfo(H), pbad = (this.need3Now() && pu.type !== 'three') || (this.must2Now() && pu.type === 'three');
-    if (!pbad && pu.type !== 'rim' && pu.d1 >= (this.rv && pu.type === 'short' ? this.puRoom(pu) : this.rv && pu.type === 'three' ? (this.sc > 6 ? E.V2.PU3D : E.V2.PU3D - 0.4) : this.sc > 6 ? 3.4 : 2.8)) { /* early in the clock a pull-up needs real room: a hand in his face is a bad shot with 15 seconds left */
+    if (!pbad && pu.type !== 'rim' && (!this.rv || pu.type === 'short' || pu.d1 >= puPlanRoom(this)) && pu.d1 >= (this.rv && pu.type === 'short' ? this.puRoom(pu) : this.rv && pu.type === 'three' ? (this.sc > 6 ? E.V2.PU3D : E.V2.PU3D - 0.4) : this.sc > 6 ? 3.4 : 2.8)) { /* early in the clock a pull-up needs real room: a hand in his face is a bad shot with 15 seconds left */
       var hab = pu.type === 'three' ? Math.max(0, H.r.three - 80) * 0.008 + 0.04 * bg(H, 'arc') + (this.rv ? E.V2.PU3 * Math.max(0, H.r.three - 76) : 0) : Math.max(0, (pu.type === 'mid' ? H.r.mid : (H.r.mid + H.r.ins) / 2) - 78) * 0.006 + 0.03 * bg(H, 'smo');
       var iqP = Math.min(1, iqQ(H)), early = pu.type !== 'three' ? 0 : this.sc > 12.5 ? 1 : this.sc > 8 ? 0.5 : 0, pbar = 1.0 + 0.08 * (1 - iqP) + (pu.type === 'three' ? early * (0.08 + 0.14 * iqP) : this.sc > 12.5 ? 0.1 : this.sc > 8 ? 0.03 : 0) - selB(o.sel, pu.type) + (H.driving ? 0.04 : 0) - (this.rv && pu.type === 'short' ? E.V2.PU_MID : 0); /* V2: the drive that meets a wall pulls up (the NBA's mid-range) */ /* early in the clock a smart player hunts a better look than a pull-up three: it has to be worth a good possession, not just a shot he likes (the mid pull-up a drop gives is left alone) */
+      if (this.rv) pbar += puLeash(this, pu);
       if (pu.ev + hab * (1 - 0.5 * early) + 0.5 * tendS(this, H, pu) * (1 - 0.5 * early) + this.readNoise(shotQ(H)) * 0.4 >= pbar) { if (this.extraPass(H, pu)) return true; o.opt = null; H.driving = false; this.ev(H.name + (pu.type === 'three' ? ' pulls up from three.' : ' stops and pulls up.'), 'play'); this.shoot(H); return true; }
     }
   }
@@ -251,6 +252,18 @@ Sim.prototype.live = function (H) {
   }
   return false;
 };
+/* V2: what a pull-up has to beat besides its points (Dec 4 2026). A hand in his face early in the clock is a shot the defense
+   wanted him to take: the tighter it is, the more he needs (E.V2.PU_TIGHT, half of it once the clock is short). And while the
+   coach's drawn play is still running he runs it: "stick to it" keeps him in the play unless he is open (E.V2.PU_STICK), the normal
+   leash asks a little more of a shot that leaves the play (E.V2.PU_PLAN), and "freedom" lets him go. */
+/* V2: room a pull-up jumper needs while the coach's play is still running and the clock is not short: open for "stick to it"
+   (E.V2.PU_STICK_D1), a step more than a free read for the normal leash (E.V2.PU_PLAN_D1). Freedom and a play that is over keep the old room. */
+function puPlanRoom(sim) { var o = sim.o; if (!(o.beats && !o.gen) || sim.sc <= 8 || o.fr > 1) return 0; return o.fr === 0 ? E.V2.PU_STICK_D1 : E.V2.PU_PLAN_D1; }
+function puLeash(sim, pu) {
+  var o = sim.o, V = E.V2, sc = sim.sc, T = puTight(sim, pu), op = T[1], v = T[0];
+  if (o.beats && !o.gen && sc > 6) v += o.fr === 0 ? (op >= V.PU_OPEN ? V.PU_STICK * 0.3 : V.PU_STICK) : o.fr > 1 ? 0 : V.PU_PLAN;
+  return v;
+}
 Sim.prototype.knowNote = function (G, M, ok) { var d = this.d; if (d.toldK[G.slot]) return; d.toldK[G.slot] = 1; this.tag(ok > 0 ? 18 : 20, G); this.ev(ok > 0 ? G.name + ' has seen this one and is a step ahead of ' + M.name + '.' : G.name + ' thinks he knows what is coming and guesses wrong on ' + M.name + '.', 'i'); };
 Sim.prototype.knowLanes = function (i) { // a defender who reads the play sits in the lane of the pass it is building to
   var o = this.o, d = this.d, self = this; if (o.gen || !d.knows) return;
