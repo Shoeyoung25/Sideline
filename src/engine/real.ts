@@ -278,4 +278,4 @@ Sim.prototype.ghost = function (S) {
 };
 
 // what the V2 upgrades add to the public objects (tests/lib/fingerprint.js leaves them out when it compares with Classic V1)
-E.V2_API = { E: ['REAL', 'V2'], Sim: ['releaseTime', 'gather', 'updGather', 'flight2', 'rimResult', 'missLanding', 'orbK', 'foulZone', 'puRoom', 'floater', 'chainOut', 'chainStart', 'updTrans', 'endTrans', 'updDefTrans', 'transRead', 'ghost', 'handLag', 'projDist', 'pumpFake', 'cutThrough', 'laneBody', 'passRoute'] };
+E.V2_API = { E: ['REAL', 'V2'], Sim: ['releaseTime', 'gather', 'updGather', 'flight2', 'rimResult', 'missLanding', 'orbK', 'foulZone', 'puRoom', 'floater', 'chainOut', 'chainStart', 'updTrans', 'endTrans', 'updDefTrans', 'transRead', 'ghost', 'handLag', 'projDist', 'pumpFake', 'cutThrough', 'laneBody', 'passRoute', 'forceDrawn'] };

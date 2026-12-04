@@ -56,6 +56,7 @@ export interface ShotMark { flight: Flight; shooter: number; t0: number; t1: num
 /** The engine times a flight; its arc is drawn under at most GMAX of gravity (a short lob or a quick flip at the rim would
  *  otherwise drop at 80 ft/s): the apex comes down until the parabola fits the time. */
 const GMAX = 70;
+const LOOSE_EASE = 0.3; // s: a loose ball eases from the end of the flight that left it (see ball())
 function gravity(f: Flight): Flight {
   if (f.kind === 'bounce' || f.kind === 'loose' || f.kind === 'ft') return f;
   const T = f.t1 - f.t0, lo = Math.max(f.z0, f.z1), C = T * Math.sqrt(GMAX / 2), fit = (a: number) => Math.sqrt(a - f.z0) + Math.sqrt(a - f.z1);
@@ -277,7 +278,8 @@ export class Motion {
     return hi;
   }
 
-  private ballRow(t: number) { const T = this.rec.tracks, m = T.t.length, k = clamp(Math.floor(Math.min(t, this.tEnd - 1.5 / T.hz) * T.hz), 0, m - 1), o = k * BALL_FIELDS, b = T.b; return { x: b[o], y: b[o + 1], z: b[o + 2], h: b[o + 3], fl: b[o + 4], k }; }
+  private ballRow(t: number) { const T = this.rec.tracks; return this.ballRowAt(Math.floor(Math.min(t, this.tEnd - 1.5 / T.hz) * T.hz + 1e-6)); }
+  private ballRowAt(k0: number) { const T = this.rec.tracks, m = T.t.length, lim = Math.floor((this.tEnd - 1.5 / T.hz) * T.hz + 1e-6), k = clamp(Math.min(k0, lim), 0, m - 1), o = k * BALL_FIELDS, b = T.b; return { x: b[o], y: b[o + 1], z: b[o + 2], h: b[o + 3], fl: b[o + 4], k }; }
 
   /** Who has the ball at time t (-1: nobody). */
   holder(t: number): number {
@@ -327,9 +329,24 @@ export class Motion {
       if (hp) return { x: hp.x, y: hp.y, z: hp.z, holder: r.h, flight: null, spin: 0, kind: 'held' };
       const p = this.bodyPos(r.h, tt); return { x: p.x, y: p.y, z: 3, holder: r.h, flight: null, spin: 0, kind: 'held' };
     }
-    const T = this.rec.tracks, ft = tt * T.hz, k = Math.floor(ft), u = ft - k, a = this.ballRow(tt), b = this.ballRow(Math.min(this.dur, (k + 1) / T.hz));
+    const L = this.looseAt(tt);
+    // a blocked shot (or a pass nobody catches) is drawn ending where the block met it: the loose ball the engine tracks from
+    // there starts from its own spot, so it eases over from where the flight left off to where the track has it a moment later, instead of dropping feet
+    // in a frame (or leaping off at the speed of the engine's first sample)
+    const ef = this.drawn.find((q) => q.to < 0 && tt >= q.t1 && tt < q.t1 + LOOSE_EASE && (q.kind !== 'shot' || (q.shot && q.shot.result === 'blocked')));
+    if (ef) { const q = flightAt(ef, ef.t1), e = this.w(q.x, q.y), l1 = this.looseAt(ef.t1 + LOOSE_EASE), u0 = (tt - ef.t1) / LOOSE_EASE, k = u0 * u0 * (3 - 2 * u0); L.x = e.x + (l1.x - e.x) * k; L.y = e.y + (l1.y - e.y) * k; L.z = Math.max(0.4, q.z + (l1.z - q.z) * k); }
+    return { x: L.x, y: L.y, z: L.z, holder: -1, flight: null, spin: t * 6, kind: 'loose' };
+  }
+  /** The loose ball the engine tracks, between its samples (court feet). */
+  private looseAt(tt: number) {
+    // (the row after this one by its index: rebuilding it from a time, (k + 1) / hz * hz can floor back to k, and the ball
+    // stood still for a frame and then made up for it in the next, every other sample)
+    // (a loose ball the next sample puts in a man's hands, the engine picks up wherever he is: it carries on its way here, and
+    // the pick-up slides it into his hands from there, rather than jumping half the gap in one frame)
+    const T = this.rec.tracks, a = this.ballRow(tt), k = a.k, u = clamp(tt * T.hz - k, 0, 1), n1 = this.ballRowAt(k + 1), p0 = this.ballRowAt(k - 1);
+    const b = n1.h >= 0 && n1.k > k ? (p0.h < 0 && p0.k < k ? { x: 2 * a.x - p0.x, y: 2 * a.y - p0.y, z: Math.max(0, 2 * a.z - p0.z) } : a) : n1;
     const pa = this.w(a.x, a.y), pb = this.w(b.x, b.y);
-    return { x: pa.x + (pb.x - pa.x) * u, y: pa.y + (pb.y - pa.y) * u, z: Math.max(0.4, a.z + (b.z - a.z) * u), holder: -1, flight: null, spin: t * 6, kind: 'loose' };
+    return { x: pa.x + (pb.x - pa.x) * u, y: pa.y + (pb.y - pa.y) * u, z: Math.max(0.4, a.z + (b.z - a.z) * u) };
   }
 
   /** The ball as the court draws it: like ball(), and a flight leaves the passer's (or shooter's) hands and ends in the
@@ -346,6 +363,8 @@ export class Motion {
       const e0 = bz ? Math.max(0, 1 - u / 0.55) : hi ? 1 - ease(clamp(u / 0.2, 0, 1)) : 1 - e, e1 = bz ? Math.max(0, (u - 0.55) / 0.45) : hi ? ease(clamp((u - 0.8) / 0.2, 0, 1)) : e;
       if (fl.from >= 0) { const h = this.handoffAt(fl.from, fl.t0, handAt) || handAt(fl.from, fl.t0), p = this.w(fl.fx, fl.fy); b.x += (h[0] - p.x) * (1 - e); b.y += (h[1] - p.y) * (1 - e); b.z += (h[2] - fl.z0) * e0; }
       if (fl.to >= 0) { const h = handAt(fl.to, fl.t1), p = this.w(fl.tx, fl.ty); b.x += (h[0] - p.x) * e; b.y += (h[1] - p.y) * e; b.z += (h[2] - fl.z1) * e1; }
+      // off the bounce it rises into the hands and slows as it gets there (it does not fly up at full speed and stop dead in them)
+      if (bz && u > 0.55) { const top = fl.to >= 0 ? handAt(fl.to, fl.t1)[2] : fl.z1; b.z = top * Math.sin(Math.PI / 2 * (u - 0.55) / 0.45); }
     } else if (b.holder >= 0) { const p = this.handoffAt(b.holder, t, handAt, [b.x, b.y, b.z]); if (p) { b.x = p[0]; b.y = p[1]; b.z = p[2]; if (this.handoffs.some((q) => q.d && q.to === b.holder && t >= q.t - 1e-6 && t < q.t + q.d)) { b.kind = 'air'; b.holder = -1; } } } // a free throw coming back to the shooter is in the air until he has it
     return b;
   }
