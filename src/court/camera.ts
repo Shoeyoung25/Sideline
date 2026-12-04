@@ -98,7 +98,7 @@ export class Camera {
     // the spring follows the aim's own speed too, so a framing that moves steadily (a man running back) is tracked without
     // trailing behind it; a framing that changes at once (a shot going up) is a step, eased as before
     const ff = (d: number, cap: number, big: number) => (Math.abs(d) > big ? 0 : Math.max(-cap, Math.min(cap, d / dt))), sm = 1 - Math.exp(-dt / 0.12);
-    TV.x += (ff(T.x - L.x, 30, 1.5) - TV.x) * sm; TV.y += (ff(T.y - L.y, 30, 1.5) - TV.y) * sm; TV.f += (Math.min(0, ff(T.f - L.f, T.f * 0.6, T.f * 0.04)) - TV.f) * sm; // (pulling back keeps pace; pushing in stays gentle)
+    TV.x += (ff(T.x - L.x, 30, 1.5) - TV.x) * sm; TV.y += (ff(T.y - L.y, 30, 1.5) - TV.y) * sm; TV.f += (Math.min(0, ff(T.f - L.f, T.f * 0.45, T.f * 0.04)) - TV.f) * sm; // (pulling back keeps pace; pushing in stays gentle)
     L.x = T.x; L.y = T.y; L.f = T.f; this.lift *= Math.exp(-dt / 0.8);
     const w = 6, n = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / n, V = this.vel;
     // the bodies inside the margins now (and in the new framing) are the ones easing must not drop
