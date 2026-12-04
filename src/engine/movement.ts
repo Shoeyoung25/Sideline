@@ -68,7 +68,7 @@ Sim.prototype.updBall = function () {
     b.x = f.fx + (f.tx - f.fx) * u; b.y = f.fy + (f.ty - f.fy) * u; b.z = f.apex ? arcZ(f.z0, 10, f.apex, u) : f.type === 'shot' ? Math.sin(u * Math.PI) * 9 + u * 3 : f.type === 'pass' ? 3 + Math.sin(u * Math.PI) * Math.min(6, dist(f.fx, f.fy, f.tx, f.ty) / 7) : 1;
     if (u >= 1) {
       if (f.type === 'lost') { this.turnover(f.txt, f.by >= 0 ? this.P[f.by] : null, f.label); }
-      else if (f.type === 'pass') { b.fly = null; b.h = f.to; b.z = 0; this.P[f.to].dribbled = false; this.P[f.to].catchT = t; if (this.rv) { var Pc = this.P[f.to]; Pc.catchV = Math.sqrt((Pc.vx || 0) * (Pc.vx || 0) + (Pc.vy || 0) * (Pc.vy || 0)); } this.P[f.to].scanAt = t + 0.3; this.o.think = Math.max(this.o.think, 0.28); }
+      else if (f.type === 'pass') { b.fly = null; b.h = f.to; b.z = 0; this.P[f.to].dribbled = false; this.P[f.to].catchT = t; if (this.rv) { var Pc = this.P[f.to]; Pc.catchV = Math.sqrt((Pc.vx || 0) * (Pc.vx || 0) + (Pc.vy || 0) * (Pc.vy || 0)); Pc.over = f.over || null; Pc.overT = t; } this.P[f.to].scanAt = t + 0.3; this.o.think = Math.max(this.o.think, 0.28); }
       else {
         var sh = this.P[f.shooter];
         this.hot = this.hot || {};

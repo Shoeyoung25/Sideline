@@ -119,7 +119,7 @@ Sim.prototype.passRoute = function (H, T, f) {
   var lob = B && (rim ? l > 14 || front && l >= 12 : over && l >= 12), z0, z1, a; // only when a body is in its way: an open lane takes a chest pass
   if (lob) {
     z0 = 7.2; z1 = rim ? 8 : 7.2; a = Math.max(Math.max(z0, z1) + clamp(1.5 + l / 12, 2.5, 4.5), B ? B.q.r.hgt / 12 * 1.33 + 1 : 0);
-    f.style = 'lob'; f.dur = Math.sqrt(2 * (a - z0) / G32) + Math.sqrt(2 * (a - z1) / G32);
+    f.style = 'lob'; f.over = Bs.map(function (b) { return b.q.i; }); /* the men it went over (ai/contest.ts: behind the catcher) */ f.dur = Math.sqrt(2 * (a - z0) / G32) + Math.sqrt(2 * (a - z1) / G32);
   } else if (B && l >= 12) { z0 = 7.5; z1 = 6; a = apexFor(z0, z1, f.dur); f.style = 'overhead'; } // over his man's hands, a line drive
   else if (B) { f.style = 'bounce'; return; }
   else { f.style = l > 30 && Math.abs(T.x - H.x) > 22 ? 'skip' : l > 30 ? 'overhead' : l < 16 && lane < 2.5 ? 'bounce' : 'chest'; return; } // nobody in the way (the drawing's own guess would call some of these lobs)
