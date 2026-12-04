@@ -5,6 +5,7 @@
 //   node tests/wait.js [trips per seed] [--json] [--seeds=99,7]     default 1500 on each of the 9 band seeds
 // To re-measure after a change that moves decisions: run with 4000 a seed, put the "measured" column (made monotone) in the table,
 // run again (the new bar changes who passes up what) and average the two rounds. The watcher draws no random numbers.
+// A band with under 50 pass-ups uses the pooled per-trip spread of all pass-ups for its se (its own spread is unreliable at that size).
 const path = require('path'), root = path.join(__dirname, '..');
 require(path.join(root, 'data.js')); const E = require(path.join(root, 'engine.js')), C = require(path.join(root, 'coach.js'));
 const { waitW } = { waitW: (sc) => { const T = E.WAIT.TABLE; if (sc >= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (sc >= T[i][0]) { const a = T[i - 1], b = T[i]; return b[1] + (a[1] - b[1]) * (sc - b[0]) / (a[0] - b[0]); } return T[T.length - 1][1]; } };
@@ -31,8 +32,11 @@ SEEDS.forEach((seed) => {
     }
   }
 });
+// a band with under 50 pass-ups takes the pooled spread of trip points (all bands) for its se: its own spread is unreliable there
+// (25 pass-ups that all scored 0 would give an se of 0 and fail on noise alone)
+const PM = ups.reduce((s, u) => s + u[1], 0) / ups.length, PSD = Math.sqrt(ups.reduce((s, u) => s + (u[1] - PM) ** 2, 0) / ups.length);
 let bad = 0; const rows = BANDS.map(([a, b, tol]) => {
-  const L = ups.filter((u) => u[0] <= a && u[0] > b), n = L.length, m = n ? L.reduce((s, u) => s + u[1], 0) / n : NaN, se = n ? Math.sqrt(L.reduce((s, u) => s + (u[1] - m) ** 2, 0) / n / n) : NaN;
+  const L = ups.filter((u) => u[0] <= a && u[0] > b), n = L.length, m = n ? L.reduce((s, u) => s + u[1], 0) / n : NaN, se = !n ? NaN : n < 50 ? PSD / Math.sqrt(n) : Math.sqrt(L.reduce((s, u) => s + (u[1] - m) ** 2, 0) / n / n);
   const tab = n ? L.reduce((s, u) => s + waitW(u[0]), 0) / n : NaN, off = Math.abs(m - tab) > Math.max(tol, 3 * se); if (off) bad++;
   return { from: a, to: b, n, measured: m, se, table: tab, ok: !off };
 });
