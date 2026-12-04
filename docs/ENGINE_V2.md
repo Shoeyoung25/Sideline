@@ -72,8 +72,9 @@ the ball. Now `cutThrough` (real.ts) looks once in the first 0.25 s after a catc
 within about 53 degrees), his man beaten and nobody between him and the basket (`laneOpen`; a shot blocker at the rim does not close
 it, he contests the finish). Then he takes the last steps as a layup drive that counts as beaten, skips the floater stop and the scan
 for 1.5 s, and the finish can still kick it out if the help comes; a help defender who walls him off on the way still
-stops him, and then he reads it like any driver. A shut lane is left to the usual reads. Open-lane catches 9 to 17 ft
-now finish at the rim about 61% (jumpers about 13 to 17%, mostly help that walls him off on the way); shut lanes still pull up, float or move it about 77% (`tests/cutters.js`).
+stops him, and then he reads it like any driver. A shut lane is left to the usual reads. The finish counts as in rhythm (no improvised-shot penalty), a rebound is
+not a catch, a live call the coach just made wins, and he only goes if the shot clock leaves time to get there. Open-lane catches 9 to 17 ft
+with his man beaten now finish at the rim 79% (was 27%) and stop for a jumper or floater 8% (was 39%); shut lanes still pull up, float or move it about 77% (`tests/cutters.js`).
 After (3 seeds x 3000): points per possession 1.20 (was 1.17), rim FG% .633, rim share of shots .41 (was .40), every band holds.
 
 ## Calibration (tests/engine2.js)

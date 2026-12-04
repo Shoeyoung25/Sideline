@@ -163,10 +163,10 @@ Sim.prototype.floater = function (H, fs) {
 // from going, he contests the finish (and the finish can still kick it out). A lane that is shut, or a man still in front of him,
 // is left to the usual reads: he can pull up, float it or move it. Called in the first moments after a catch, V2 only.
 Sim.prototype.cutThrough = function (H) {
-  var o = this.o, t = this.t; if (H.dribbled || H.post || H.cutAt === H.catchT || t - (H.catchT || -9) > 0.25 || this.sc < 1.2 || this.need3Now() || o.ho || o.late) return false;
+  var o = this.o, t = this.t; if (H.dribbled || H.post || H.cutAt === H.catchT || t - (H.catchT || -9) > 0.25 || t - (this.orebT || -9) < 0.5 || this.need3Now() || o.ho || o.late || o.liveQ) return false; // a pass caught, not a rebound; a live call the coach just made wins
   H.cutAt = H.catchT; // one look per catch
   var hp = hoop(this.offTeam), d = pd(H, hp), v = Math.sqrt((H.vx || 0) * (H.vx || 0) + (H.vy || 0) * (H.vy || 0));
-  if (d < V2CUT.D0 || d > V2CUT.D1 || v < V2CUT.V) return false;
+  if (d < V2CUT.D0 || d > V2CUT.D1 || v < V2CUT.V || this.sc < 0.8 + d / 12) return false; // the clock has to leave him time to get there and up
   if (((hp.x - H.x) * H.vx + (hp.y - H.y) * H.vy) / (d * v) < V2CUT.DIR) return false; // running at the rim, not across or away
   if (!this.beaten(H) || !this.laneOpen(H)) return false;
   var hl = w2h(this.offTeam, H.x, H.y); H.cutGo = t; o.opt = null; o.defer = null; o.endSh = -1; o.caught = -1; this.tag(16, H); this.ev(H.name + ' catches it in stride and keeps going to the rim.', 'play');
