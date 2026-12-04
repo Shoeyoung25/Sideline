@@ -63,7 +63,7 @@ Sim.prototype.passRisk = function (H, T) {
   if (this.doubled(H)) risk += 0.04 * (1.5 - pq) * (1 - 0.5 * Math.min(1.2, bg(H, 'bail'))); // out of a double: the passer's skill decides if it gets out
   risk *= E.TO_K * (d.press === 'tight' ? 1.3 : 1) * (d.dblBy >= 0 && d.dbl && d.dbl.o === H.slot ? 1.4 : 1); // a pass out of a double team is a hard pass
   if (d.anySp) { if (this.jumper(T)) risk += E.JUMP; else if (this.denier(T)) risk += E.DENY; } // the coach's pointers: a man sitting on the pass, or fighting his man for the spot
-  if (this.rv) { var B = this.laneBody(H, T); if (B && B.glued) risk += (1 - B.sd / E.V2.BODYW) * E.V2.BODY * clamp(0.75 + (B.q.r.stl - 70) / 60, 0.5, 1.2) * (B.q.stun > 0.1 ? 0.35 : 1); } // V2: a defender squarely in the line, right on the passer or the catcher: no lob or bounce gets past him, the ball would go into his chest, so it is a pass he gets a hand on
+  if (this.rv) { var gl = 0; this.laneBodies(H, T).forEach(function (B) { if (B.glued) gl = Math.max(gl, (1 - B.sd / E.V2.BODYW) * E.V2.BODY * clamp(0.75 + (B.q.r.stl - 70) / 60, 0.5, 1.2) * (B.q.stun > 0.1 ? 0.35 : 1)); }); risk += gl; } /* every body in the line is judged, not just the squarest: a man stepping into the middle can never hide the one glued to the catcher */ // V2: a defender squarely in the line, right on the passer or the catcher: no lob or bounce gets past him, the ball would go into his chest, so it is a pass he gets a hand on
   return clamp(risk, 0.005, 0.9);
 };
 Sim.prototype.pass = function (H, T) {
@@ -88,33 +88,35 @@ Sim.prototype.pass = function (H, T) {
   if (this.rv) this.passRoute(H, T, this.ball.fly);
   return true;
 };
-// V2: a defender's body in the line of a pass (his torso within E.V2.BODYW ft of it, passer and catcher excepted), the one squarest
-// in it. end: 'from' or 'to' when he stands within E.V2.REACH ft (along the line) of the passer or the catcher, else ''. glued: he is
+// V2: the defenders' bodies in the line of a pass (each torso within E.V2.BODYW ft of it, passer and catcher excepted), one entry
+// per defender (laneBodies), or the one squarest in it (laneBody). end: 'from' or 'to' when he stands within E.V2.REACH ft (along the line) of the passer or the catcher, else ''. glued: he is
 // right on him (within E.V2.GLUE ft), where no lob or bounce gets past him.
 // Judged where everyone is now and where they will be as the ball gets there (the catcher and the defenders keep moving).
-Sim.prototype.laneBody = function (H, T) {
-  var best = null, l0 = pd(H, T); if (l0 < 1) return null;
+Sim.prototype.laneBody = function (H, T) { var b = null; this.laneBodies(H, T).forEach(function (B) { if (!b || B.sd < b.sd) b = B; }); return b; };
+Sim.prototype.laneBodies = function (H, T) {
+  var all = {}, l0 = pd(H, T); if (l0 < 1) return [];
   var fl = Math.max(0.16, l0 / 38), vT = Math.min(1, fl), sT = Math.sqrt((T.vx || 0) * (T.vx || 0) + (T.vy || 0) * (T.vy || 0)) * vT, left = T.tx != null ? dist(T.x, T.y, T.tx, T.ty) : 99, kT = sT > left && sT > 0 ? left / sT : 1, Tx = T.x + (T.vx || 0) * vT * kT, Ty = T.y + (T.vy || 0) * vT * kT; // no farther than the spot he is going to
   [[T.x, T.y, 0], [Tx, Ty, 1]].forEach(function (c) {
     var cx = c[0], cy = c[1], l = dist(H.x, H.y, cx, cy); if (l < 1) return;
     this.defs().forEach(function (q) {
       var qx = q.x, qy = q.y; if (c[2]) { var uq = clamp(((q.x - H.x) * (cx - H.x) + (q.y - H.y) * (cy - H.y)) / (l * l), 0, 1), tq = Math.min(0.6, fl * uq); qx += (q.vx || 0) * tq; qy += (q.vy || 0) * tq; }
       var u = ((qx - H.x) * (cx - H.x) + (qy - H.y) * (cy - H.y)) / (l * l); if (u <= 0 || u >= 1.04) return;
-      var sd = segDist(qx, qy, H.x, H.y, cx, cy); if (sd >= E.V2.BODYW || (best && sd >= best.sd)) return;
+      var sd = segDist(qx, qy, H.x, H.y, cx, cy); if (sd >= E.V2.BODYW || (all[q.i] && sd >= all[q.i].sd)) return;
       var a = u * l, b = Math.max(0, (1 - u) * l);
-      best = { q: q, sd: sd, u: u, end: a < E.V2.REACH ? 'from' : b < E.V2.REACH ? 'to' : '', glued: Math.min(a, b) < E.V2.GLUE };
+      all[q.i] = { q: q, sd: sd, u: u, end: a < E.V2.REACH ? 'from' : b < E.V2.REACH ? 'to' : '', glued: Math.min(a, b) < E.V2.GLUE };
     });
   }, this);
-  return best;
+  return Object.keys(all).map(function (k) { return all[k]; });
 };
-// V2: how the pass travels past the bodies in its way. A pass to a man near the rim over a defender, or over a man in the middle of
-// the lane or fronting the catcher, is a lob: released overhead, caught high, its airtime real flight under gravity (32.2 ft/s/s), not
+// V2: how the pass travels past the bodies in its way (every one of them). A pass over a man in the middle of the lane or fronting
+// the catcher (12+ ft), or to a man near the rim over any defender (15+ ft), is a lob: released overhead, caught high, its airtime real flight under gravity (32.2 ft/s/s), not
 // a chest pass's. Over the passer's own man it goes overhead, released above his hands. A short one goes under them, off the floor.
 // The drawing takes the route and the heights from the flight.
 Sim.prototype.passRoute = function (H, T, f) {
-  var l = pd(H, T), hp = hoop(this.offTeam), B = this.laneBody(H, T), lane = 99, rim = pd(T, hp) < 9;
+  var l = pd(H, T), hp = hoop(this.offTeam), Bs = this.laneBodies(H, T), B = null, over = false, front = false, lane = 99, rim = pd(T, hp) < 9;
+  Bs.forEach(function (b) { if (b.end !== 'from') over = true; if (b.end === 'to') front = true; if (!B || b.q.r.hgt > B.q.r.hgt) B = b; }); // a man in the middle or fronting the catcher has to be thrown over; the tallest sets the height
   this.defs().forEach(function (q) { lane = Math.min(lane, segDist(q.x, q.y, H.x, H.y, T.x, T.y)); });
-  var lob = B && (rim ? l > 14 : B.end !== 'from' && l >= 12), z0, z1, a; // only when a body is in its way: an open lane takes a chest pass
+  var lob = B && (rim ? l > 14 || front && l >= 12 : over && l >= 12), z0, z1, a; // only when a body is in its way: an open lane takes a chest pass
   if (lob) {
     z0 = 7.2; z1 = rim ? 8 : 7.2; a = Math.max(Math.max(z0, z1) + clamp(1.5 + l / 12, 2.5, 4.5), B ? B.q.r.hgt / 12 * 1.33 + 1 : 0);
     f.style = 'lob'; f.dur = Math.sqrt(2 * (a - z0) / G32) + Math.sqrt(2 * (a - z1) / G32);

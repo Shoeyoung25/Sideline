@@ -3,7 +3,7 @@
 // step, every decision to shoot, every release and every pass, without changing what happens: watchers only read positions
 // and the sim's public state, they never call engine functions that could draw a random number.
 // The bank is REPORT-ONLY for now: each check prints its value against its target and the file exits 0. Pass --strict (or set
-// BANK_STRICT=1) to make a check outside its target fail the run; checks marked gate: true fail without it (none yet). The
+// BANK_STRICT=1) to make a check outside its target fail the run; checks marked gate: true fail without it (scenarios 11 and 11b, property 4 since the passing vision PR). The
 // plan is to flip checks to gates one by one as the rules-based engine PRs land.
 const path = require('path'), root = path.join(__dirname, '..', '..');
 require(path.join(root, 'data.js'));

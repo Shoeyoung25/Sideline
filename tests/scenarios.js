@@ -1,7 +1,7 @@
 // Edge-case bank, part 1: scenario rules taken from engine bugs already fixed (docs/ENGINE_V2.md, Dec 3 and 4 2026), checked as
 // rates over seeded V2 trips. Each rule names a situation (a precondition watched on the court) and what must (not) happen next.
 // Reads are noisy, so each one is a rate over many trips, not a single replay.
-// REPORT-ONLY for now (see tests/lib/bank.js): prints every rule against its target and exits 0; --strict makes misses fail.
+// Report-only except checks marked gate (11 and 11b since the passing vision PR); --strict makes every miss fail.
 // The rules-based engine restructure turns these into gates one by one as each Stage 2 PR lands.
 // node tests/scenarios.js [trips per seed] [--strict]
 const B = require('./lib/bank.js'), { E, C, dist, speed, seg, isThreeSpot } = B;
@@ -164,7 +164,7 @@ for (const s of SEEDS) {
   B.sweep({ n: Math.round(N / 4), seed: s + 2, chain: false, def: (call, G) => Object.assign({}, call, C.LOOKS[G.pos % 2]) }, zoneW('man'));
 }
 
-const r = (k, label, lo, hi, min) => { const c = T(k); return B.rate(label, c.hits, c.n, lo, hi, { ex: c.ex, min: min == null ? 40 : min }); };
+const r = (k, label, lo, hi, min, gate) => { const c = T(k); return B.rate(label, c.hits, c.n, lo, hi, { ex: c.ex, min: min == null ? 40 : min, gate: !!gate }); };
 const per100 = (k, label, lo, hi) => B.value(label + ', per 100 trips', 100 * T(k).hits / Math.max(1, T('trips').n), T('trips').n, lo, hi, { pct: false });
 const ratio = (k) => T(k + 'Net').hits ? T(k + 'Run').hits / T(k + 'Net').hits : 0, zoneRatio = ratio('zone'), manRatio = ratio('man');
 const checks = [
@@ -179,8 +179,8 @@ const checks = [
   r('kick', ' 8. Catch at the arc, closeout there, 12+ s: catch-and-shoot three', 0, 0.05),
   r('long2', ' 9. Driver 13-16 ft, help at the rim, 12+ s: settles for a long two', 0, 0.05),
   r('forgot', '10. Forgets the play: the shot goes up into a hand (d1 under 4)', 0, 0.02, 10),
-  r('glued', '11. A defender glued in the line and the pass is a chest pass through him', 0, 0.02),
-  r('frontLob', '11b. Fronted catcher within 8 ft of the rim: not a lob', 0, 0.10, 20),
+  r('glued', '11. A defender glued in the line and the pass is a chest pass through him', 0, 0.02, 40, true), // gate since the passing vision PR
+  r('frontLob', '11b. Fronted catcher within 8 ft of the rim: not a lob', 0, 0.10, 20, true), // gate since the passing vision PR (was .26)
   r('inbLine', '12. Half-court inbound with a defender in the line', 0, 0.01),
   r('deepOpen', '13. Shooter 85+ with the ball 28-36 ft out, nobody within 8 ft for 0.7 s', 0, 0.05, 20),
   r('deep3', '13b. Threes from 28+ ft scored 6+ ft open', 0, 0.25, 20),

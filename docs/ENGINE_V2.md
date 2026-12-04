@@ -196,3 +196,24 @@ this file name the old files; this is where each part went.
 
 Unchanged: `core.ts`, `sim.ts` (the Sim and the start of a trip), `movement.ts`, `freethrows.ts`, `calls.ts`, `frame.ts`, `api.ts`
 (now also `E.V2_API`).
+
+## Passing vision as rules (Dec 4 2026, restructure wave 2, first PR)
+
+`src/engine/ai/vision.ts` now judges every defender in the line of a pass, not only the squarest one (`laneBodies`, one entry a
+defender; `laneBody` is the squarest of them):
+
+- **Risk.** Each glued body (right on the passer or the catcher) adds its own `E.V2.BODY` term and the pass takes the largest, so a
+  man stepping into the middle of the lane can never hide the one fronting the catcher. Before, the squarest body stood in for all
+  of them, and 4.5% of the time a defender stepping into the line made the pass look safer (tests/props.js property 4, now a gate).
+  `E.V2.BODY` went from 0.25 to 0.12: a pass now meets every glued man, so each counts for less; this is the one knob the PR uses.
+- **Route.** One rule for every body: a man in the middle of the lane or fronting the catcher is thrown over (a lob, 12+ ft); near the
+  rim any body in the line means a lob from 15+ ft; the passer's own man alone means an overhead or a bounce. The tallest body sets
+  the lob's height. Before, a fronted big at the rim got a line drive 26% of the time (12-14 ft entries, and entries where the
+  passer's own man was squarer than the fronter); now 7% (tests/scenarios.js 11b, now a gate with 11).
+- **Recorder.** A pass caught and thrown on in the same engine step is recorded as a catch and a throw by the catcher. Before, the
+  next flight was drawn from the old passer's hands, an 18 ft jump (courtmotion seed 345).
+
+Measured on the 9 band seeds (tests/equiv.js, 2000 possessions a seed) against main before the change: every measure within its
+tolerance (points per possession 1.172 to 1.177, rim FG .624 to .624, 3P% .358 to .378, ORB% .284 to .267). Fingerprint and
+equivalence baselines re-saved. Left over: a pointer man (`jumper`) who leaves his catcher to stand in the lane stops counting
+as a jumper (rare, property 4 allows 0.05%).
