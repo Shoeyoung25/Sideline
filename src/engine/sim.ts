@@ -13,8 +13,9 @@ export function stackCut(v) { // how much of a pile of bonuses to take back
   return sum - Math.min(kept, 0.075);
 }
 export function bg(p, id) { var b = p && p.r.b; return b && !E.noBadges ? BF[b[id] || 0] : 0; }
-export function Sim(teams, seed) {
-  this.rv = !!E.REAL; // the V2 engine switch for this sim (coach's simOf can set it per game)
+export function Sim(teams, seed, rv) {
+  if (!(rv == null ? E.REAL : rv) && E.V1) return new E.V1.Sim(teams, seed); // Classic V1 plays on its own frozen copy (src/engine-v1), so this engine is free to change
+  this.rv = rv == null ? !!E.REAL : !!rv; // the V2 engine switch for this sim (coach's simOf picks it per game)
   this.rand = mulberry(seed || 1); this.rand2 = mulberry(((seed || 1) ^ 0x5bd1e995) + 17); // rand2: the coach's pointers draw from their own stream, so marking a spot does not reshuffle the rest of the trip
   this.t = 0; this.P = []; this.score = [0, 0]; this.events = []; this.done = null;
   this.inbound = false; this.offTeam = 0; this.defTeam = 1; this.sc = 24;

@@ -22,7 +22,7 @@ let bad = 0; const check = (ok, msg) => { console.log((ok ? 'ok   ' : 'OUT  ') +
 })();
 
 // 2. coverages
-const P = E.Sim.prototype, sh0 = P.shoot; let rows = [];
+const P = (E.REAL ? E : E.V1 || E).Sim.prototype, sh0 = P.shoot; let rows = [];
 P.shoot = function (p) { const s = this.shotInfo(p); rows.push({ who: p.slot === 0 ? 'hand' : p.slot === 4 ? 'scr' : 'oth', type: s.type, pu: !!p.dribbled, d1: s.d1 }); return sh0.call(this, p); };
 const cov = {};
 for (const cv of ['drop', 'hedge', 'trap', 'switch', 'stay']) {
@@ -89,7 +89,7 @@ check(cov.stay.handRim > cov.drop.handRim + 0.04 && cov.stay.handRim > cov.hedge
   const sim = new E.Sim([C.deal(3)[0].map(C.P), C.deal(3)[1].map(C.P)], 5); sim.begin(0); sim.startPossession(0, C.offPlan(C.PLAYS[0], null, true, { style: 'motion' }), C.defPlan({ sch: 'man' }, C.deal(3)[1]));
   const S = sim.op(0), D = sim.guardOf(S), hp = { x: 25, y: 88.75 }; sim.ball.h = S.i; S.x = 25; S.y = hp.y - 25; S.dribbled = true; sim.defs().forEach((q, j) => { q.x = 2 + j * 3; q.y = 40; }); D.x = 25; D.y = S.y - 3; D.stun = 0.4; D.trailUntil = sim.t + 1; // three feet behind him, still caught on the screen
   const s = sim.shotInfo(S); check((s.d1 - 1.5) / 4.5 < 0.55, 'a man three feet behind the shooter, chasing over the screen, still contests it (d1 ' + s.d1.toFixed(2) + ' ft)');
-  const nyk = C.starters('NYK'), den = C.starters('DEN'), P0 = E.Sim.prototype, s0 = P0.shoot; let sh = 0, w3 = 0;
+  const nyk = C.starters('NYK'), den = C.starters('DEN'), P0 = (E.REAL ? E : E.V1 || E).Sim.prototype, s0 = P0.shoot; let sh = 0, w3 = 0;
   P0.shoot = function (p) { const i = this.shotInfo(p); sh++; if (p.slot !== 0 && p.slot !== 4 && i.type === 'three' && i.d1 >= 5.3) w3++; return s0.call(this, p); };
   for (let i = 0; i < N * 2; i++) { const G = { teams: [nyk, den], off: 0, score: [0, 0], hist: [], hot: {}, calls: [[], []], pos: 0, total: 14 }; C.run(G, C.offPlan(C.PLAYS[0], G, true, { style: 'motion' }), C.defPlan({ sch: 'man', cover: 'drop' }, den), 7000 + i); }
   P0.shoot = s0; const tr = N * 2; console.log('     Brunson and Towns high pick and roll against Denver in a drop: wide open kick-out threes ' + (w3 / tr).toFixed(2) + ' a trip');

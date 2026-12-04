@@ -4,6 +4,7 @@ import { BADGE_IDS, Sim } from './sim';
 import { CL, CW, RIMY, h2w, hoop, w2h } from './core';
 
 import { E } from './core';
+import { E as V1 } from '../engine-v1/index';
 
 // the engine object (declared in core.ts so every part can reach it while the engine loads)
 Object.assign(E, { Sim: Sim, h2w: h2w, w2h: w2h, hoop: hoop, CW: CW, CL: CL, RIMY: RIMY, BADGE_IDS: BADGE_IDS, BADGE_BASE: 0.025, TO_K: 1.6, ZC: 0.008, ZRIM: 0.014, FREE: 0.05,
@@ -16,4 +17,5 @@ E.V2 = { REL_CS: 0.66, REL_SK: 0.007, REL_MIN: 0.4, REL_MAX: 0.75, REL_LEFT: 0.1
   BODY: 0.25, BODYW: 1.3, REACH: 4.5, GLUE: 2.6,
   CLTAU: 0.75, CLV0: 12, CLVK: 5, CLMAN: 1 }; // a body in the line of a pass (ai/vision.ts laneBody) // shot and foul constants, calibrated by tests/balance.js
 // what the V2 upgrades add to the public objects (tests/lib/fingerprint.js leaves them out when it compares with Classic V1)
-E.V2_API = { E: ['REAL', 'V2'], Sim: ['releaseTime', 'gather', 'updGather', 'flight2', 'rimResult', 'missLanding', 'orbK', 'foulZone', 'puRoom', 'floater', 'chainOut', 'chainStart', 'updTrans', 'endTrans', 'updDefTrans', 'transRead', 'ghost', 'handLag', 'projDist', 'pumpFake', 'cutThrough', 'laneBody', 'passRoute', 'forceDrawn'] };
+E.V1 = V1; // the frozen Classic V1 engine: a sim made with the switch off is one of its sims
+E.V2_API = { E: ['REAL', 'V2', 'V1'], Sim: ['releaseTime', 'gather', 'updGather', 'flight2', 'rimResult', 'missLanding', 'orbK', 'foulZone', 'puRoom', 'floater', 'chainOut', 'chainStart', 'updTrans', 'endTrans', 'updDefTrans', 'transRead', 'ghost', 'handLag', 'projDist', 'pumpFake', 'cutThrough', 'laneBody', 'passRoute', 'forceDrawn'] };
