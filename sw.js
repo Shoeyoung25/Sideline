@@ -1,7 +1,7 @@
 /* Sideline offline support. Tries the network first so a new build shows up at once, but never waits on a bad
    signal: after 3.5 s with no answer it serves the last copy it saw, so lessons and games against the computer
    start fast on a slow network and work with no signal at all. */
-var CACHE = 'sideline-v7'; // v7: game files kept per build (older caches are deleted when this worker takes over)
+var CACHE = 'sideline-v8'; // v8: build stamps are now a hash of the files (Dec 4 2026); older caches are deleted when this worker takes over
 var SLOW = 3500;
 self.addEventListener('install', function (e) { self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); })); }).catch(function () {}).then(function () { return self.clients.claim(); })); });

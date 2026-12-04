@@ -3,7 +3,7 @@
 The source is TypeScript in `src/`, split into small modules so several pieces of work can go on at once without
 colliding. `npm run build` turns it into the plain script files the site serves from the repo root (`data.js`,
 `engine.js`, `coach.js`, `board.js`, `learn.js`, `store.js`, `native.js`, `app.js`, plus `sim-worker.js`).
-Cloudflare Pages and GitHub Pages serve the repo as it is, with no build step of their own, so **the built files are
+Cloudflare Pages (the one link) and GitHub Pages (which only forwards there) serve the repo as it is, with no build step of their own, so **the built files are
 committed**: edit `src/`, run `npm run build`, commit both. Never edit the root `.js` files by hand (each one says so on its
 first line); CI fails when they do not match `src/`.
 
