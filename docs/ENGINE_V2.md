@@ -331,3 +331,34 @@ The value of waiting still matches play (`tests/wait.js`). In finer bins with 4,
 `tests/pullups.js` now takes its IQ forcing check from the defense thread's version. That version compares each reader's chance to force a contested drawn shot, found by replaying the roll. The old version counted the rolls, and the best readers get about 5 a sweep.
 
 Bands to watch next: mid-range share (.203) and free throws per FGA (.207). Both are close to their floors.
+
+## The shot read: players judge a shot like players (Dec 4 2026, decision chooser)
+
+Shuyang asked for shooting decisions that are not based on how many points a shot is worth. A player reads the contest, his own ability, his traits, his shot preferences and his IQ, and whether he is moving or set. Before this change every shooting moment compared the shot's expected points with a bar, so a contested three (about 1.0 point) looked as good as an open floater, and players took threes into a hand.
+
+Now every half-court shooting moment asks one question, `wantsShot(H, si, how)` in `src/engine/ai/decide.ts`: is this my shot, now? The moments are the main read in `decide`, the catch, the live pull-up, the pull-up three off a ball screen, the floater at the help wall and the stop after a failed kick-out, the coach's drawn shot, the end-of-step shot, the poor reader who forgets the play, and the layup at the end of a drive. The read (`shotRead`) is built from:
+
+| Cue | What it is |
+| --- | --- |
+| His make chance with nobody on him | Rating at the spot, range, corner, zone in front of him (from `shotInfo`) |
+| The contest he sees | What the hand takes off that, with the closeout read ahead and his counters and badges in it, weighed `E.V2.READ.A` (4) times. A poor reader sees half of it (`SEE0`), a smart one all of it. Contact in the paint he can draw a whistle from does not put him off (`FOUL`) |
+| What he likes | Shot diet (`tendS`), the coach's shot call, pull-up or floater habit on the move, catch rhythm, the low-IQ hero streak, the play's leash |
+| A read error | `readNoise` by IQ, held for `READ.T` (0.8 s) per catch, so looking again does not make a contested shot look better |
+
+He shoots when the read clears what a shot of this kind must feel like (`READ.N`: rim .50, short .46, long two .45, three .23 after the contest weight; an open three feels fine, a contested one does not) plus his bar for the moment (`shotBar`: +0.04 with the whole clock, -0.08 late, moved by the coach's pace and a stale trip). With 3.6 s or less the old points comparison still picks the best shot or pass. Passes, drives and post-ups are still judged by what they get the team, and transition reads (live 4th) are unchanged.
+
+Before and after on the 9 band seeds (2,000 trips each):
+
+| Measure | Main | Shot read |
+| --- | --- | --- |
+| Threes with the closest man under 4 ft (effective) | .526 of threes | .421 |
+| Tightly contested threes per trip | .201 | .152 |
+| Three-point attempt share | .418 | .391 |
+| Points per possession | 1.209 | 1.202 |
+| Mid-range share (short + long) | .209 | .240 |
+| Free throws per FGA | .217 | .232 |
+| Turnovers per possession | .135 | .124 |
+
+The three-point attempt share band is now .36 to .41, under the NBA's .42 (Shuyang asked for fewer threes than the league). Every band in `tests/engine2.js` holds on all three seed groups at 10,000 trips a seed. The tight-minus-open contest cost of threes (`gap3`) sits at .061 to .063 against its .06 floor: players now pass on the worst contests, so the tight threes that do go up are the ones the hand bothers least.
+
+Traps found tuning it: the whistle read on jumpers made long twos into contact look free (long twos drawing free throws went over .09); applied to the paint only. A long-two norm of .50 cut long twos to 0.5% of shots, which left the ORB% on long misses to noise; .45 brings them back to about 1.5%.

@@ -11,7 +11,7 @@ const TARGETS = [
   ['tov', 'Turnovers per possession', 0.10, 0.16],
   ['orb', 'Offensive rebound % of misses', 0.25, 0.30],
   ['ftr', 'Free throws per FGA', 0.20, 0.32],
-  ['par3', 'Three-point attempt share', 0.36, 0.47], // NBA .43; .38 since the computer, reading the measured table, calls off-ball screen plays less (known gap, docs/ENGINE_V2.md)
+  ['par3', 'Three-point attempt share', 0.36, 0.41], // under the NBA's .42 (Shuyang, Dec 4 2026: fewer threes than the league); players take a three when it feels open, not because it is worth 3
   ['p3', 'Three-point %', 0.352, 0.39],
   ['prim', 'At the rim FG%', 0.62, 0.73],
   ['fmid', 'Mid-range share', 0.20, 0.32],
