@@ -108,13 +108,14 @@ Sim.prototype.updDefense = function (dt) {
   if (zone) {
     var zw = {}; [0, 1, 2, 3, 4].forEach(function (jj) { zw[jj] = h2w(off, d.zspots[jj][0], d.zspots[jj][1]); });
     var free = [0, 1, 2, 3, 4].filter(function (jj) { return jj !== d.anchor && d.zman[jj] == null && self.dp(jj).stun <= 0; });
-    var atk = this.offs().filter(function (q) { return pd(q, hp) > 9 && pd(q, hp) < 34 && !d.zmanOf[q.slot]; }).sort(function (a, b) { return (a === H ? -1 : dist(a.x, a.y, bx, by)) - (b === H ? -1 : dist(b.x, b.y, bx, by)); });
+    var zH = H || (this.rv && this.ball.fly && this.ball.fly.type === 'pass' ? this.P[this.ball.fly.to] : null); /* V2: a zone closes out on the flight of the pass: the man it is thrown to is the ball already */
+    var atk = this.offs().filter(function (q) { return pd(q, hp) > 9 && pd(q, hp) < 34 && !d.zmanOf[q.slot]; }).sort(function (a, b) { return (a === zH ? -1 : dist(a.x, a.y, bx, by)) - (b === zH ? -1 : dist(b.x, b.y, bx, by)); });
     atk.forEach(function (q) {
       if (!free.length) return;
       var bi2 = 0, bd2 = 1e9; free.forEach(function (jj, k2) { var dd2 = pd(self.dp(jj), q) + (dist(zw[jj].x, zw[jj].y, q.x, q.y) > d.zr[jj] ? 1000 : 0); if (dd2 < bd2) { bd2 = dd2; bi2 = k2; } });
       if (bd2 >= 1000) return; // nobody's zone reaches him: he is left alone
       var jj2 = free.splice(bi2, 1)[0];
-      if (q === H) zBall = jj2; else zMan[jj2] = q;
+      if (q === zH) zBall = jj2; else zMan[jj2] = q;
     });
   }
   // a pointed spot nobody's man is in yet: the nearest off-ball defender who took the pointer in shades toward it (help camped in the
@@ -135,7 +136,7 @@ Sim.prototype.updDefense = function (dt) {
     else if (dt2 >= 0 && d.dblBy === j) { var X = this.op(dt2); u = unit(X.x, X.y, hp.x, hp.y); tx = X.x + u.x * 1.8 - u.y * 1.6; ty = X.y + u.y * 1.8 + u.x * 1.6; }
     else if (helper === D) { u = unit(hp.x, hp.y, H.x, H.y); tx = hp.x + u.x * 4.5; ty = hp.y + u.y * 4.5; }
     else if (zone && d.zman[j] == null) {
-      if (zBall === j) { u = unit(H.x, H.y, hp.x, hp.y); tx = H.x + u.x * 3.2; ty = H.y + u.y * 3.2; }
+      if (zBall === j) { u = unit(zH.x, zH.y, hp.x, hp.y); tx = zH.x + u.x * 3.2; ty = zH.y + u.y * 3.2; }
       else {
         var zp = h2w(off, d.zspots[j][0], d.zspots[j][1]); if (d.anySp) { var zq = this.spotFor(D, zp.x, zp.y, 'deny', 11) || this.spotFor(D, zp.x, zp.y, 'steal', 11); if (zq) zp = { x: zp.x + (zq.x - zp.x) * 0.45, y: zp.y + (zq.y - zp.y) * 0.45 }; } // a zone man leans toward the spot his coach pointed to
         tx = zp.x + (bx - zp.x) * 0.3; ty = zp.y + (by - zp.y) * 0.3;
@@ -152,7 +153,7 @@ Sim.prototype.updDefense = function (dt) {
       if (H === M) {
         var dOn = pr === 'sag' ? 4.3 : pr === 'tight' || spP === 'deny' || spP === 'lock' ? 1.9 : pr === 'contest' ? 1.4 : 3.2 + clamp((76 - M.r.three) / 16, -0.5, 1.1);
         if (this.rv && !M.dribbled && pr !== 'tight' && pr !== 'contest' && !spP && t - (M.catchT || -9) < 1.1 && t - (M.offScrT || -9) > 2) dOn += E.V2.CLGAP; // V2: a closeout on a catch arrives under control, a long arm away, so a shot fake does not send him flying (a man chasing a shooter off a screen stays on his hip instead)
-        r = dm - dOn; if (!pressing) r = Math.min(r, 26.5); r = Math.max(r, 1.5);
+        r = dm - dOn; if (!pressing) r = Math.min(r, this.rv ? 26.5 + clamp((M.r.three - 70) / 12, 0, 1) * 5 : 26.5); r = Math.max(r, 1.5); /* V2: a shooter with range is picked up out past 30 ft, so a deep pull-up is not a free look */
         tx = hp.x + u.x * r; ty = hp.y + u.y * r;
       } else {
         var dOff = pr === 'sag' ? 3.6 : pr === 'tight' ? 2.2 : pr === 'contest' ? 1.6 : 3.4 + clamp((78 - M.r.three) / 14, -0.8, 1.4);
@@ -172,7 +173,10 @@ Sim.prototype.updDefense = function (dt) {
           if (along > 0 && along < ll + 1 && Math.abs(perp) < 1.6) { var sg = perp >= 0 ? 1 : -1, push = sg * 1.6 - perp; tx += ly / ll * push; ty -= lx / ll * push; } }
       }
     }
-    var tau = 0.12 + (99 - D.r.diq) / 99 * 0.3, k = 1 - Math.exp(-dt / tau);
+    var tau = 0.12 + (99 - D.r.diq) / 99 * 0.3;
+    if (this.rv) { D.cgo = false; var Bm = H || (this.ball.fly && this.ball.fly.type === 'pass' ? this.P[this.ball.fly.to] : null); /* V2 closeout: the man he has (or the zone spot he owns) has the ball or is about to catch it out on the floor. He reads it sooner and sprints, then chops his feet (move) */
+      if (Bm && pd(Bm, hp) > 15 && !Bm.driving && !(D.trailUntil > t) && !(D.mode && D.modeUntil > t) && D !== helper && j !== d.dblBy && (zone ? zBall === j : this.op(d.assign[j]) === Bm) && dist(D.x, D.y, tx, ty) > 4) { tau *= E.V2.CLTAU; D.cgo = true; } }
+    var k = 1 - Math.exp(-dt / tau);
     D.tx += (clamp(tx, 1, 49) - D.tx) * k; D.ty += (clamp(ty, 1, 93) - D.ty) * k; D.sp = 0.97;
   }
   this.screens(H, zone);

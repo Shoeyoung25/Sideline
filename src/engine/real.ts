@@ -71,7 +71,7 @@ Sim.prototype.projDist = function (q, p, tRel) {
   var avail = tRel - E.V2.HAND - 0.08 - Math.max(0, q.stun) * 0.8 - Math.max(0, (q.reactUntil || 0) - this.t); // 0.08: he has to get going
   var dd = pd(q, p); if (avail <= 0) return dd;
   var gx = q.tx - q.x, gy = q.ty - q.y, gl = Math.sqrt(gx * gx + gy * gy); if (gl < 0.3) return dd;
-  var v = (10 + q.r.spd / 99 * 6) * 0.97, m = Math.min(gl, v * avail), nx = q.x + gx / gl * m, ny = q.y + gy / gl * m;
+  var v = (10 + q.r.spd / 99 * 6) * 0.97; if (q.cgo) v = Math.max(v, (E.V2.CLV0 + q.r.spd / 99 * E.V2.CLVK) * 0.97); /* he sees the sprint coming */ var m = Math.min(gl, v * avail), nx = q.x + gx / gl * m, ny = q.y + gy / gl * m;
   return dist(nx, ny, p.x, p.y);
 };
 // the pump fake: a beat before he lets it go, a shooter who sees a man flying at him who will bother it far more than he thought

@@ -12,5 +12,6 @@ Object.assign(E, { Sim: Sim, h2w: h2w, w2h: w2h, hoop: hoop, CW: CW, CL: CL, RIM
 // The V2 engine switch (off: the game plays exactly like Classic V1) and its constants. See real.ts and tests/engine2.js.
 E.REAL = false;
 E.V2 = { REL_CS: 0.66, REL_SK: 0.007, REL_MIN: 0.4, REL_MAX: 0.75, REL_LEFT: 0.15, REL_PU: 0.36, REL_RIM: 0.1, REL_DUNK: 0.2, REL_POST: 0.3, ENTRY: 45, HAND: 0.2, HAND_RIM: 0.1, PROJ: 1, CLGAP: 0.7, SB: 0.08, PU3: 0.01, PU3D: 3.0, PU_TIGHT: 0.08, PU_OPEN: 0.55, PU_STICK: 0.35, PU_PLAN: 0.03, FORGET_D1: 3.5, PU_STICK_D1: 4.0, PU_PLAN_D1: 3.4, PFV: 6, DRIBV: 0.9, PU_MID: 0.15, PU_D1S: 2.2, PULLUP: 0.1, FLOAT: 0.4, KICKS: 0.2, PUSH_BACK: 2, OPEN0: -0.04, MIDCUT: 0.1, TRANS_MAX: 5, TRANS_BAR: 1.36, TRANS3: 0.2, B3: 0.12, CK: 1.9, SOC: 1.1, HABD: 2.5, COR: 0.05, OFFSCR: 0.4, MOVE: 0.12, RHY3: -0.09, ICE_STUN: 0.12, ICE_BEAT: 0.05, USE0: 0.33, USE: 0.08, FLOATX: 0, TRANS_DRV: 0.12, SPR0: 15, SPRK: 8,
-  ORB_RIM: 1.9, ORB_SHORT: 1, ORB_MID: 0.75, ORB_THREE: 1.25, FOUL_RIM: 0.2, FOUL_SHORT: 0.1, FOUL_MID: 0.12, FOUL_THREE: 0.03,
-  BODY: 0.25, BODYW: 1.3, REACH: 4.5, GLUE: 2.6 }; // a body in the line of a pass (passing.ts laneBody) // shot and foul constants, calibrated by tests/balance.js
+  ORB_RIM: 1.9, ORB_SHORT: 1, ORB_MID: 0.75, ORB_THREE: 1.25, FOUL_RIM: 0.2, FOUL_SHORT: 0.1, FOUL_MID: 0.085, FOUL_THREE: 0.03,
+  BODY: 0.25, BODYW: 1.3, REACH: 4.5, GLUE: 2.6,
+  CLTAU: 0.75, CLV0: 12, CLVK: 5 }; // a body in the line of a pass (passing.ts laneBody) // shot and foul constants, calibrated by tests/balance.js
