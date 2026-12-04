@@ -172,3 +172,27 @@ The engine is being reorganized into rules by topic (plan: thread "Restructure e
   nothing). It lists every commit by the chain of moments that led to it, and the measured value of waiting: what a half-court
   trip with the ball in hand went on to score at each shot clock. First run (3000 trips): about 1.18 from 24 to 14 s and about
   1.03 to 1.05 from 14 to 7 s, close to `decide`'s clock bars (1.24, 1.07, 0.99).
+
+## Where the engine lives, by topic (Dec 4 2026)
+
+The engine files were split by topic, code unchanged (the V2 fingerprint and Classic V1 both match frame for frame). Older notes in
+this file name the old files; this is where each part went.
+
+| Topic | File | Was in |
+| --- | --- | --- |
+| Contesting: hand at release, closeout projection, pump fake | `src/engine/ai/contest.ts` | real.ts |
+| Shot value: openness and make chance (`shotInfo`), shooting motion, fouls by zone, habits (`tend`), a catch's value (`catchEV`) | `src/engine/ai/shots.ts` | shooting.ts, real.ts, passing.ts |
+| Passing vision: IQ, vision and passing skill, `sees`, `passRisk`, `passOpt`, `laneBody`, `passRoute`, `pass` | `src/engine/ai/vision.ts` | reading.ts, passing.ts |
+| Decisions: `decide`, `live`, `scan`, `swing`, `extraPass`, `drawnRead`, `kickOut`, `floater`, `cutThrough`, `tryOptions`, `forceDrawn` | `src/engine/ai/decide.ts` | reading.ts, reads.ts, real.ts, passing.ts |
+| Running a drawn play: steps, handoffs, lead passes, inbound, `updOffense` | `src/engine/ai/plays.ts` | reads.ts |
+| Explaining a pass-up (`whyNot`, `commitWhy`) | `src/engine/ai/explain.ts` | reads.ts |
+| Knowledge: pointers, plays seen, scouted families | `src/engine/ai/knowledge.ts` | sim.ts, shooting.ts, reads.ts |
+| Ball handling: `pBeat`, `laneOpen`, `driveEV`, `startDrive` | `src/engine/ai/handle.ts` | driving.ts |
+| Off the ball: spacing, cuts, gap cuts, ghost screens, `styleAction` | `src/engine/ai/offball.ts` | offense.ts, real.ts |
+| Transition (live 4th only) | `src/engine/ai/transition.ts` | real.ts, reads.ts |
+| Defense and screens | `src/engine/ai/defense.ts` | defense.ts |
+| Ball flight, rim, rebound landing | `src/engine/physics/flight.ts` | real.ts, passing.ts |
+| What a shot, rebound, turnover or foul does to the trip | `src/engine/physics/outcome.ts` | shooting.ts |
+
+Unchanged: `core.ts`, `sim.ts` (the Sim and the start of a trip), `movement.ts`, `freethrows.ts`, `calls.ts`, `frame.ts`, `api.ts`
+(now also `E.V2_API`).

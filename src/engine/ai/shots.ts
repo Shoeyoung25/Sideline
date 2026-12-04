@@ -1,9 +1,75 @@
 // @ts-nocheck
-/* engine.js: shooting and rebounds (split from engine.js). */
-import { Sim, bg, stackCut } from './sim';
-import { clamp, dist, h2w, hoop, pd, unit, w2h } from './core';
-import { E } from './core';
+/* SHOT VALUE: the look (openness) and the make chance of a shot, the shooting motion, fouls by zone, shot habits, a catch's value (split from the engine files by topic, Dec 4 2026; code unchanged). */
+import { sk } from './vision';
+import { E, clamp, dist, hoop, pd, unit, w2h } from '../core';
+import { Sim, bg, stackCut } from '../sim';
 
+// ---------- the shooting motion ----------
+// How long from the moment he decides (or catches it) until the ball leaves his hands. A catch and shoot runs about 0.6 s from the
+// catch in the NBA (a quick release like Curry's about 0.4); the time he already spent deciding counts toward it, because the catch
+// is the gather. A pull-up is the stop and the rise; a layup is the last step.
+Sim.prototype.releaseTime = function (p, s) {
+  var r = p.r, V = E.V2, t = this.t;
+  if (s.type === 'rim') return { g: s.qd > 0.5 ? V.REL_DUNK : V.REL_RIM, g0: t };
+  if (p.post) return { g: V.REL_POST, g0: t };
+  var sk = s.type === 'three' ? r.three : s.type === 'mid' ? r.mid : (r.mid + r.ins) / 2;
+  var full = clamp(V.REL_CS - (sk - 80) * V.REL_SK - 0.03 * bg(p, 'ded') - 0.02 * bg(p, 'smo'), V.REL_MIN, V.REL_MAX);
+  if (p.dribbled) { var pu = clamp(V.REL_PU - (sk - 80) * V.REL_SK * 0.6, 0.24, 0.5); if (s.type === 'short') pu *= 0.85; return { g: pu, g0: t }; } // stop and rise (a floater is quicker)
+  var e = clamp(t - (p.catchT != null ? p.catchT : t), 0, full); // already in his hands this long: the catch was the start of the gather
+  return { g: Math.max(V.REL_LEFT, full - e), g0: t - e };
+};
+// he has decided to shoot: hold the ball through the gather and the rise, then release (updGather calls shoot() again)
+Sim.prototype.gather = function (p, s) {
+  var R = this.releaseTime(p, s), g = R.g;
+  if (this.sc - 0.05 < g) g = Math.max(0.06, this.sc - 0.05); // the clock is going: he gets it off however he can
+  var self = this; this.gath = { i: p.i, at: this.t + g, g0: R.g0, t0: this.t, type: s.type, d1: s.d1, ev: s.ev, d0: this.defs().map(function (q) { return pd(q, p); }) }; this.gath.hist = [[this.t, this.gath.d0]];
+  if (s.type !== 'rim') { p.tx = p.x; p.ty = p.y; p.driving = false; p.path = null; } // a jumper stops and rises; a layup keeps its last step
+  if (!p.dribbled && s.type !== 'rim' && !p.post) this.gath.rel = this.t + g - R.g0; // catch to release on a catch and shoot, for the calibration test // catch (or stop) to release, for the calibration test
+};
+Sim.prototype.updGather = function () {
+  var G = this.gath, p = this.P[G.i]; if (this.ball.h !== p.i || this.done) { this.gath = null; return; } // he lost it in the gather
+  G.hist.push([this.t, this.defs().map(function (q) { return pd(q, p); })]);
+  if (this.t < G.at) { if (!G.pf && this.t >= G.at - 0.24) this.pumpFake(G, p); return; }
+  this.gath = null; if (G.rel != null) (this.st.rel = this.st.rel || []).push(G.rel); // catch to release on a catch and shoot, for the calibration test (a pump fake never released)
+  this.relNow = true; this.relG0 = G.g0; this.relDL = this.handLag(G, G.type === 'rim' ? E.V2.HAND_RIM : E.V2.HAND); try { this.shoot(p); } finally { this.relNow = false; this.relDL = null; }
+};
+// free throws drawn by zone (NBA: rim 21.5% of shots, short mid 11.5%, long mid 5.7%, threes about 1.5%): contact still needs a
+// defender near him, a strong finisher draws more
+Sim.prototype.foulZone = function (type, d1, r, n1, dist0) {
+  var V = E.V2, near = clamp((5.5 - d1) / 3, 0, 1);
+  if (type === 'rim') return near * (V.FOUL_RIM + Math.min(0.1, r.fta * 0.011) + clamp((r.str - 75) * 0.0015, -0.03, 0.03) - 0.012 * bg(n1, 'wal'));
+  if (type === 'short') return near * (V.FOUL_SHORT + Math.min(0.05, r.fta * 0.005));
+  if (type === 'mid') return near * V.FOUL_MID;
+  return near * V.FOUL_THREE;
+};
+// ---------- the shot diet ----------
+// Real offenses take 30% of their shots from mid-range (22.5% short, 7.5% long); V1 takes 12%. The reason is the drive that
+// meets help: an NBA driver pulls up or floats it far more often than he kicks it out. How much room a pull-up needs:
+Sim.prototype.puRoom = function (s) { return s.type === 'short' ? E.V2.PU_D1S : this.sc > 6 ? 3.4 : 2.8; }; // long twos as V1 (already about the NBA's 7.5%)
+Sim.prototype.catch3 = function (H, T) { var e = this.catchEV(H, T), hp = hoop(this.offTeam), h = w2h(this.offTeam, T.x, T.y), three = pd(T, hp) >= 23.75 || (Math.abs(h.hx) >= 22 && h.hy < 14.2); return three ? e : -5; }; // only a catch beyond the arc counts
+// V2: a habit is a lean toward his kind of shot when it is there, not a reason to shoot over a hand. The lean toward the three
+// fades as the closeout arrives (gone with a man about 2.5 ft away, in full from about 4.5 ft), so a shooter's appetite for threes
+// does not outweigh a contest (Shuyang, Dec 4 2026: players pulled up from three without weighing contests).
+export function tendS(sim, p, s) { var t = tend(p, s.type); return sim.rv && s.type === 'three' && t > 0 ? t * clamp((s.d1 - E.V2.HABD) / 2, 0, 1) : t; }
+// shot tendencies (data.js: where each player really shoots from): a small pull toward his own habits, in points per shot
+export function tend(p, type) {
+  var r = p.r; if (r.t3 == null) return type === 'three' ? E.HAB3 : 0;
+  return (type === 'three' ? E.HAB3 : type === 'mid' ? E.HABM : 0) + E.TEND * (type === 'three' ? r.t3 - 0.417 : type === 'rim' ? r.tr - 0.227 : type === 'mid' ? r.tm - 0.153 : (r.tr + r.tm) / 2 - 0.190); // centred on the pool's average player (151 players, Dec 1 2026), so only a lean away from the average shows
+}
+Sim.prototype.catchEV = function (H, T) {
+  var l0 = pd(H, T), fl = l0 / 38 + Math.max(0, l0 - 24) / 70 + 0.42, close = Math.max(0, fl - 0.22) * 11.5, sw0 = clamp((30 - l0) / 10, 0, 1); /* the man guarding the passer needs a beat to leave him on a quick swing (E.CLOSE0 s, less on a long pass he sees coming): see cbG below */
+  // a cutter is judged where the ball will meet him, not where he is now (the lead pass): his man comes along only if he is with him
+  var mx = 0, my = 0, G = null, sp = Math.min(26, Math.sqrt(T.vx * T.vx + T.vy * T.vy)), left = dist(T.x, T.y, T.tx, T.ty), zone = this.d && this.d.style === 'zone';
+  if (sp > 7 && left > 2 && !T.scrPending) { var u = unit(T.x, T.y, T.tx, T.ty); G = this.guardOf(T); if (G && !zone && (pd(G, T) > 5 || G.reactUntil > this.t || G.stun > 0.2)) G = null; var go = G ? Math.min(left, sp * fl) : left; mx = u.x * go; my = u.y * go; } // a man who has lost his defender is led all the way to his spot (in a zone the next defender is always waiting)
+  if (mx || my) { var l1 = dist(H.x, H.y, T.x + mx, T.y + my); fl = l1 / 38 + Math.max(0, l1 - 24) / 70 + 0.42; close = Math.max(0, fl - 0.22) * 11.5; sw0 = clamp((30 - l1) / 10, 0, 1); } // the ball travels to where he will be
+  T.x += mx; T.y += my; if (G) { G.x += mx * 0.85; G.y += my * 0.85; }
+  var HG = this.d && this.d.style !== 'zone' ? this.guardOf(H) : null; if (HG && pd(HG, H) < 6) { this.cbG = HG; this.cbC = Math.max(0, close - E.CLOSE0 * 11.5 * sw0); }
+  var was = T.dribbled; T.dribbled = false; var s = this.shotInfo(T, close), s0 = this.shotInfo(T); T.dribbled = was; this.cbG = null;
+  T.x -= mx; T.y -= my; if (G) { G.x -= mx * 0.85; G.y -= my * 0.85; }
+  this.cOpen = s0.open; this.cType = s0.type; // how open he is where the ball will meet him, as the passer sees it now (before the closeout): the read that leaves a drawn play
+  if (s.type === 'rim' && this.d && this.d.help !== 'none') { var hpT = hoop(this.offTeam), G0 = this.guardOf(T), tag = 0; var tN = this.t; this.defs().forEach(function (q) { if (q !== G0 && q.stun <= 0.1 && pd(q, hpT) < 9) tag = E.TAG; else if (q === G0 && q.mode === 'drop' && q.modeUntil > tN && pd(q, hpT) < pd(T, hpT) + 1) tag = Math.max(tag, E.TAG * 0.8); }); /* the big in a drop is already waiting in front of his roller */ if (G0 && this.d.fam && (this.d.fam.k === 'pnr' || this.d.fam.k === 'cut')) tag = Math.max(tag, E.TAG * 0.9 * this.famQ(G0)); /* they have been beaten at the rim by this kind of action all night: the help is already loaded toward it */ return s.ev - tag + 0.5 * tend(T, 'rim'); } // a help defender sitting at the rim tags the roller or cutter: the read goes on to the next man
+  return s.ev + 0.5 * tendS(this, T, s);
+};
 // ---------- shooting ----------
 Sim.prototype.shotInfo = function (p, closeBy) {
   var hp = hoop(this.offTeam), h = w2h(this.offTeam, p.x, p.y), d = pd(p, hp), r = p.r, defs = this.defs();
@@ -20,7 +86,7 @@ Sim.prototype.shotInfo = function (p, closeBy) {
   var tRel = this.rv && E.V2.PROJ && !this.relNow && !closeBy && this.ball.h === p.i && !this.gath ? this.releaseTime(p, { type: type, qd: 0 }).g : null; // V2: how long until the ball would leave his hands
   var rim0 = type === 'rim', n1 = null, n2 = null, P1 = 0, P2 = 0, k, dd, sk, pr, q, beaten = false;
   for (k = 0; k < 5; k++) {
-    q = defs[k]; dd = pd(q, p); if (this.relDL && this.relDL[k] > dd) dd = this.relDL[k]; /* V2: his hand is where he was a beat before the release (real.ts handLag) */ else if (tRel != null) dd = this.projDist(q, p, tRel); /* V2: deciding to shoot, he reads the closeout */ if (closeBy) dd = Math.max(rim0 ? 0.9 : 1.3, dd - (q === this.cbG ? this.cbC : closeBy));
+    q = defs[k]; dd = pd(q, p); if (this.relDL && this.relDL[k] > dd) dd = this.relDL[k]; /* V2: his hand is where he was a beat before the release (ai/contest.ts handLag) */ else if (tRel != null) dd = this.projDist(q, p, tRel); /* V2: deciding to shoot, he reads the closeout */ if (closeBy) dd = Math.max(rim0 ? 0.9 : 1.3, dd - (q === this.cbG ? this.cbC : closeBy));
     var st0 = q.stun > 0.15 ? (rim0 ? 0.6 : 0.3) : q.trailUntil > this.t ? (rim0 ? 0.5 * (1 - 0.5 * bg(q, 'hfd')) : 0.25) : 0;
     if (d > 2.5 && (q.x - p.x) * (hp.x - p.x) + (q.y - p.y) * (hp.y - p.y) < 0) st0 += rim0 ? 1.0 : 0.3; // on the wrong side of the shooter: he can still reach, just not square up
     if (!rim0) st0 = Math.min(st0, 0.45); // a jumper is contested from behind too: the man chasing over the screen gets a hand up from the side or the back, it just bothers it a little less
@@ -128,136 +194,4 @@ Sim.prototype.shotInfo = function (p, closeBy) {
   pm = clamp(pm, 0.08, 0.92);
   var ev = (1 - pf) * pm * pts + pf * 2 * r.ft;
   return { at: [Math.round(h.hx * 2) / 2, Math.round(h.hy * 2) / 2], dnS: dnS, knS: knS, cost: cost, open: 1 - P, beaten: beaten, qd: qd || 0, pmL: pmL, pmD: pmD, ev: ev, pm: pm, pts: pts, pf: pf, type: type, d1: d1, dr: near0, nr: nr, n1: n1, dist: d, cr: cr, corner: isThree && Math.abs(h.hx) >= 20 && h.hy < 14.5 };
-};
-
-Sim.prototype.shoot = function (p) {
-  var s = this.shotInfo(p), o = this.o, hp = hoop(this.offTeam), self = this;
-  if ((this.need3Now() && s.type !== 'three') || (this.must2Now() && s.type === 'three')) { o.beats = null; o.opt = null; o.late = null; o.defer = null; o.think = 0.05; p.driving = false; p.lay = false; return; } // a two does not help: get it back out to the line
-  if (this.rv && !this.relNow) { this.gather(p, s); return; } // V2: the gather and the rise come first; the shot is judged at release
-  if (this.ball.h === p.i) this.commitWhy(p, 'sh');
-  if (s.dnS) this.spotNote(s.dnS.z, s.dnS.G, 26, s.dnS.G.name + ' was told to fight for that spot, and he is there when ' + p.name + ' rises.', p);
-  if (s.knS) this.knowNote(s.knS, p, 1);
-  if (o.tr && !o.tr.why && ((o.beats && !o.gen) || this.t - (o.trT || -9) < 2.6)) { o.tr.shot = true; o.tr.done = true; s.pm = Math.min(0.92, s.pm + (o.jumped === 'shooter' ? -0.06 : o.jumped ? 0 : s.pts === 3 ? (this.rv && this.t - (p.offScrT || -9) < 3.5 ? E.V2.RHY3 : 0.02) : 0.07) + (o.fresh ? (s.pts === 3 ? 0.02 : 0.03) : 0)); } // the shot the play was drawn to get: taken in rhythm
-  else if (!(o.audT && this.t - o.audT < 1.6 && o.audTo === p.slot && !p.dribbled) && !(this.rv && p.cutGo && this.t - p.cutGo < 2)) s.pm = Math.max(0.05, s.pm - E.FREE * (s.d1 >= 6 ? 0.3 : 1)); // the man found off the play shooting on the catch is in rhythm (V2: so is the open cutter who carried the catch to the rim); any other improvised shot, after the play is over or broken, is a harder shot
-  if (this.sharp) { var q0 = s.pts === 3 ? 0.31 : 0.42; s.pm = clamp(s.pm + this.sharp * (s.pm - q0), 0.05, 0.95); } // challenge levels: a good look counts for more than in a real game, a bad one for less
-  var dunk = false; if (s.qd > 0) { dunk = this.rand() < s.qd; var bl = s.pmL + s.qd * (s.pmD - s.pmL); s.pm = clamp(s.pm + (dunk ? s.pmD : s.pmL) - bl, 0.05, 0.98); } // he went up for the dunk, or laid it in
-  o.beats = null; p.driving = false;
-  var label = s.type === 'three' ? 'three' : dunk ? 'dunk' : s.type === 'rim' ? 'at the rim' : s.type === 'short' ? 'in the paint' : 'jumper';
-  if (this.rand() < s.pf) { // shooting foul: two shots, three on a three, or the basket counts and one more
-    var and1 = this.rand() < s.pm * E.AND1 * (s.type === 'rim' || s.type === 'short' ? clamp(1 + (p.r.str - 75) / 80, 0.7, 1.35) : 1), nft = and1 ? 1 : s.pts, made = 0, k;
-    if (this.lastOwn && this.score[this.defTeam] - this.score[this.offTeam] - (and1 ? s.pts : 0) >= 2) { // his team's last trip and still behind: the free throws play out, and he may miss the last on purpose
-      if (and1) { this.score[this.offTeam] += s.pts; this.box[p.i][0] += s.pts; this.box[p.i][3]++; this.box[p.i][4]++; this.st.and1++; this.st.shots.push({ type: s.type, make: 1, d1: s.d1, pu: p.dribbled ? 1 : 0, dist: s.dist, pm: s.pm, corner: s.corner ? 1 : 0 }); }
-      this.st.trips++;
-      this.lastShot = { at: s.at, i: p.i, who: p.name, type: s.type, pm: s.pm, d1: s.d1, by: s.n1 ? s.n1.name : '', dr: s.dr, nr: s.nr ? s.nr.name : '', open: s.open, beaten: s.beaten, foul: true, and1: and1, pts: s.pts, ftm: 0, fta: nft, xpf: nft * p.r.ft };
-      this.ev(and1 ? p.name + ' scores through the foul by ' + s.n1.name + '! One free throw to come.' : p.name + ' is fouled by ' + s.n1.name + (s.pts === 3 ? ' on the three. Three free throws.' : '. Two free throws.'), and1 ? 'score' : 'call');
-      this.startFT(p, nft, and1 ? s.pts : 0); return;
-    }
-    for (k = 0; k < nft; k++) if (this.rand() < p.r.ft) made++;
-    var got = made + (and1 ? s.pts : 0);
-    this.score[this.offTeam] += got; this.box[p.i][0] += got; if (and1) { this.box[p.i][3]++; this.box[p.i][4]++; this.st.and1++; this.st.shots.push({ type: s.type, make: 1, d1: s.d1, pu: p.dribbled ? 1 : 0, dist: s.dist, pm: s.pm, corner: s.corner ? 1 : 0 }); }
-    this.st.trips++; this.st.fts += nft; this.st.ftm += made;
-    this.lastShot = { at: s.at, i: p.i, who: p.name, type: s.type, pm: s.pm, d1: s.d1, by: s.n1 ? s.n1.name : '', dr: s.dr, nr: s.nr ? s.nr.name : '', open: s.open, beaten: s.beaten, foul: true, and1: and1, pts: s.pts, ftm: made, fta: nft, xpf: nft * p.r.ft };
-    this.ev(and1 ? p.name + ' scores through the foul by ' + s.n1.name + '! ' + (made ? 'And one: he makes the free throw.' : 'He misses the free throw.') : p.name + ' is fouled by ' + s.n1.name + (s.pts === 3 ? ' on the three' : '') + '. ' + made + ' of ' + nft + ' free throws.', got ? 'score' : 'miss');
-    this.finish('ft', got, true); return;
-  }
-  this.lastShot = { at: s.at, i: p.i, who: p.name, type: s.type, dunk: dunk, pm: s.pm, d1: s.d1, by: s.n1 ? s.n1.name : '', byI: s.n1 ? s.n1.i : -1, dr: s.dr, nr: s.nr ? s.nr.name : '', open: s.open, beaten: s.beaten, nrI: s.nr ? s.nr.i : -1, dist: s.dist };
-  var make = this.rand() < s.pm; this.box[p.i][4]++;
-  this.st.shots.push({ type: s.type, make: make ? 1 : 0, who: p.name, d1: s.d1, dr: s.dr, op: s.open, cost: s.cost, pu: p.dribbled ? 1 : 0, dist: s.dist, pm: s.pm, corner: s.corner ? 1 : 0 });
-  var lp = o.lastPass; this.astBy = make && lp && lp.to === p.slot && this.t - lp.t < 4.5 ? lp.from : -1;
-  (this.shots = this.shots || []).push([s.type, make ? 1 : 0, Math.round(s.d1)]);
-  var blocked = !make && s.type === 'rim' && s.d1 < 3 && this.rand() < (dunk ? 0.4 : 1) * 0.14 + s.n1.r.blk / 400 + 0.04 * bg(s.n1, 'pat') + 0.02 * bg(s.n1, 'hfd') - 0.04 * bg(p, 'pos');
-  var bdg = null, bv = 0.0075; // the badge that mattered most on this shot: the offense's on a make, the defense's on a miss
-  s.cr.forEach(function (c) { var mine = self.P[c[0]].team === self.offTeam; if (mine === make && c[2] > bv) { bv = c[2]; bdg = c; } });
-  if (blocked) this.box[s.n1.i][7]++;
-  this.ball.h = -1;
-  this.ball.fly = { type: 'shot', fx: p.x, fy: p.y, tx: hp.x, ty: hp.y, t0: this.t, dur: 0.5 + s.dist / 42, make: make, pts: s.pts, shooter: p.i, label: label, blocked: blocked ? s.n1.name : null, bdg: bdg, open: s.dr >= 6, over: s.n1 && s.d1 < 4.5 && p.r.hgt - s.n1.r.hgt >= 4 ? s.n1.name : s.n1 && s.d1 < 3.2 && s.type === 'rim' && p.r.str - s.n1.r.str >= 14 ? '>' + s.n1.name : '' };
-  if (this.rv) this.flight2(this.ball.fly, p, s, dunk); // V2: the true arc, and how it meets the rim
-  if (this.ball.fly.over) this.tag(15, p);
-  this.crashAndBox(p);
-};
-
-Sim.prototype.crashAndBox = function (shooter) {
-  var o = this.o, d = this.d, off = this.offTeam, hp = hoop(off), self = this, k;
-  var mates = this.offs().filter(function (q) { return q !== shooter; }).sort(function (a, b) { return pd(a, hp) - pd(b, hp); });
-  var ci = 0;
-  mates.forEach(function (q, idx0) {
-    q.scrUntil = 0; q.scrPending = false; var isC = o.crash[q.slot], idx = isC ? ci++ : idx0;
-    if (isC) { var ang = (idx - 1) * 1.1, u = unit(hp.x, hp.y, q.x, q.y); q.tx = hp.x + (u.x * Math.cos(ang) - u.y * Math.sin(ang)) * 5.5; q.ty = hp.y + (u.y * Math.cos(ang) + u.x * Math.sin(ang)) * 5.5; q.sp = 0.95; }
-    else { var hh = w2h(off, q.x, q.y), w = h2w(off, hh.hx * 0.7, 36 + idx * 3); q.tx = w.x; q.ty = w.y; q.sp = 0.85; }
-  });
-  if (!o.crash[shooter.slot]) { var sh = w2h(off, shooter.x, shooter.y), sw = h2w(off, sh.hx * 0.6, Math.max(sh.hy, 32)); shooter.tx = sw.x; shooter.ty = sw.y; shooter.sp = 0.7; }
-  var defs = this.defs(), leaker = null;
-  defs.forEach(function (q) {
-    q.mode = null;
-    if (d.leak[q.slot]) { var hh = w2h(off, q.x, q.y), w = h2w(off, hh.hx * 0.5, 44); q.tx = w.x; q.ty = w.y; q.sp = 1; return; }
-    var m = null, bd = 1e9; self.offs().forEach(function (x) { var dd = pd(x, q); if (dd < bd) { bd = dd; m = x; } });
-    var u = unit(hp.x, hp.y, m.x, m.y), rr = clamp(u.l - 2.5, 2.5, 6.5);
-    q.tx = hp.x + u.x * rr; q.ty = hp.y + u.y * rr; q.sp = 0.95;
-  });
-  this.leaker = leaker;
-};
-
-Sim.prototype.resolveRebound = function () {
-  var self = this, o = this.o, d = this.d, hp = hoop(this.offTeam);
-  var ang = this.rand() * Math.PI * 2, rr = 2 + this.rand() * 5;
-  var bx = clamp(hp.x + Math.cos(ang) * rr, 2, 48), by = hp.y + Math.abs(Math.sin(ang)) * rr * (this.offTeam === 0 ? -1 : 1);
-  if (this.ball.reb && this.ball.reb.x != null) { bx = this.ball.reb.x; by = this.ball.reb.y; }
-  var tot = 0, w = [];
-  this.P.forEach(function (p) {
-    var dd = dist(p.x, p.y, bx, by), prox = 1 / (1 + Math.pow(dd / 5.5, 2));
-    var tf = p.team === self.offTeam ? (o.crash[p.slot] ? 0.6 + 0.03 * (o.nCrash - 3) : 0.2) : (1.3 - 0.1 * d.nLeak) * (d.style === 'zone' ? 0.8 : 1);
-    if (p.team !== self.offTeam && d.leak[p.slot]) tf = 0.02;
-    var v = Math.pow((p.r.reb * 0.85 + p.r.str * 0.15) / 70, 2.4) * (1 + ((p.r.hgt || 79) - 79) * 0.015 + ((p.r.vert || 75) - 75) * 0.004) * prox * tf * (p.stun > 0 ? 0.6 : 1) * (p.team === self.offTeam && self.rv ? self.orbK() : 1) * (p.team === self.offTeam ? (1 + 0.14 * bg(p, 'cra')) * (1 + 0.1 * bg(p, 'brk')) : (1 + 0.1 * bg(p, 'box')) * (1 + 0.08 * bg(p, 'clo'))) + 0.0005;
-    w.push(v); tot += v;
-  });
-  var roll = this.rand() * tot, pick = 0;
-  for (var k = 0; k < 10; k++) { roll -= w[k]; if (roll <= 0) { pick = k; break; } }
-  var p = this.P[pick];
-  this.ball.reb = null; this.ball.h = p.i; this.ball.x = p.x; this.ball.y = p.y; this.ball.z = 0; p.dribbled = false; p.catchT = this.t; this.box[p.i][1]++;
-  if (this.rv) (this.st.rb = this.st.rb || []).push([this.lastShot && this.lastShot.dist != null ? Math.round(this.lastShot.dist) : -1, p.team === this.offTeam ? 1 : 0, this.lastShot ? this.lastShot.type : '']);
-  if (p.team === this.offTeam) {
-    this.orebT = this.t;
-    this.st.oreb++; this.ev(p.name + ' grabs the offensive rebound.' + (this.note(p, 'cra') || this.note(p, 'brk')), 'i');
-    this.sc = this.lateOreb ? 2.4 : 14; this.lateOreb = false; o.beats = null; o.ho = null; o.opt = null; o.free = true; o.forced = false; o.gen = false; o.think = 0.4; o.phase = 'run'; o.drives = 0; o.pendingRead = false; o.liveQ = null;
-    this.offs().forEach(function (q) { q.driving = false; q.post = false; });
-  } else {
-    this.st.dreb++; this.ev(p.name + ' rebounds.', 'i');
-    var edge = d.nLeak + Math.max(0, o.nCrash - 3) - (o.nCrash <= 1 ? 1 : 0); // leaking out and beating a heavy crash both mean a head start next time down
-    if (edge >= 1) this.runout = { team: 1 - this.offTeam, lvl: Math.min(3, edge) };
-    this.finish('dreb', 0, false);
-  }
-};
-
-Sim.prototype.finish = function (type, pts, inbound) {
-  if (this.rv) this.endPos = this.P.map(function (q) { return [q.x, q.y]; }); // V2: where everyone is when the trip ends (the next trip starts from here)
-  this.done = { type: type, pts: pts || 0, label: type === 'to' ? (this.doneLabel || 'Turnover') : '' }; this.doneLabel = ''; this.inbound = !!inbound;
-  this.ball.fly = null; this.ball.reb = null;
-  if (inbound) { this.ball.h = -1; var hp = hoop(this.offTeam); this.ball.x = hp.x; this.ball.y = hp.y; this.ball.z = 0; }
-  this.P.forEach(function (p) { p.driving = false; p.post = false; p.scrUntil = 0; p.scrPending = false; p.mode = null; p.cutUntil = 0; p.cutNext = 0; p.cheat = null; if (inbound || p.sp < 0.9) { p.tx = p.x; p.ty = p.y; } });
-};
-
-// the ball visibly leaves the offense first: poked loose, picked off, or thrown out of bounds
-Sim.prototype.loseBall = function (txt, by, label, tx, ty, dur) {
-  var b = this.ball, H = this.holder(), fx = H ? H.x : b.x, fy = H ? H.y : b.y;
-  if (H) { H.driving = false; this.box[H.i][6]++; }
-  if (by) this.box[by.i][5]++;
-  b.h = -1; b.fly = { type: 'lost', fx: fx, fy: fy, tx: by ? by.x : tx, ty: by ? by.y : ty, t0: this.t, dur: dur || 0.25, by: by ? by.i : -1, txt: txt, label: label };
-  this.o.beats = null; this.o.ho = null; this.o.opt = null;
-};
-// an offensive foul or a violation: the whistle goes, the ball goes the other way (a dead ball, so no fast break)
-// how much this defender leans toward the family of actions the offense keeps running (0 to 1): the coach's scouting, read with IQ
-Sim.prototype.famQ = function (D, k) { var f = this.d && this.d.fam; if (!f || !f.q || !D || (k && f.k !== k && !(k === 'scr' && (f.k === 'pnr' || f.k === 'screen')))) return 0; return f.q * clamp((D.r.diq - 60) / 35, 0.15, 1); };
-Sim.prototype.offFoul = function (w) {
-  if (this.gath) return false; // V2: he is already in his shooting motion
-  var p = this.P[w.p], by = w.by >= 0 ? this.P[w.by] : null; if (!p || p.team !== this.offTeam || this.ball.fly || this.ball.reb) return false;
-  if (w.k === 'charge' && !(p.driving && by && pd(by, p) < 4.5 && by.stun <= 0.1)) return false; if (w.k === 'travel' && this.holder() !== p) return false; // a charge needs him still going into a set man; a travel needs the ball still in his hands
-  this.box[p.i][6]++; this.st[w.k] = (this.st[w.k] || 0) + 1; this.offs().forEach(function (q) { q.driving = false; });
-  this.turnover(w.txt, by, w.label); return true;
-};
-Sim.prototype.turnover = function (txt, by, label) {
-  var self = this; this.doneLabel = label || 'Turnover';
-  if (!by) { var bd = 1e9; this.defs().forEach(function (q) { var dd = dist(q.x, q.y, self.ball.x, self.ball.y); if (dd < bd) { bd = dd; by = q; } }); }
-  this.ev(txt, 'to'); this.st.to++;
-  this.ball.fly = null; this.ball.h = by.i; this.ball.x = by.x; this.ball.y = by.y; this.ball.z = 0;
-  this.finish('to', 0, false);
 };

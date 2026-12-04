@@ -1,7 +1,6 @@
 // @ts-nocheck
 /* engine.js: badges, the Sim and the opening of a possession (split from engine.js). */
-import { E } from './core';
-import { F41, F5, FHS, clamp, dist, h2w, hoop, mulberry, pd, unit, w2h } from './core';
+import { E, F41, F5, FHS, clamp, h2w, hoop, mulberry, pd, unit, w2h } from './core';
 
 // ---------- badges ----------
 // The order here is the order of BB.BADGES in data.js: a badge's place in the list is its on-court tag code minus 30.
@@ -139,19 +138,3 @@ Sim.prototype.guardOf = function (p) {
   for (j = 0; j < 5; j++) { var q = this.dp(j), dd = pd(q, p); if (dd < bd) { bd = dd; best = q; } }
   return best;
 };
-
-// the coach's pointers: the nearest spot of kind k within r feet of (x, y), and whether defender q took the pointer in
-Sim.prototype.spotNear = function (x, y, k, r, sp) { sp = sp || (this.d ? this.d.spots : null); var b = null, bd = r; if (sp) for (var i = 0; i < sp.length; i++) { if (sp[i].k !== k) continue; var dd = dist(x, y, sp[i].x, sp[i].y); if (dd < bd) { bd = dd; b = sp[i]; } } return b; };
-Sim.prototype.heeds = function (q) { return !!(q && this.d && this.d.heed && this.d.heed[q.slot]); };
-// the spot of kind k near (x, y) that defender D acts on: one his coach pointed to (if he took the pointer in), or, if he has seen
-// this action before and read it, the same spot found on his own (where the screen comes, where the ball is going)
-Sim.prototype.spotFor = function (D, x, y, k, r) {
-  var d = this.d; if (!D || !d || !d.anySp) return null;
-  var z = this.heeds(D) ? this.spotNear(x, y, k, r) : null;
-  if (!z && d.mspots && d.knows && d.knows[D.slot] === 1 && this.o && !this.o.gen) z = this.spotNear(x, y, k, r, d.mspots);
-  return z;
-};
-Sim.prototype.spotNote = function (z, G, c, txt, M) { if (!z || z.told > 1) return; if (z.mem) { if (M) this.knowNote(G, M, 1); return; } z.told++; this.tag(c, G); this.ev(txt, 'i'); };
-// the steal pointer: the defender of the man the pass goes to is sitting on it (he took the pointer in, he is near, and he is not beaten)
-Sim.prototype.jumper = function (T) { if (!this.d || !this.d.anySp) return null; var G = this.guardOf(T); if (!G || G.stun > 0.1 || pd(G, T) >= 10) return null; var z = this.spotFor(G, T.tx, T.ty, 'steal', 6.5) || this.spotFor(G, T.x, T.y, 'steal', 6.5); return z ? { G: G, z: z } : null; };
-Sim.prototype.denier = function (T) { if (!this.d || !this.d.anySp) return null; var G = this.guardOf(T); if (!G || G.stun > 0.1 || pd(G, T) >= 8) return null; var z = this.spotFor(G, T.tx, T.ty, 'deny', 6) || this.spotFor(G, T.x, T.y, 'deny', 6); return z ? { G: G, z: z } : null; };

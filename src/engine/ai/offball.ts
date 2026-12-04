@@ -1,10 +1,18 @@
 // @ts-nocheck
-/* engine.js: the offense brain (split from engine.js). */
-import { Sim, bg } from './sim';
-import { SPOTS, clamp, dist, h2w, hoop, pd, w2h } from './core';
-import { iqQ } from './reading';
-import { E } from './core';
+/* OFF THE BALL: spacing, cuts and gap cuts, screens set, the computer's own actions when the play is over (split from the engine files by topic, Dec 4 2026; code unchanged). */
+import { iqQ } from './vision';
+import { E, SPOTS, clamp, dist, h2w, hoop, pd, w2h } from '../core';
+import { Sim, bg } from '../sim';
 
+// ---------- named actions ----------
+// Ghost: the screener runs up as if to screen and slips away before contact. Against a coverage that jumps the screen (hedge,
+// trap, switch) his man has already left him; against a drop nobody bites.
+Sim.prototype.ghost = function (S) {
+  var d = this.d, G = this.guardOf(S), H = this.holder(); if (!G || !H || d.style === 'zone' || pd(S, H) > 16) return;
+  var cov = d.style === 'switch' ? 'switch' : d.cover; if (cov !== 'hedge' && cov !== 'trap' && cov !== 'switch' && cov !== 'level') return;
+  if (this.rand() < clamp(0.25 + (G.r.diq - 75) / 50, 0.05, 0.6)) return; // a sharp big reads the fake
+  G.mode = 'hedge'; G.modeUntil = this.t + 0.8; G.reactUntil = this.t + 0.35; this.tag(3, S); this.ev(G.name + ' jumps out for a screen that never comes. ' + S.name + ' ghosts away.', 'play');
+};
 // ---------- offense brain ----------
 Sim.prototype.spaceOthers = function (busy) {
   var off = this.offTeam, self = this, taken = [], H = this.holder();
@@ -21,7 +29,6 @@ Sim.prototype.spaceOthers = function (busy) {
     if (best >= 0) { taken.push(best); var w = h2w(off, SPOTS[best][0], SPOTS[best][1]); q.tx = w.x; q.ty = w.y; q.sp = 0.7; q.scrUntil = 0; q.scrPending = false; }
   });
 };
-
 Sim.prototype.genPnr = function (a, b) {
   var off = this.offTeam, H = this.holder(), A = this.op(a), B = this.op(b), beats = [];
   if (H !== A) beats.push([{ k: 'pass', s: H.slot, to: a }]);
@@ -35,7 +42,6 @@ Sim.prototype.genPnr = function (a, b) {
     pop ? { k: 'mv', s: b, x: h.hx - side * 10, y: 27 } : { k: 'mv', s: b, x: -side * 1.5, y: 8 }]);
   return { beats: beats, busy: [a, b] };
 };
-
 // freelance mismatch hunting: feed the post when a big has a small man on him, call a screen to get a weak defender switched onto the
 // ball, or attack a weak defender one on one. Only what a coach would see from the bench, and only as often as the handler is smart.
 // a switching defense: the screener to call is the man whose defender is the weakest on the ball (null if nobody is worth it)
