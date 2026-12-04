@@ -35,6 +35,13 @@ export function lastLine() {
   var hst = S.G.hist[S.G.hist.length - 1]; if (!hst) return null;
   return h('p.small.muted', { style: 'margin-top:6px', text: 'Last: ' + who(hst.off) + (hst.pts ? ' scored ' + hst.pts : ' came up empty') + (hst.off !== S.ME ? ' with ' + (hst.name || 'a play') + '.' : ' against ' + (hst.dtxt || 'their defense') + '.') });
 }
+// the "Their last defense" note never sits on a player: when it would cover a spot or a name (a phone held sideways puts the
+// top of the key right under it), it comes off the court, as it does on the smallest phones
+function offCourt(stage, cv, base, Vw) {
+  var pill = stage.querySelector('.bl .pill.soft'); if (!pill || !Vw || !Vw.X) return;
+  var pr = pill.getBoundingClientRect(), cr = cv.getBoundingClientRect(), s = Vw.s || 7; if (!pr.width) return;
+  if (base.setup.some(function (q) { var x = cr.left + Vw.X(q[0]), y = cr.top + Vw.Y(q[1]); return x + 3.2 * s > pr.left && x - 3.2 * s < pr.right && y + 3.4 * s > pr.top && y - 1.8 * s < pr.bottom; })) pill.style.display = 'none';
+}
 export function playCard(p, onPick, w) {
   var n = 0; S.G.hist.filter(function (x) { return x.off === S.ME; }).slice(-3).forEach(function (x) { if (x.pid === p.id) n++; });
   var c2 = h('canvas'), el = h('.pc' + (p.id === ui.pid ? '.on' : ''), { onclick: function () { buzz(); onPick(p); } }, c2, h('b', { text: p.name }), n ? h('.seen', { text: n > 1 ? 'Known' : 'Seen' }) : null);
@@ -59,7 +66,7 @@ VIEWS.off = function (sc, hud) {
   var fan = arcHand(hand);
   if (ui.keepScroll) { var ks = ui.keepScroll; ui.keepScroll = 0; hand.scrollLeft = ks; fan(); setTimeout(function () { hand.scrollLeft = ks; fan(); }, 0); } else setTimeout(function () { var on = hand.querySelector('.pc.on'); if (on) hand.scrollLeft = Math.max(0, on.offsetLeft - 120); fan(); }, 0);
   setTimeout(function () {
-    var f = fitBoard(stage), o = { nums: perm.map(function (s) { return s + 1; }), names: names, hi: hi, depth: f.depth, noName: f.noName }, Vw = B.diagram(cv, shown2, f.w, o); fitText(sc); // the court has its width now, and a sideways phone narrows the tray beside it
+    var f = fitBoard(stage), o = { nums: perm.map(function (s) { return s + 1; }), names: names, hi: hi, depth: f.depth, noName: f.noName }, Vw = B.diagram(cv, shown2, f.w, o); fitText(sc); offCourt(stage, cv, base, Vw); // the court has its width now, and a sideways phone narrows the tray beside it
     if (ui.inkPid !== base.id + perm.join('')) { ui.inkPid = base.id + perm.join(''); B.inkOn(cv, shown2, f.w, o, 360); }
     cv.onclick = function (e) { // tap two players to swap who stands where
       var r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, best = -1, bd = Vw.s * 3.2;
@@ -134,7 +141,7 @@ export function pickSpot(base, k, label) {
     h('.box', ids.map(function (pid, slot) { var p = C.P(pid); return playerLine(p, { lead: h('span.mag' + (perm[k] === slot ? '' : '.ghost'), { text: slot + 1 }), onclick: function () { ui.perms[base.id] = C.swapPerm(perm, k, slot); lineupSheet(); } }); })));
 }
 export function renameSheet(p) {
-  var inp = h('input.txt', { value: p.name, maxlength: 22, style: 'font-size:17px;letter-spacing:0;text-transform:none' });
+  var inp = h('input.txt', { value: p.name, maxlength: 22, 'aria-label': 'Play name', style: 'font-size:17px;letter-spacing:0;text-transform:none' });
   sheet(h('h2', { text: 'Rename play' }), h('div', { style: 'margin-top:12px' }, inp), h('div', { style: 'margin-top:12px' }, btn('Save', function () { var L = myPlays(); L.forEach(function (q) { if (q.id === p.id) q.name = inp.value.trim() || q.name; }); savePlays(L); closeSheet(true); render(); }, '.go')));
   setTimeout(function () { inp.focus(); }, 80);
 }

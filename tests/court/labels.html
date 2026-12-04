@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>V2 court labels</title>
+<style>
+@font-face { font-family: 'Archivo'; src: url('../../fonts/archivo-latin.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; }
+* { box-sizing: border-box; margin: 0; } html, body { height: 100%; background: #0b1531; overflow: hidden; }
+#wrap { display: flex; flex-direction: column; height: 100%; } #stage { flex: 0 0 auto; position: relative; } #tray { flex: 1; background: #fffdf8; }
+@media (orientation: landscape) and (max-height: 560px) { #wrap { flex-direction: row; } #stage { flex: 0 0 58%; height: 100%; } }
+</style></head>
+<body><div id="wrap"><div id="stage"></div><div id="tray"></div></div>
+<script src="many.js"></script><script src="../../court.js"></script>
+<script>
+// tests/courtlabels.js drives this page: every possession in many.js played frame by frame on the V2 court (no GPU drawing),
+// checking each frame that no word or label lies on a player, the ball or the rim. ?shot=<n>&t=<s> draws one moment instead.
+window.__courtDebug = true;
+var st = document.getElementById('stage'), side = innerWidth > innerHeight && innerHeight < 560, w = side ? Math.round(innerWidth * 0.58) : innerWidth;
+var depth = side ? 47 : Math.min(50, Math.max(30, (innerHeight - 170) / (w / 53) - 3));
+if (!side) st.style.height = Math.round(w / 53 * (depth + 4)) + 'px';
+var TAGS = { 1: 'screened', 2: 'switch', 3: 'beats him', 4: 'cut off', 5: 'double!', 6: 'open', 7: 'denied', 8: 'trap!' };
+function make(S, calm) { return SLCourt.courtPlayer(st, { rec: S.rec, frames: S.frames, log: S.log, pts: S.pts }, { roster: S.roster, mine: S.mine, depth: depth, name: 'Sideline', calm: !!calm, tags: TAGS, trait: function () { return 'hot hand'; } }, { done: function () { window.DONE = 1; } }); }
+function rects() { // every word on screen right now, from what Pixi actually drew
+  var L = window.__courtL, out = [];
+  function add(k, o) { if (o.visible && o.parent) { var b = o.getBounds(); if (b.width > 0) out.push({ k: k, x0: b.minX, y0: b.minY, x1: b.maxX, y1: b.maxY }); } }
+  add('name', L.name); add('call', L.callBox); add('call', L.call); add('sticker', L.stick); add('sticker', L.stickT);
+  L.num.forEach(function (t, i) { add('num' + i, t); });
+  return out;
+}
+function hits(r, b, k) { return Math.min(r.x1, b[k + 2]) - Math.max(r.x0, b[k]) > 0.5 && Math.min(r.y1, b[k + 3]) - Math.max(r.y0, b[k + 1]) > 0.5; }
+/** Play possession n through at dt and report every frame where a word lies on a body, the ball or the rim. */
+window.check = function (n, dt, calm) {
+  window.__courtNoRender = true; window.DONE = 0;
+  return new Promise(function (res) {
+    var P = make(MANY[n], calm); P.ready.then(function () {
+      P.start(true); var bad = [], frames = 0, shown = { name: 0, call: 0, sticker: 0 }, t = -0.45, far = { name: 0, call: 0, sticker: 0 }, jumps = { name: 0, call: 0, sticker: 0 }, prev = {}, dist = { name: [], call: [], sticker: [] }, farT = {};
+      for (var k = 0; k < 2000 && !window.DONE; k++) {
+        P.tick(dt); t += dt; frames++; var D = window.__courtDbg, R = rects(), seen = {};
+        for (var q = 0; q < R.length; q++) {
+          var r = R[q], num = /^num/.test(r.k), own = num ? +r.k.slice(3) : -1, lst = [];
+          if (!num) { seen[r.k] = 1; lst.push(['ball/rim', D.keep.slice(D.parts.reduce(function (a, p) { return a + p.length; }, 0))]); D.parts.forEach(function (p, i) { lst.push(['player ' + i, p]); }); }
+          else { var at = D.order.indexOf(own); D.order.slice(at + 1).forEach(function (i) { lst.push(['player ' + i + ' (in front)', D.parts[i]]); }); }
+          for (var j = 0; j < lst.length; j++) { var b = lst[j][1]; for (var m = 0; m < b.length; m += 4) if (hits(r, b, m)) { bad.push({ t: +t.toFixed(2), label: r.k, on: lst[j][0] }); m = b.length; j = lst.length; } }
+        }
+        for (var s in seen) shown[s]++;
+        for (var s2 in far) { var o = D.off[s2]; if (o) { var d = Math.hypot(o[0], o[1]); dist[s2].push(d); if (d > far[s2]) { far[s2] = d; farT[s2] = +t.toFixed(2); } if (prev[s2] && prev[s2][2] === o[2] && prev[s2][3] === o[3] && Math.hypot(o[0] - prev[s2][0], o[1] - prev[s2][1]) > 14) jumps[s2]++; } prev[s2] = o; }
+      }
+      P.destroy(); res({ frames: frames, bad: bad, shown: shown, far: far, farT: farT, dist: dist, jumps: jumps });
+    });
+  });
+};
+window.show = function (n, t) { var P = make(MANY[n]); return P.ready.then(function () { P.seek(t); return true; }); };
+document.body.dataset.ready = '1';
+</script></body></html>

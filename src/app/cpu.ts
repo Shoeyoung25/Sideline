@@ -23,12 +23,12 @@ VIEWS.setup = function (sc, hud) {
   foot(btn(st.teams === 'auction' ? 'Open the auction' : st.teams === 'deal' ? 'Deal the teams' : 'Tip off', function () { startCpu(); }, '.go'));
 };
 // how long a game is. V1: possessions each. V2 adds the format: Possessions, or Possessions + a live 4th quarter (5+2, 7+3)
-export function lengthPick(st, seg) {
+export function lengthPick(st, seg, friend) {
   var q4 = isV2() && st.fmt === 'q4'; if (!isV2()) st.fmt = 'pos'; if (q4 && st.n === 10) st.n = 7;
-  return h('.sec.lenpick', h('h3', { text: isV2() ? 'Game' : 'Possessions each' }),
+  return h(friend ? '.lenpick' : '.sec.lenpick', h(friend ? '.lab' : 'h3', { text: isV2() ? 'Game' : 'Possessions each' }),
     isV2() ? seg('fmt', [['pos', 'Possessions'], ['q4', 'Possessions + 4th']]) : null,
     q4 ? seg('n', [[5, '5 + 2 min'], [7, '7 + 3 min']]) : seg('n', [[5, '5'], [7, '7'], [10, '10']]),
-    h('p.muted.small', { text: q4 ? st.n + ' coached possessions each, then a game plan and a live ' + (st.n === 7 ? 3 : 2) + ' minute 4th quarter on a running clock. ' + (st.n === 7 ? 3 : 2) + ' timeouts each, called while you have the ball. About ' + (st.n === 7 ? 13 : 9) + ' minutes.' : st.n === 5 ? 'About 5 minutes.' : st.n === 7 ? 'About 8 minutes.' : 'About 12 minutes.' }));
+    h('p.muted.small', { text: q4 ? st.n + ' coached possessions each, then a game plan and a live ' + (st.n === 7 ? 3 : 2) + ' minute 4th quarter on a running clock. ' + (st.n === 7 ? 3 : 2) + ' timeouts each, called while you have the ball. ' + (friend ? 'You play the 4th live, both online at once.' : 'About ' + (st.n === 7 ? 13 : 9) + ' minutes.') : friend ? 'Each coach calls when they have a minute.' : st.n === 5 ? 'About 5 minutes.' : st.n === 7 ? 'About 8 minutes.' : 'About 12 minutes.' }));
 }
 export function realPick(st) { // two team lists: yours, and the computer's (or a random one)
   var T = C.realTeams(); if (!T.some(function (t) { return t.code === st.mine; })) st.mine = T[0].code;

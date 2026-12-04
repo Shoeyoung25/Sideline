@@ -59,7 +59,7 @@ button { font-family: var(--f); cursor: pointer; touch-action: manipulation; }
 .sb .t { font: 800 10px/1 var(--f); letter-spacing: .08em; text-transform: uppercase; color: rgba(255,253,248,.62); padding: 0 6px; } .sb .t i, .sb .dash { display: none; }
 .sb b { font: 900 24px/1 var(--f); font-stretch: 78%; min-width: 34px; text-align: center; padding: 6px 5px 4px; border-radius: 10px; color: var(--white); font-variant-numeric: tabular-nums; transition: background-color var(--base), transform var(--base) var(--spring); }
 .sb b.me { background: var(--white); color: var(--ink); } .sb b.bump { background: var(--go); color: var(--ink); transform: scale(1.18); }
-.dots { display: flex; gap: 3px; } .dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,253,248,.3); display: block; } .dots i.d { background: var(--white); } .dots i.n { background: var(--go); box-shadow: 0 0 0 2.5px var(--go-soft); }
+.dots { display: grid; grid-template-columns: repeat(var(--n, 10), minmax(0, 6px)); justify-content: center; gap: 3px 2px; align-self: stretch; width: 0; min-width: 100%; } /* never wider than the score box: the dots narrow to fit it, and a long game (a live 4th) splits them into even rows of up to 12 */ .dots i { width: 100%; height: auto; aspect-ratio: 1; border-radius: 50%; background: rgba(255,253,248,.3); display: block; } .dots i.d { background: var(--white); } .dots i.n { background: var(--go); box-shadow: 0 0 0 2.5px var(--go-soft); }
 #hud .prog { display: none; }
 
 #screen { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 6px calc(14px + env(safe-area-inset-right)) calc(110px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); color: var(--white); }
@@ -105,7 +105,13 @@ p { margin: 6px 0; } .muted { color: var(--ink2); } .small { font-size: 12.5px; 
 .seg { display: flex; gap: 4px; background: rgba(0,0,0,.22); border-radius: 16px; padding: 4px; } .sheet .seg, .dock .seg { background: var(--card); }
 .seg button { flex: 1; font: 900 13.5px/1 var(--f); font-stretch: 108%; text-transform: uppercase; background: none; border: 0; border-radius: 12px; padding: 12px 2px; color: rgba(255,253,248,.85); white-space: nowrap; transition: background-color var(--quick), color var(--quick); }
 .sheet .seg button, .dock .seg button { color: var(--ink2); } .seg button.on { background: var(--white); color: var(--ink); box-shadow: 0 3px 0 rgba(0,0,0,.2); } .sheet .seg button.on, .dock .seg button.on { background: var(--ink); color: var(--white); box-shadow: none; }
-.chips { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; } .chips.scroll { flex-wrap: nowrap; overflow-x: auto; margin: 0 -14px; padding: 2px 14px 7px; } .chips.scroll::-webkit-scrollbar { display: none; }
+.chips { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+/* Every small control is at least 44 px to a finger (Apple's minimum), without changing how it looks: an invisible pad around it takes the tap.
+   :where() keeps position at zero weight, so a control placed absolutely elsewhere stays where it was. */
+:where(.chip, .seg button, .btn.sm, .btn.plain, #hud .back, #hud .help, .tool) { position: relative; }
+.chip::after, .seg button::after, .btn.sm::after, .btn.plain::after, #hud .back::after, #hud .help::after, .tool::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+/* small grey labels sitting straight on the navy screen read in light ink (grey on navy fails contrast) */
+#screen > .row .lab, #screen .lenpick > .lab, #screen .lenpick > .muted { color: rgba(255,253,248,.7); } .chips.scroll { flex-wrap: nowrap; overflow-x: auto; margin: 0 -14px; padding: 2px 14px 7px; } .chips.scroll::-webkit-scrollbar { display: none; }
 .chip { display: inline-flex; align-items: center; gap: 7px; font: 800 13px/1 var(--f); min-height: 36px; padding: 8px 13px; border: 0; border-radius: 12px; background: var(--card); color: var(--ink); white-space: nowrap; box-shadow: 0 4px 0 var(--lip); transition: transform var(--quick), box-shadow var(--quick); }
 .chip:active { transform: translateY(4px); box-shadow: none; } .chip.on { background: var(--ink); color: var(--white); box-shadow: 0 4px 0 #000; } .chip.on svg { filter: invert(1); } .chip.dash { box-shadow: inset 0 0 0 2px var(--lip); background: none; color: var(--ink2); } .chip svg { width: 26px; height: 12px; }
 .tag { display: inline-flex; align-items: center; font: 800 10px/1 var(--f); letter-spacing: .03em; text-transform: uppercase; color: var(--ink); background: var(--card); border-radius: 6px; padding: 4px 6px; margin: 5px 4px 0 0; white-space: nowrap; }
@@ -158,11 +164,11 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
 .stage .tr .pill { background: var(--ink); color: var(--white); font: 900 22px/1 var(--f); font-stretch: 78%; min-width: 44px; justify-content: center; padding: 7px 8px 5px; border-radius: 12px; font-variant-numeric: tabular-nums; }
 .pill.soft { background: rgba(20,21,28,.55); color: var(--white); box-shadow: none; font-weight: 700; } .pill.note { background: var(--go); } button.pill { min-height: 34px; padding: 9px 12px; } button.pill:active { transform: translateY(3px); box-shadow: none; }
 .scrawl { position: absolute; left: 50%; top: 58%; z-index: 4; font: 900 96px/1 var(--f); font-stretch: 122%; text-transform: uppercase; transform: translate(-50%, -50%) rotate(-6deg); white-space: nowrap; pointer-events: none; color: var(--go); -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; text-shadow: 0 8px 0 var(--ink); }
-/* orange when the moment is good for you (your basket, their miss), chalk white when it is not; words are set smaller than points */ .scrawl.bad { color: var(--white); } .scrawl.word { font-size: 50px; -webkit-text-stroke-width: 5px; text-shadow: 0 6px 0 var(--ink); } .pop { animation: stamp 480ms var(--spring) backwards; } @keyframes stamp { from { transform: translate(-50%, -50%) rotate(-18deg) scale(.2); opacity: 0; } }
+/* orange when the moment is good for you (your basket, their miss), chalk white when it is not; words are set smaller than points */ .scrawl.bad { color: var(--white); } .scrawl.word { font-size: 50px; -webkit-text-stroke-width: 5px; text-shadow: 0 6px 0 var(--ink); } .pop { animation: stamp 480ms var(--spring) backwards; } .scrawl.gone { opacity: 0; transition: opacity 450ms var(--ease); } @keyframes stamp { from { transform: translate(-50%, -50%) rotate(-18deg) scale(.2); opacity: 0; } }
 /* the tray while a possession plays: the matchup, a timeline with its big moments, and the story so far, newest at the bottom */
 .dock.grow { flex: 1 0 auto; } .dock.grow > .dkrow:last-child { margin-top: auto; }
 .vsline { display: flex; align-items: baseline; gap: 7px; min-width: 0; padding: 0 2px; } .vsline i { font: 800 11px/1 var(--f); font-style: normal; letter-spacing: .08em; text-transform: uppercase; color: var(--go-d); flex: 0 0 auto; }
-.vsline b { font: 900 16px/1.1 var(--f); font-stretch: 112%; text-transform: uppercase; color: var(--ink); min-width: 0; } .vsline small { margin-left: auto; font: 600 11px/1 var(--f); color: var(--ink3); white-space: nowrap; padding-left: 6px; }
+.vsline b { font: 900 16px/1.1 var(--f); font-stretch: 112%; text-transform: uppercase; color: var(--ink); min-width: 0; } .vsline small { margin-left: auto; font: 600 11px/1 var(--f); color: var(--ink2); white-space: nowrap; padding-left: 6px; }
 .tline { position: relative; height: 6px; margin: 4px 2px 2px; border-radius: 3px; background: var(--lip); } .tline .fill { position: absolute; inset: 0; border-radius: 3px; background: var(--go); transform: scaleX(0); transform-origin: left center; }
 .tline b { position: absolute; top: 50%; width: 4px; height: 12px; margin: -6px 0 0 -2px; border-radius: 2px; background: var(--ink3); transition: background-color var(--base) var(--ease), transform var(--base) var(--spring); } .tline b.on { background: var(--ink); }
 .tline b.k-score, .tline b.k-miss, .tline b.k-to { width: 12px; margin-left: -6px; border-radius: 50%; box-shadow: 0 0 0 2px var(--white); } .tline b.k-score { background: var(--ink3); } .tline b.k-miss { background: var(--white); border: 2.5px solid var(--ink3); } .tline b.k-to { background: var(--ink3); }
@@ -181,7 +187,7 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
 .ln.k-why { font-style: italic; } .ln.k-why::before { background: none; border: 1.5px solid var(--ink3); width: 5px; height: 5px; top: 6px; }
 .ln.k-miss::before { background: none; border: 2px solid var(--ink3); width: 4px; height: 4px; top: 6px; } .ln.k-to::before { background: var(--red); border-radius: 2px; }
 .result { border-radius: 16px; background: var(--ink); color: var(--white); padding: 12px 14px 13px; } .result .q { display: flex; align-items: baseline; gap: 9px; } .result .q b { font: 900 40px/.9 var(--f); font-stretch: 78%; color: var(--go); } .result .q span { font: 900 14px var(--f); font-stretch: 110%; text-transform: uppercase; color: var(--white) !important; } .result .q span.muted { color: rgba(255,253,248,.6) !important; font-weight: 700 !important; font-size: 12px; }
-.result .trkl { display: flex; justify-content: space-between; margin-top: 5px; font: 700 10.5px/1 var(--f); letter-spacing: .04em; text-transform: uppercase; color: rgba(255,253,248,.62); } /* the meter says what it measures, in words a colorblind player can read */
+.result .trkl { display: flex; justify-content: space-between; margin-top: 10px; font: 700 10.5px/1 var(--f); letter-spacing: .04em; text-transform: uppercase; color: rgba(255,253,248,.62); } /* the meter says what it measures, in words a colorblind player can read */
 .result .track { height: 10px; margin-top: 10px; border-radius: 5px; position: relative; background: linear-gradient(90deg, rgba(255,253,248,.16) 0 30%, rgba(255,253,248,.34) 30% 50%, rgba(255,253,248,.62) 50% 100%); } .result .q b.ow { font-size: 30px; text-transform: uppercase; } .result .track.open { background: linear-gradient(90deg, rgba(255,90,78,.55) 0 30%, rgba(255,253,248,.22) 30% 55%, rgba(255,253,248,.42) 55% 85%, rgba(61,220,132,.75) 85% 100%); } .result .track i { position: absolute; top: -5px; width: 7px; height: 20px; border-radius: 4px; background: var(--go); box-shadow: 0 0 0 3px var(--ink); }
 .result p { margin: 9px 0 0; font: 500 12.5px/1.4 var(--f); color: rgba(255,253,248,.78); }
 
@@ -209,7 +215,7 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
 .tile b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font: 900 11.5px/1.1 var(--f); font-stretch: 76%; text-transform: uppercase; overflow: hidden; padding: 0 2px; } /* a hyphenated name breaks at its hyphen; app.js shrinks a long one until it fits */ .tile small { display: block; font: 600 9px/1.25 var(--f); font-stretch: 86%; overflow: hidden; color: var(--ink2); padding: 2px 3px 0; min-height: 23px; } .tile small.good { color: var(--green); } .tile small.bad { color: var(--red); } .tile.key { background: var(--ink); color: var(--white); box-shadow: 0 4px 0 #000; } .tile.key small { color: rgba(255,253,248,.7); }
 .box.lot { padding: 13px; } .box.lot .pl { border: 0; padding: 0; }
 .bid { display: flex; align-items: stretch; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 0 var(--lip); } .bid button { width: 44px; min-height: 44px; border: 0; background: var(--card); font: 900 20px/1 var(--f); color: var(--ink); padding: 0; } .bid button:active { background: var(--lip); }
-.bid b { font: 900 21px/1 var(--f); font-stretch: 78%; min-width: 48px; display: flex; align-items: center; justify-content: center; background: var(--go); color: var(--ink); font-variant-numeric: tabular-nums; } .bid b.zero { background: var(--line); color: var(--ink3); }
+.bid b { font: 900 21px/1 var(--f); font-stretch: 78%; min-width: 48px; display: flex; align-items: center; justify-content: center; background: var(--go); color: var(--ink); font-variant-numeric: tabular-nums; } .bid b.zero { background: var(--line); color: var(--ink2); }
 
 /* home: the wordmark is painted on the floor */
 .title { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -223,7 +229,7 @@ input.txt { font: 900 20px var(--f); letter-spacing: .1em; text-transform: upper
 .title .court::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 62%; z-index: 1; pointer-events: none; background: linear-gradient(rgba(11,21,49,0), rgba(11,21,49,.82) 52%, var(--out) 74%); } /* the floor runs into the dark, so the menu sits on the arena */
 .home { background: none; box-shadow: none; color: var(--white); margin-top: -168px; padding-top: 0; gap: 10px; } .home .sub { text-align: center; font: 700 12.5px/1.2 var(--f); margin: -2px 0 2px; color: rgba(255,253,248,.78); }
 .home .btn.go { box-shadow: 0 6px 0 var(--go-d), 0 14px 30px rgba(255,122,26,.22); }
-.resume { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 4px; } .resume .lab { color: rgba(255,253,248,.62); white-space: nowrap; }
+.resume { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 4px; } .resume .lab { color: rgba(255,253,248,.62); min-width: 0; line-height: 1.2; text-wrap: balance; } .resume .lab:last-child { text-align: right; } .resume .mini { flex-shrink: 0; } /* a narrow phone or the sideways menu: the words wrap, never run off the edge */
 .mini { display: flex; align-items: center; gap: 4px; background: rgba(0,0,0,.32); border-radius: 12px; padding: 3px; } .mini b { font: 900 18px/1 var(--f); font-stretch: 78%; min-width: 28px; text-align: center; padding: 5px 4px 3px; border-radius: 9px; font-variant-numeric: tabular-nums; } .mini b.me { background: var(--white); color: var(--ink); } .mini i { padding: 0 4px; font: 800 8.5px/1 var(--f); letter-spacing: .07em; text-transform: uppercase; font-style: normal; color: rgba(255,253,248,.6); }
 .menu { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 9px; } .menu .dk { background: var(--white); box-shadow: 0 5px 0 rgba(0,0,0,.34); padding: 11px 4px 10px; font-size: 12.5px; gap: 3px; } .menu .dk:active { transform: translateY(5px); box-shadow: none; } .menu .dk svg { color: var(--ball); width: 22px; height: 22px; stroke-width: 2.3; }
 .menu .pbar { display: block; width: 64%; height: 4px; border-radius: 2px; background: var(--line); margin-top: 3px; overflow: hidden; } .menu .pbar i { display: block; height: 100%; min-width: 4px; border-radius: 2px; background: var(--ball); }
@@ -290,10 +296,12 @@ html.kb #overlay { padding-bottom: var(--kb, 0px); } /* the iPhone app's keyboar
   #screen.scene { flex-direction: row; }
   #screen.scene > .stage { flex: 1 1 auto; min-width: 0; }
   #screen.scene > .stage.fit { flex: 0 0 auto; width: calc((100vh - 58px - env(safe-area-inset-top)) / 0.7264); width: calc((100dvh - 58px - env(safe-area-inset-top)) / 0.7264); max-width: 58%; align-self: flex-start; }
-  #screen.scene > .dock > .seg, #screen.scene > .dock > .hint, #screen.scene > .dock > .dkrow { flex-shrink: 0; } /* the play cards give way; the calls and their words never squash into each other */
+  #screen.scene > .dock > .seg, #screen.scene > .dock > .hint, #screen.scene > .dock > .dkrow, #screen.scene > .dock > .hand { flex-shrink: 0; } /* nothing squashes: the play cards used to give way and lose their tops and names */
+  #screen.scene > .dock { gap: 6px; } #screen.scene > .dock:has(> .hand) > .dkrow .dk svg { display: none; } #screen.scene > .dock:has(> .hand) > .dkrow .dk { justify-content: center; padding: 7px 3px 6px; } #screen.scene > .dock .pc { padding-bottom: 5px; } #screen.scene > .dock .pc b { margin-top: 3px; } /* held sideways the tray is short: the tiles drop their icons so the whole play card fits above them */
   #screen.scene > .dock { flex: 0 0 min(380px, 46%); max-width: 400px; margin: 0; border-radius: 24px 0 0 0; overflow-y: auto; justify-content: flex-start; box-shadow: -5px 0 0 rgba(0,0,0,.2); }
   #screen.scene.enter > .dock { animation: fade var(--slow) var(--ease) backwards; }
-  #screen.scene > .dock > .btn.go { position: sticky; bottom: 6px; z-index: 1; flex-shrink: 0; min-height: 50px; } /* a short phone held sideways: the main button stays in view while the tray scrolls under it */
+  #screen.scene > .dock:not(.home) > .btn.go { position: sticky; bottom: 6px; z-index: 1; flex-shrink: 0; min-height: 50px; box-shadow: 0 6px 0 var(--go-d), 0 0 0 10px var(--white), 0 24px 0 10px var(--white), 0 -8px 8px 2px var(--white); } #screen.scene > .dock:not(.home) > .btn.go:active { box-shadow: 0 0 0 var(--go-d), 0 0 0 10px var(--white), 0 24px 0 10px var(--white), 0 -8px 8px 2px var(--white); } /* a short phone held sideways: the main button stays in view and the tray scrolls under it out of sight (a band of the tray's white around it, fading above), never half-showing behind it */
+  #screen.scene > .dock > .dkrow:has(.btn.go) { position: sticky; bottom: 0; z-index: 1; margin-top: auto; padding: 8px 0 2px; background: var(--white); box-shadow: 0 -12px 12px -4px var(--white); } /* the result's Next stays in view when the story runs long */
   body:has(#screen.scene) .foot > div { max-width: 980px; }
   body:has(#screen.scene .dock.scroll) .foot > div { margin-right: 0; width: min(400px, 46%); border-radius: 24px 0 0 0; }
   /* home: the wordmark and its court on the left, the menu on the right */
@@ -400,7 +408,7 @@ html.kb #overlay { padding-bottom: var(--kb, 0px); } /* the iPhone app's keyboar
 .tripgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 7px; margin-top: 10px; }
 .tg2 { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 7px 2px 6px; border: 0; border-radius: 12px; background: var(--card); color: var(--ink); font: 800 12px/1 var(--f); box-shadow: 0 3px 0 var(--lip); cursor: pointer; }
 .tg2.op { background: rgba(255,253,248,.12); color: var(--white); box-shadow: none; }
-.tg2.nor { cursor: default; } .tg2 i { position: absolute; top: 2px; right: 4px; font: 900 8px/1 var(--f); font-style: normal; opacity: .65; }
+.tg2.nor { cursor: default; box-shadow: none; opacity: .72; } /* no replay to open: flat, so it does not look tappable */ .tg2 i { position: absolute; top: 2px; right: 4px; font: 900 8px/1 var(--f); font-style: normal; opacity: .65; }
 </style>
 </head>
 <body>
@@ -415,7 +423,7 @@ html.kb #overlay { padding-bottom: var(--kb, 0px); } /* the iPhone app's keyboar
    (bypassing the cache) which build is current, reloads if this page is older, and loads the game files
    under that build's name so a stale copy can never be used. */
 (function () {
-  var BUILD = 'Dec 3 23:35'; window.SIDELINE_BUILD = BUILD;
+  var BUILD = 'Dec 4 00:40'; window.SIDELINE_BUILD = BUILD;
   // Every file downloads at once and still runs in order (async = false), and nothing blocks the first paint.
   // The friend-game library starts first, so it has run before app.js needs it.
   function add(src) { var s = document.createElement('script'); s.src = src; s.async = false; document.body.appendChild(s); }

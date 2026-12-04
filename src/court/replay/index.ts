@@ -8,7 +8,7 @@ import type { Recording, Flight } from '../../contract';
 import { playerAt, ACTIONS } from '../../contract';
 import { plan, type ShotInput, type Track, type Who, type Plan } from './plan';
 import { pickReplay, type PickContext, type Pick } from './pick';
-import { cameraPath, drawFrame, timeline, type Labels } from './scene';
+import { cameraPath, drawFrame, hudBand, timeline, type Labels } from './scene';
 
 export { plan, pickReplay, timeline, cameraPath, drawFrame };
 export type { ShotInput, Plan, PickContext, Pick };
@@ -44,7 +44,7 @@ export function playReplay(host: HTMLElement, rec: Recording, flightId: number, 
   host.appendChild(cv);
   let W = 0, H = 0, dpr = 1, cam: ReturnType<typeof cameraPath> | null = null, raf = 0, t0 = -1, ended = false, finish: () => void = () => {};
   const done = new Promise<void>((r) => { finish = r; });
-  const size = () => { const w = host.clientWidth || 390, h = host.clientHeight || 600; if (w === W && h === H) return; W = w; H = h; dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cam = cameraPath(p, tl, W, H); };
+  const size = () => { const w = host.clientWidth || 390, h = host.clientHeight || 600; if (w === W && h === H) return; W = w; H = h; dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); const band = opts.labels === false ? 0 : hudBand(W, L, (font, text) => { g.font = font; return g.measureText(text).width; }); cam = cameraPath(p, tl, W, H, band); }; // the camera keeps the action below the caption, so the words never cover anyone
   const stop = () => { if (ended) return; ended = true; cancelAnimationFrame(raf); cv.remove(); finish(); };
   const frame = (now: number) => {
     if (ended) return; if (t0 < 0) t0 = now; size();

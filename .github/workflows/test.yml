@@ -55,4 +55,4 @@ jobs:
           mkdir -p "$RUNNER_TEMP/emu" && cp database.rules.json "$RUNNER_TEMP/emu/rules.json"
           echo '{"database":{"rules":"rules.json"},"emulators":{"database":{"port":9000},"auth":{"port":9099},"singleProjectMode":true}}' > "$RUNNER_TEMP/emu/firebase.json"
           cd "$RUNNER_TEMP/emu" && npx -y firebase-tools@13.35.1 emulators:exec --only database,auth --project sideline-ba3b3 \
-            "cd $GITHUB_WORKSPACE && node tests/dbrules.js && node -r ./tests/serve.js tests/online-e2e.js"
+            "cd $GITHUB_WORKSPACE && node tests/dbrules.js && node -r ./tests/serve.js tests/online-e2e.js && node -r ./tests/serve.js tests/q4friend-e2e.js"

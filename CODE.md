@@ -63,7 +63,13 @@ Behind the switch, a new game against the computer can be Possessions (5, 7, 10,
 - Screens: `src/app/quarter.ts` (game plan, live quarter, reveal, call grade, the final screen's splits, shot charts, film
   session and rewatch). Hooks `S.q4hook` let the normal offense and defense screens serve the timeout play and the plan's defense.
 - Everything V2 adds to the coach lives under `C.v2`, so the classic fingerprint still sees V1's coach unchanged.
-- Friend games stay Possessions for now: a live 4th needs both coaches online at once.
+- Friend games offer the same formats (`lengthPick` in `src/app/cpu.ts` is shared). The live 4th with a friend is in
+  `src/app/q4friend.ts` (its top note has the whole design): game plans are sealed like calls (turn keys `p900`, `p901`...
+  for the plan and each timeout's changes), both coaches tap Ready to tip off together (or one starts without the other),
+  and each trip is played on the phone of the coach with the ball and put in the shared record (`d.live`) for the other
+  phone to watch, because two browsers may not give the engine the same last bits. That coach can call a timeout on it;
+  both get the plan screen, sealed again, 45 seconds. A coach who drops out is covered by the other phone (their plan
+  plays on, no timeouts) and joins again live when they come back. Test: `tests/q4friend-e2e.js` (two phones, emulators).
 
 ## Rules that keep play identical
 
@@ -81,8 +87,10 @@ Node tests run as before (`node tests/feel.js`). Browser tests no longer need a 
 ## The V2 court
 
 With Try V2 on, `playOut` records each possession in the contract and keeps the Recording on the replay object without ever saving it
-(it is not enumerable). The watch screen then plays it on the V2 court; with no Recording (an older saved game, a friend's replay from
-the server) or no WebGL it plays the V1 board. `node -r ./tests/serve.js tests/court.js` checks it: V1 untouched, a full V2 game, real
+(it is not enumerable). The watch screen then plays it on the V2 court; with no Recording (an older saved game) or no WebGL it plays the V1 board.
+A friend game's trips reach the other phone without a Recording, so that phone plays the same trip again with a recorder
+(`src/app/friendrec.ts`: coached trips keep the game before the trip in `rep.re`; live 4th trips use the record's game) and uses
+the Recording only when its frames match the record exactly. `node -r ./tests/serve.js tests/court.js` checks it: V1 untouched, a full V2 game, real
 possessions on all 9 sizes, Reduce Motion and the frame budget. `tests/court/index.html?s=three&t=5.8` previews one moment (run
 `node tests/court/gen.js` first for the samples).
 
