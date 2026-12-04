@@ -25,7 +25,8 @@ export function playerLine(p, o) {
   return el;
 }
 export function playerSheet(p) {
-  sheet(h('.row', h('.grow', h('h2', { text: p.name }), h('.muted.small', { text: p.pos + ' · ' + C.ftin(p.r.hgt) + ' · ' + p.team, style: 'margin-top:3px' })), h('.big', { text: p.r.ovr, style: 'font-size:46px' })),
+  var nm = h('h2', { text: p.name }); setTimeout(function () { var fs = 26; while (nm.isConnected && nm.scrollWidth > nm.clientWidth + 1 && fs > 18) { fs -= 1; nm.style.fontSize = fs + 'px'; } }, 0); // a long name (Wembanyama on the smallest phone) steps down rather than run under the rating
+  sheet(h('.row', { style: 'gap:10px' }, h('.grow', { style: 'min-width:0' }, nm, h('.muted.small', { text: p.pos + ' · ' + C.ftin(p.r.hgt) + ' · ' + p.team, style: 'margin-top:3px' })), h('.big', { text: p.r.ovr, style: 'font-size:46px' })),
     p.traits.length ? h('div', { style: 'margin-top:12px' }, p.traits.map(function (t) { return h('.box', { style: 'padding:10px 12px' }, h('span.tag', { text: BB.TRAIT[t].name, style: 'margin:0 0 4px' }), h('.small', { text: BB.TRAIT[t].note })); })) : null,
     h('.bars', BB.CARD.map(function (c) { var v = p.c[c[0]]; return [h('.lab', { text: c[1] }), h('.t', h('i' + ratingCls(v), { style: 'width:' + Math.max(4, (v - 40) / 59 * 100) + '%' })), h('.v', { text: v })]; })),
     p.c.rd ? h('p.muted.small', { style: 'margin:8px 0 0', text: 'Vision splits into IQ ' + p.c.rd.iq + ' (judging the look), seeing the floor ' + p.c.rd.see + ' and passing ' + p.c.rd.pas + '.' }) : null,
