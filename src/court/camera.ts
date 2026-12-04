@@ -44,35 +44,44 @@ export class Camera {
     this.W = w; this.H = h; this.sx = w / 2; this.sy = h / 2;
     // the whole width of the court with a sliver of the stands; the attacked baseline at the top
     const wide = 52.5, TOP = -2.5, base = Camera.fitScale(w, h, wide, opts.depth - TOP), visDeep = h / base;
-    let x = 0, y = TOP + visDeep / 2, s = base;
+    let y0 = TOP + visDeep / 2;
     const by = opts.ball.y, clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-    if (visDeep < opts.depth - TOP - 0.5) y = clamp(by + 2, TOP + visDeep / 2, opts.depth + 0.5 - visDeep / 2); // a short screen (sideways): follow the ball up and down the floor
+    if (visDeep < opts.depth - TOP - 0.5) y0 = clamp(by + 2, TOP + visDeep / 2, opts.depth + 0.5 - visDeep / 2); // a short screen (sideways): follow the ball up and down the floor
     // what must be in the picture: the ball, and the rim and its board while the play is near them (a ball up in the air, and the rim, draw
     // further out from the middle of the screen than their spots on the floor: give them that room; the ball's is held at
     // its highest for a moment, so the framing does not breathe in and out with every arc)
-    const up = (z: number) => (h / s / 2) * z / (this.cz - z), bz = Math.max(0, Math.min(30, opts.ball.z || 0));
+    const up = (z: number) => (h / base / 2) * z / (this.cz - z), bz = Math.max(0, Math.min(30, opts.ball.z || 0));
     const lift = this.lift = Math.max(this.lift, bz > 0 ? up(bz) : 0);
-    const mlo = Math.min(by - 1.5 - lift, by < 20 ? RIM_Y - 1.8 - up(13) : 1e9), mhi = by + 3.2;
-    // and what it wants: all ten (a coach reads the whole play), heads at the top and the ring and name under the feet at the
-    // bottom. Slide the camera, and on a short screen pull back a little; a man who still does not fit (running back on a
-    // phone held sideways) is let go rather than the ball, the rim and the play around them shrinking to fit him.
-    let lo = mlo, hi = mhi;
-    if (opts.all) for (const p of opts.all) { lo = Math.min(lo, p.y - 1.2); hi = Math.max(hi, p.y + 3.2); }
-    if (hi - lo > h / s) s = Math.max(base * 0.88, h / (hi - lo));
-    const fit = s, frame = (hh: number, pref: number) => hi - lo <= 2 * hh + 0.01 ? clamp(pref, hi - hh, lo + hh) : clamp((lo + hi) / 2, mhi - hh, mlo + hh);
-    const half = h / s / 2;
-    y = frame(half, y);
-    y = Math.min(Math.max(y, Math.min(TOP + half, lo + half)), Math.max(94 - half, hi - half));
-    if (w / s > wide + 1) x = 0;
-    if (opts.box && !opts.calm) { // the shot: shooter, contest and rim, a little closer
-      const b = opts.box, bw = Math.max(16, b.x1 - b.x0 + 12), bh = Math.max(16, b.y1 - b.y0 + 12), z = Math.min(1.32, Math.max(1, Math.min(w / bw, h / bh) / base));
-      s = Math.max(fit, base * z);
-      const yMax = Math.max(opts.depth + 0.5, hi);
-      const place = () => { const hw = w / s / 2, hh = h / s / 2; x = hw * 2 >= 52.5 ? 0 : Math.max(-26.25 + hw, Math.min(26.25 - hw, (b.x0 + b.x1) / 2)); y = frame(hh, Math.max(TOP + hh, Math.min(yMax - hh, (b.y0 + b.y1) / 2))); };
-      place();
-      // never at the cost of the floor: all ten stay in the picture
-      if (opts.all) for (let it = 0; it < 3; it++) { const m = 2.6; for (const p of opts.all) { s = Math.min(s, w / (2 * (Math.abs(p.x - x) + m)), h / (2 * (Math.abs(p.y - y) + m))); } s = Math.max(fit, s); place(); }
-    }
+    // (the rim is let go gradually as the ball moves from 20 to 26 ft out: switching it off at once jumped the aim 6 ft or
+    // more in a frame on a long pass out, and the camera spent half a second easing a held man back onto the screen)
+    const rimLo = RIM_Y - 1.8 - up(13), ballLo = by - 1.5 - lift, rimGo = by <= 20 ? 0 : by >= 26 ? 1 : ((u) => u * u * (3 - 2 * u))((by - 20) / 6);
+    const solve = (mlo: number) => {
+      const mhi = by + 3.2;
+      let x = 0, y = y0, s = base;
+      // and what it wants: all ten (a coach reads the whole play), heads at the top and the ring and name under the feet at the
+      // bottom. Slide the camera, and on a short screen pull back a little; a man who still does not fit (running back on a
+      // phone held sideways) is let go rather than the ball, the rim and the play around them shrinking to fit him.
+      let lo = mlo, hi = mhi;
+      if (opts.all) for (const p of opts.all) { lo = Math.min(lo, p.y - 1.2); hi = Math.max(hi, p.y + 3.2); }
+      if (hi - lo > h / s) s = Math.max(base * 0.88, h / (hi - lo));
+      const fit = s, frame = (hh: number, pref: number) => hi - lo <= 2 * hh + 0.01 ? clamp(pref, hi - hh, lo + hh) : clamp((lo + hi) / 2, mhi - hh, mlo + hh);
+      const half = h / s / 2;
+      y = frame(half, y);
+      y = Math.min(Math.max(y, Math.min(TOP + half, lo + half)), Math.max(94 - half, hi - half));
+      if (w / s > wide + 1) x = 0;
+      if (opts.box && !opts.calm) { // the shot: shooter, contest and rim, a little closer
+        const b = opts.box, bw = Math.max(16, b.x1 - b.x0 + 12), bh = Math.max(16, b.y1 - b.y0 + 12), z = Math.min(1.32, Math.max(1, Math.min(w / bw, h / bh) / base));
+        s = Math.max(fit, base * z);
+        const yMax = Math.max(opts.depth + 0.5, hi);
+        const place = () => { const hw = w / s / 2, hh = h / s / 2; x = hw * 2 >= 52.5 ? 0 : Math.max(-26.25 + hw, Math.min(26.25 - hw, (b.x0 + b.x1) / 2)); y = frame(hh, Math.max(TOP + hh, Math.min(yMax - hh, (b.y0 + b.y1) / 2))); };
+        place();
+        // never at the cost of the floor: all ten stay in the picture
+        if (opts.all) for (let it = 0; it < 3; it++) { const m = 2.6; for (const p of opts.all) { s = Math.min(s, w / (2 * (Math.abs(p.x - x) + m)), h / (2 * (Math.abs(p.y - y) + m))); } s = Math.max(fit, s); place(); }
+      }
+      return { x, y, s, lo, hi };
+    };
+    const A = solve(Math.min(ballLo, rimGo < 1 ? rimLo : 1e9)), Z = rimGo > 0 && rimGo < 1 ? solve(ballLo) : A, mix = (a: number, b: number) => a + (b - a) * rimGo;
+    const x = mix(A.x, Z.x), y = mix(A.y, Z.y), s = mix(A.s, Z.s);
     // what the camera must keep on screen while it eases: the bodies this framing holds (never one it had to let go, or
     // the clamp and the aim would pull against each other)
     const hh = h / s / 2;
