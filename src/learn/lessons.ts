@@ -105,6 +105,18 @@ BB.LESSONS = [
       wait: function (api) { return api.V() === 'watch'; } },
     { v: ['watch', 'off'], t: '.dock', say: 'Watch what they ran and what it got. Change one thing at a time and see what it does.' }] },
 
+  { id: 'q4', group: 'Late game', name: 'Play the live 4th quarter', note: 'Game plan, running clock, timeouts.', start: 'q4', steps: [
+    { v: ['plan'], t: function (q) { return q.sec('The 4th quarter'); }, say: 'A Possessions + 4th quarter game ends with a live 2 or 3 minute 4th on a running clock. Before it starts, you set a game plan.' },
+    { v: ['plan'], t: function (q) { return q.sec('Offense'); }, say: 'Pick up to three plays. Your team runs them in order, round and round, all quarter.' },
+    { v: ['plan'], t: function (q) { return q.sec('Pace'); }, say: 'Pace: Quick shoots early for more trips, Patient works the clock for the best look. Feed below picks who gets it when a play breaks down.' },
+    { v: ['plan'], t: function (q) { return q.sec('Defense'); }, say: 'Your defense for the whole quarter. Tap it to change the scheme and matchups, just like a coached trip.' },
+    { v: ['plan'], t: '.foot .btn.go', say: 'Both plans play out live, trip after trip.', doit: 'Tap Start the 4th quarter.',
+      wait: function (api) { return api.V() === 'live'; } },
+    { v: ['live'], t: '.stage', say: 'The game clock runs and the shot clock sits beside it. Only in the live 4th can a miss or a steal turn into a fast break the other way.' },
+    { v: ['live', 'plan'], t: function (q) { return q.css('.tobtn') || q.css('.dock.live'); }, say: 'A timeout stops play on the spot so you can draw one up. You can only call one while you have the ball.', doit: 'Tap Timeout while it is your ball.', next: true,
+      wait: function (api) { var g = api.G(); return !!(g && g.q4 && g.q4.stage === 'to'); } },
+    { v: ['plan', 'live', 'off', 'final'], t: function (q) { return q.css('.tobox') || q.css('.dock'); }, say: 'In a timeout, Call a play for this trip picks the play that runs from where play stopped. You can also change the plan for the rest of the quarter.' }] },
+
   { id: 'auction', group: 'Your team', name: 'Build a team at the auction', note: 'Secret bids for guards, forwards and big men.', start: 'auc', steps: [
     { v: ['auction'], t: '.cash', say: 'You have $20 for the whole auction: guards, then forwards, then big men. You leave each round with half of the players in it.' },
     { v: ['auction'], t: '#screen .note', say: 'Bids are secret. The high bid takes him and pays. A tie goes to whoever has more money left.' },
@@ -118,7 +130,7 @@ BB.LESSONS = [
   { id: 'games', group: 'Your team', name: 'Your games and friends', note: 'Pick a game up, finish it, play a friend.', start: 'games', steps: [
     { v: ['games'], t: '#screen .sec', say: 'Every game still going is here: against the computer and with friends. Tap one to pick it up. The round button beside it ends or deletes it.' },
     { v: ['games'], t: '#screen .sec + .sec', say: 'Finished games keep the score, trip by trip, and both box scores.' },
-    { v: ['friend'], enter: function (api) { if (api.V() !== 'friend') api.go('friend'); }, t: function (q) { return q.sec('Start one'); }, say: 'To play a friend, start a game here. Pick the length and how to get teams, and you get a 4 letter code to send them.' },
+    { v: ['friend'], enter: function (api) { if (api.V() !== 'friend') api.go('friend'); }, t: function (q) { return q.sec('Start one'); }, say: 'To play a friend, start a game here. Pick Possessions or Possessions + 4th, the length and how to get teams, and you get a 4 letter code to send them.' },
     { v: ['friend'], t: function (q) { return q.sec('Join one'); }, say: 'They type the code under Join. Each of you makes a call when you have a minute. When both calls are in, the trip plays out, and you each watch it next time you open the game.' },
     { v: ['friend'], say: 'When it is your move, the Friend button on the home screen says so.' }] }
 ];
@@ -167,7 +179,9 @@ BB.Learn = function (api) {
     if (last) { bs.push(button(nx ? 'Keep playing' : 'Done', 'ch-ghost', function () { stop(true); })); if (nx) bs.push(button('Next lesson', '', function () { stop(true); api.begin(nx.id); })); }
     else if (!st.doit || st.next) bs.push(button(st.doit ? 'Skip step' : 'Next', st.doit ? 'ch-ghost' : '', function () { step(cur.i + 1); }));
     frame('Lesson ' + (k + 1) + ' · ' + (cur.i + 1) + ' of ' + L.steps.length, sayOf(st), st.doit, bs);
-    var el = target(st); if (el && el.scrollIntoView) { var r = el.getBoundingClientRect(); if (r.top < 0 || r.bottom > window.innerHeight) try { el.scrollIntoView({ block: 'nearest' }); } catch (e) { /* old browser */ } }
+    // bring it into view: below the HUD and above the bottom buttons, which sit over the screen as it scrolls
+    var el = target(st); if (el && el.scrollIntoView) { var r = el.getBoundingClientRect(), hd = document.querySelector('#hud'), ft = document.querySelector('#screen .foot, .foot'), top = hd ? hd.getBoundingClientRect().bottom : 0, bot = ft && ft.getClientRects().length ? ft.getBoundingClientRect().top : window.innerHeight;
+      if (!el.closest('.foot, #hud') && r.height < bot - top && (r.top < top || r.bottom > bot)) try { el.scrollIntoView({ block: 'center' }); } catch (e) { /* old browser */ } }
     place();
   }
   // off the lesson's path (a stray tap, Back): say so, and offer the step again or the way out
