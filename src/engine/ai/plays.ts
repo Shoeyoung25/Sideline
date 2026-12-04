@@ -121,14 +121,14 @@ Sim.prototype.runBeats = function () {
   if ((all && el >= o.minT) || el > Math.min(cap, 6)) {
     o.movers.forEach(function (q) { q.driving = false; });
     // end of the step, in order: finish the layup, take the drawn shot, then look at the options
-    for (k = 0; k < o.movers.length; k++) { var m = o.movers[k]; if (m.lay) { m.lay = false; if (m === H && pd(m, hp) < 6.8) { var e2 = this.shotInfo(m).ev; if (this.kickOut(m, e2)) return; if (this.sc <= 4.5 || e2 >= 0.78) { o.opt = null; this.shoot(m); return; } } } } // a layup goes up only if it is there
+    for (k = 0; k < o.movers.length; k++) { var m = o.movers[k]; if (m.lay) { m.lay = false; if (m === H && pd(m, hp) < 6.8) { var s2 = this.shotInfo(m), e2 = s2.ev; if (this.kickOut(m, e2)) return; if (this.sc <= 4.5 || this.wantsShot(m, s2, 'move')) { o.opt = null; this.shoot(m); return; } } } } // a layup goes up only if it is there
     if (H && H.dribbled && o.movers.indexOf(H) >= 0 && this.sc > 2.5 && pd(H, hp) > 6.8 && pd(H, hp) < 26 && !(o.endSh >= 0) && this.beaten(H) && this.laneOpen(H)) { // he has his man beaten and nobody in front of him: he does not stop to think
       var hl = w2h(this.offTeam, H.x, H.y); o.opt = null; this.tag(16, H); this.ev(H.name + ' has a lane and takes it.', 'play');
       o.beats = [[{ k: 'lay', s: H.slot, x: clamp(hl.hx * 0.15, -3, 3), y: 6.5 }]]; o.bi = 0; if (!this.startBeat(0)) { o.beats = null; o.think = 0.2; } return;
     }
     if (o.endSh >= 0 && H && H.slot === o.endSh) { o.endSh = -1; var es = this.shotInfo(H);
       if (this.rv && !o.gen && this.sc > 4.5 && !this.forceDrawn(H, es)) { o.opt = null; if (this.decide(true)) return; } /* V2: contested, he reads it: the open man or the drive first, his own shot only if it is still the best look */
-      else if (o.gen || this.sc <= 4.5 || es.ev >= 0.45) { o.opt = null; this.shoot(H); return; } }
+      else if (o.gen || this.sc <= 4.5 || this.shotRead(H, es, 'catch') >= E.V2.READ.LATE) { o.opt = null; this.shoot(H); return; } }
     o.endSh = -1;
     if (o.caught >= 0 && H && H.slot === o.caught && !o.opt) { // caught it with nothing drawn next: finish if it is clearly there
       var ci = this.shotInfo(H), atRim = pd(H, hp) < 7;
@@ -203,14 +203,14 @@ Sim.prototype.updOffense = function (dt) {
   }
   if (H.driving && !H.post && H.r.three >= 78 && this.sc > 2.6 && this.t - (o.lastBallScreen || -9) > 0.25 && this.t - (o.lastBallScreen || -9) < 1.3 && o.puAt !== o.lastBallScreen) { // coming off a ball screen: if his man went under it or got caught on it, a shooter pulls up from three
     var pu = this.shotInfo(H); o.puAt = o.lastBallScreen;
-    if (pu.type === 'three' && pu.d1 >= 3 && pu.ev + Math.max(0, H.r.three - 80) * 0.008 + 0.04 * bg(H, 'arc') >= (this.sc > 7 ? 1.06 + 0.06 * Math.min(1, iqQ(H)) : 0.98)) { if (this.extraPass(H, pu)) return; var G0 = this.guardOf(H); H.driving = false; this.tag(6, H); this.ev((G0 && G0.stun > 0 ? G0.name + ' is caught on the screen' : G0 ? G0.name + ' goes under the screen' : 'Nobody steps up') + ' and ' + H.name + ' pulls up from three.', 'play'); this.shoot(H); return; }
+    if (pu.type === 'three' && pu.d1 >= 3 && this.wantsShot(H, pu, 'move')) { if (this.extraPass(H, pu)) return; var G0 = this.guardOf(H); H.driving = false; this.tag(6, H); this.ev((G0 && G0.stun > 0 ? G0.name + ' is caught on the screen' : G0 ? G0.name + ' goes under the screen' : 'Nobody steps up') + ' and ' + H.name + ' pulls up from three.', 'play'); this.shoot(H); return; }
   }
   if (H.driving && !H.post && !H.floatTried && this.sc > 1) { // the help is waiting at the rim: pull up for the floater, or kick it out
     var hpF = hoop(this.offTeam), drF = pd(H, hpF);
     if (drF > (this.rv ? 6 : 7) && drF < (this.rv ? 15 : 13) && !(this.rv && H.cutGo && this.t - H.cutGo < 1.5)) { /* V2: a cutter going in stride takes the help on at the rim, not with a stop short of it */
       var GF = this.guardOf(H), wallF = this.defs().some(function (q) { return q !== GF && q.stun <= 0.1 && pd(q, hpF) < 5.5 && pd(q, hpF) < drF - 2; });
       var fs = (wallF || (this.rv && !this.beaten(H))) ? this.shotInfo(H) : null; if (fs && this.rv && fs.type === 'mid') fs = null; /* V2: still 14 ft out, that is a long two, not a floater: keep going and look again a step closer */
-      if (fs) { H.floatTried = true; /* V2: a driver his man stayed in front of stops and rises too */ if (this.rv && this.floater(H, fs)) return; if (this.kickOut(H, fs.ev + 0.05)) return; if (fs.type !== 'rim' && fs.ev + this.readNoise(shotQ(H)) * 0.5 >= 0.66 + (this.rv ? (this.sc > 12 ? 0.12 : this.sc > 8 ? 0.06 : 0) : 0)) { /* V2: early in the clock a contested floater is not the shot yet */ H.driving = false; this.ev(H.name + ' stops short of the help and floats one.', 'play'); o.beats = null; this.shoot(H); return; } }
+      if (fs) { H.floatTried = true; /* V2: a driver his man stayed in front of stops and rises too */ if (this.rv && this.floater(H, fs)) return; if (this.kickOut(H, fs.ev + 0.05)) return; if (fs.type !== 'rim' && !this.need3Now() && this.shotRead(H, fs, 'float') >= E.V2.READ.LATE) { /* nobody to kick it to and a wall ahead: he takes the floater unless his read says it is hopeless */ H.driving = false; this.ev(H.name + ' stops short of the help and floats one.', 'play'); o.beats = null; this.shoot(H); return; } }
     }
   }
   if (o.beats) { this.runBeats(); return; }
