@@ -171,19 +171,20 @@ export function liveScene(sc, hud, o) {
   }
   // a stop from outside (the other coach called a timeout): the floor freezes where it is
   function freeze(txt) { if (over) return; over = true; if (S.player) S.player.stop(); toBtn.disabled = true; sfx('whistle'); add(stage, h('.q4banner', { text: txt })); }
+  stage.dataset.trip = String(o.key || q.seed); // which trip this floor shows, and (data-board, once chosen) on which board: for tests/q4friend-e2e.js
   add(sc, stage, dock); clearClock(stage, sclock);
   var f = fitBoard(stage), side = getComputedStyle(sc).flexDirection === 'row';
   if (side) dock.classList.add('grow'); else if (f.depth > 50) { stage.style.flex = '0 1 ' + Math.round((parseFloat(getComputedStyle(stage).paddingTop) || 0) + B.size(f.w, 50)) + 'px'; f.depth = 50; f.noName = true; dock.classList.add('grow'); } // a tall phone stops the floor past half court, as the replay does
   var trait = function (i, code) { var p = C.P(ids[i]); return (p.r.tn && p.r.tn[E.BADGE_IDS[code - 30]]) || ''; }, ended = false;
   var cbs = { log: logLine, prog: at, hold: function (i) { o5.forEach(function (el, k) { el.classList.toggle('ball', t * 5 + k === i); }); }, clock: function (sx) { var n = Math.max(0, Math.ceil(sx)), off = res.gc[fi] / 10 < 24 && sx >= res.gc[fi] / 10 - 0.05; sclock.textContent = off ? '' : String(n); }, done: function () { if (ended) return; ended = true; finish(); }, fx: function (k, v) { sfx(k, v); if (k === 'make' || k === 'block') haptic(k); } };
-  function playV1() { if (S.V !== 'live' || gen !== liveGen || over) return; S.player = B.player(cv, { frames: res.frames, log: res.log, off: t, pts: res.pts }, { names: names, mine: S.ME, spots: rep.dpts || [], speed: 1.15, w: f.w, depth: f.depth, noName: f.noName, trait: trait }, cbs); S.player.start(); }
+  function playV1() { if (S.V !== 'live' || gen !== liveGen || over) return; stage.dataset.board = 'v1'; S.player = B.player(cv, { frames: res.frames, log: res.log, off: t, pts: res.pts }, { names: names, mine: S.ME, spots: rep.dpts || [], speed: 1.15, w: f.w, depth: f.depth, noName: f.noName, trait: trait }, cbs); S.player.start(); }
   if (S.player && S.player.destroy) { S.player.destroy(); S.player = null; } // a V2 court holds a WebGL canvas: free it before the next one
   var gen = ++liveGen; warmCourt();
   setTimeout(function () {
     if (S.V !== 'live' || gen !== liveGen || over) return;
     fitText(dock);
     if (!(v2On() && rec && canCourt() && window.SLCourt)) { playV1(); return; } // no recording (a friend's trip from the server), no court yet, or no WebGL: the V1 board, never a blank stage
-    var SL = window.SLCourt, host = h('div.court2', { style: 'width:' + f.w + 'px;height:' + B.size(f.w, f.depth) + 'px;margin:0 auto;position:relative' }); cv.replaceWith(host);
+    var SL = window.SLCourt, host = h('div.court2', { style: 'width:' + f.w + 'px;height:' + B.size(f.w, f.depth) + 'px;margin:0 auto;position:relative' }); cv.replaceWith(host); stage.dataset.board = 'v2';
     var roster = ids.map(function (id, i) { var p = C.P(id); return { name: names[i], hgt: p.r.hgt || 78, wgt: p.r.wgt || 215, team: i < 5 ? 0 : 1, num: (i % 5) + 1, mine: (i < 5 ? 0 : 1) === S.ME }; });
     var cp = SL.courtPlayer(host, { rec: rec, frames: res.frames, log: res.log, pts: res.pts }, { roster: roster, mine: S.ME, speed: 1.15, depth: f.depth, name: f.noName ? '' : S.T && S.T.name, tags: B.TAG, label: 'The 4th quarter playing live. The story is read below.', calm: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches),
       replay: SL.replayHook || null, replayCtx: { score: rep.pre.slice(), possLeft: res.clock <= 1 ? 1 : Math.ceil(res.clock / 14) + 1, clockLeft: res.clock, sinceLast: q4slow }, onReplay: function (played) { q4slow = played ? 0 : q4slow + 1; }, trait: trait }, cbs);

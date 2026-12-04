@@ -119,7 +119,7 @@ const admin = (p, ns) => fetch('http://' + DB + p + '.json?ns=' + (ns || NSS[1])
       }
     }
     if (!dropped && q.stage === 'live' && d.live && d.live.res && !liveSeen[d.live.key] && liveBoards.length < 4) { // the phone without the ball watches on the V2 court too
-      liveSeen[d.live.key] = 1; const w = d.live.t === 0 ? B : A; await w.waitForTimeout(700); liveBoards.push(await w.evaluate(() => document.querySelector('.court2') ? 'V2' : 'V1')); await w.waitForTimeout(900); // past the second a finished trip's result stays up: nothing may start this one over
+      liveSeen[d.live.key] = 1; const w = d.live.t === 0 ? B : A; const sel = '.stage[data-trip="' + d.live.key + '"][data-board]'; await until(async () => !!(await w.$(sel)), 6000); liveBoards.push(await w.evaluate((s) => { const el = document.querySelector(s); return !el ? 'none' : el.dataset.board === 'v2' && el.querySelector('.court2') ? 'V2' : 'V1'; }, sel)); // the board this trip's floor chose, once it chose (a loaded phone can take past a second) await w.waitForTimeout(900); // past the second a finished trip's result stays up: nothing may start this one over
     }
     if (toDone && !dropped && d.G.q4.trip >= 4) {
       ok(liveBoards.length >= 2 && liveBoards.every((x) => x === 'V2'), 'the phone without the ball watches live trips on the V2 court (' + liveBoards.join(' ') + ')');
