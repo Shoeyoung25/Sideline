@@ -196,3 +196,24 @@ this file name the old files; this is where each part went.
 
 Unchanged: `core.ts`, `sim.ts` (the Sim and the start of a trip), `movement.ts`, `freethrows.ts`, `calls.ts`, `frame.ts`, `api.ts`
 (now also `E.V2_API`).
+
+## Contest rules: a closer man never makes a shot easier (Dec 4 2026)
+
+The edge-case bank found that moving the nearest defender 1.5 ft closer raised the make chance in 6.1% of moments, and the shot's
+value (with free throws) in 7.0%. Three causes, each replaced by one general rule (V2 only; Classic V1 is unchanged):
+
+| Cause | Rule now | Where |
+| --- | --- | --- |
+| The closeout projection let a man already inside his closeout stop step back out to it before the release (also why a quicker release looked more contested) | Nobody backs off a rising shooter: the distance that counts is the closest he comes on his route to his spot, never closer than the ground he can cover in time allows | `projDist`, `ai/contest.ts` |
+| The wide-open cost (`OPEN0`, 4 points) faded faster than the hand's cost grew, and skill and Deadeye discounted it | Wide open is a floor: a jumper pays the larger of the open cost and the hand. Skill and Deadeye discount only the hand | `jumperCost`, `ai/contest.ts` |
+| Flat badge bonuses switched on at a distance (Mismatch under 5 ft, Giant Slayer and Post spin under 4 ft, strength under 3.2 ft, Limitless and Physical under 3.6 ft), and Challenger and Ace followed whichever man had the most pressure | Each man's contest is priced on its own with his badges and the shooter's counters against him (shares of that man's cost, `E.V2.CTR`); the shot pays the most expensive. Counters on one jumper contest stack the usual way there and stay out of the shot's other badge pile. A floor pressure (denier, known action, switch, must-have three) is priced with the shooter's best counter, so it only adds | `jumperCost`, `rimCounters` |
+
+Free throws on a jumper now come with the hand (`jumperContact`): none on a look no tighter than open, the zone's full rate
+(`FOUL_MID`, `FOUL_THREE`, `FOUL_SHORT`) from pressure `FT_P` (about 2.5 ft). The rate never rises faster than the contest takes
+points away, so contact never makes a closer man worth having (a floater, hurt least by a hand, ramps slowest). The rim keeps its
+contact model.
+
+`tests/props.js` checks 1 (make chance), 1b (shot value, 1% allowed) and 2 (a better shooter) now fail the build: 0 of 9,620,
+0.2% and 0 of 13,131 moments. On the 9 band seeds (2,000 trips each, `tests/equiv.js` against main): rim share .392 to .409
+(shooters pass up threes a man was already on and drive), free throws per FGA .254 to .230 (fewer on loosely contested jumpers),
+effective FG% .552 to .566, contest gap .058 to .050; every engine2 band holds on all 9 seeds. `B3` was not needed.
