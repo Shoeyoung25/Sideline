@@ -13,6 +13,27 @@ export function rangeOf(M) {
   return g <= s1 * 4 ? 24.5 + g / s1 : 28.5 + (g - s1 * 4) / E.DEEP3;
 }
 
+// ---------- matching ----------
+// The least-cost pairing of items with up to m helpers (m <= 5): cost(k, item) is the price of helper k taking that item (null when
+// he cannot reach it), skip(item) the price of leaving it alone. Returns, for each item, its helper's index or -1. Exact: a small
+// table over which helpers are already taken, so the answer does not depend on the order the items come in.
+export function matchUp(items, m, cost, skip) {
+  var n = items.length, M = 1 << m, INF = 1e18, dp = [], ch = [], i, mask, k, c;
+  dp.push(new Array(M).fill(INF)); dp[0][0] = 0;
+  for (i = 0; i < n; i++) {
+    var nx = new Array(M).fill(INF), cc = new Array(M).fill(-2), sk = skip(items[i]), cs = [];
+    for (k = 0; k < m; k++) cs.push(cost(k, items[i]));
+    for (mask = 0; mask < M; mask++) { var v = dp[i][mask]; if (v >= INF) continue;
+      if (v + sk < nx[mask]) { nx[mask] = v + sk; cc[mask] = -1; }
+      for (k = 0; k < m; k++) { c = cs[k]; if (c == null || mask & (1 << k)) continue; var to = mask | (1 << k); if (v + c < nx[to]) { nx[to] = v + c; cc[to] = k; } }
+    }
+    dp.push(nx); ch.push(cc);
+  }
+  var best = 0, out = new Array(n).fill(-1); for (mask = 1; mask < M; mask++) if (dp[n][mask] < dp[n][best]) best = mask;
+  for (i = n - 1; i >= 0; i--) { k = ch[i][best]; if (k >= 0) { out[i] = k; best &= ~(1 << k); } }
+  return out;
+}
+
 // ---------- defense ----------
 // A scheme is man, switch, or a zone. A zone gives each defender a spot and a reach, and any defender can be pulled out to play one man instead.
 Sim.prototype.zoneCover = function (p) { // how well the zone's shape covers the spot a shooter is standing on
@@ -23,7 +44,7 @@ Sim.prototype.zoneCover = function (p) { // how well the zone's shape covers the
 Sim.prototype.setScheme = function (sc, quiet) {
   var d = this.d, self = this, z = sc.zone || {}, hpw = { x: 0, y: 5.25 }, j;
   d.style = sc.style === 'zone' ? 'zone' : sc.style === 'switch' ? 'switch' : 'man';
-  d.assign = d.assign0.slice(); d.zspots = {}; d.zr = {}; d.zman = {}; d.zmanOf = {}; d.anchor = -1;
+  d.assign = d.assign0.slice(); d.zspots = {}; d.zr = {}; d.zman = {}; d.zmanOf = {}; d.anchor = -1; d.zPrev = {};
   if (d.style !== 'zone') return;
   for (j = 0; j < 5; j++) {
     var sp = z.spots && z.spots[j] ? z.spots[j] : ZONE[d.zdef.indexOf(j)]; d.zspots[j] = [clamp(+sp[0] || 0, -24, 24), clamp(+sp[1] || 8, 2, 40)];
@@ -118,6 +139,13 @@ Sim.prototype.updDefense = function (dt) {
     var free = [0, 1, 2, 3, 4].filter(function (jj) { return jj !== d.anchor && d.zman[jj] == null && self.dp(jj).stun <= 0; });
     var zH = H || (this.rv && this.ball.fly && this.ball.fly.type === 'pass' ? this.P[this.ball.fly.to] : null); /* V2: a zone closes out on the flight of the pass: the man it is thrown to is the ball already */
     var atk = this.offs().filter(function (q) { return pd(q, hp) > 9 && pd(q, hp) < 34 && !d.zmanOf[q.slot]; }).sort(function (a, b) { return (a === zH ? -1 : dist(a.x, a.y, bx, by)) - (b === zH ? -1 : dist(b.x, b.y, bx, by)); });
+    if (this.rv) { /* V2: one matching step. Every free zone man and every attacker in reach are paired at once, for the least total
+      ground to cover (the ball counts double, so it is always picked up first), and changing a pairing costs E.V2.ZSW feet: a zone
+      man keeps the attacker he has until another pairing is clearly better, instead of everyone swapping men after each pass */
+      var zp0 = d.zPrev || {}, zc = function (k, q) { var D0 = self.dp(free[k]); if (dist(zw[free[k]].x, zw[free[k]].y, q.x, q.y) > d.zr[free[k]]) return null; return pd(D0, q) * (q === zH ? 2 : 1) + (zp0[free[k]] === q.slot ? 0 : E.V2.ZSW); };
+      var mt = matchUp(atk, free.length, zc, function (q) { return q === zH ? 400 : 200; }); d.zPrev = {};
+      atk.forEach(function (q, ai) { var k = mt[ai]; if (k < 0) return; var jj2 = free[k]; d.zPrev[jj2] = q.slot; if (q === zH) zBall = jj2; else zMan[jj2] = q; });
+    } else
     atk.forEach(function (q) {
       if (!free.length) return;
       var bi2 = 0, bd2 = 1e9; free.forEach(function (jj, k2) { var dd2 = pd(self.dp(jj), q) + (dist(zw[jj].x, zw[jj].y, q.x, q.y) > d.zr[jj] ? 1000 : 0); if (dd2 < bd2) { bd2 = dd2; bi2 = k2; } });
