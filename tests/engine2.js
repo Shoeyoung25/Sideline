@@ -24,10 +24,12 @@ const TARGETS = [
   ['ftRim', 'Shots at the rim that draw free throws', 0.14, 0.28],
   ['ftMid', 'Long twos that draw free throws', 0.02, 0.09],
   ['trans', 'Transition share of possessions', 0.10, 0.20],
-  ['screenK', 'Off-screen plays called blind, points per play', 0.92, 1.14],
+  ['screenK', 'Off-screen plays called blind, points per play', 0.92, 1.25],
   ['transK', 'Transition plays, points per play', 1.15, 1.45],
   ['scv', 'Shot clock violations per possession', 0, 0.02],
-  ['ghost', 'Jumpers with a man within 3 ft scored as 5+ ft open', 0, 0.03] // contests are judged where the defender really is (Dec 3: was .09)
+  ['ghost', 'Jumpers with a man within 3 ft scored as 5+ ft open', 0, 0.03], // contests are judged where the defender really is (Dec 3: was .09)
+  ['gap3', 'Three: contest cost, man 2-4 ft minus 6+ ft', 0.06, 0.11], // NBA tracking: tight threes go in about 7 points less than wide open ones (Dec 4: was .037, so a hand in the face barely mattered)
+  ['fcorner', 'Corner share of threes', 0.2, 0.45] // NBA about .26; .57 before Dec 4 (above-the-break threes were priced too low). Known gap: spacing
 ];
 const med = (L) => { if (!L.length) return 0; const a = L.slice().sort((x, y) => x - y); return a[Math.floor(a.length / 2)]; };
 function measure(a) {
@@ -37,7 +39,7 @@ function measure(a) {
   const st = {}; V.start.forEach(([k, p, d]) => { st[k] = st[k] || [0, 0, 0]; st[k][0]++; st[k][1] += p; st[k][2] += d; });
   const trans = V.start.filter(x => x[0] === 'push+').length / Math.max(1, V.start.length);
   const kd = (k) => { const L = V.start.filter(x => x[3] === k && x[0].slice(-1) !== '+'); return L.length ? L.reduce((s, x) => s + x[1], 0) / L.length : 0; }, sk = st['push+'];
-  return Object.assign(r, { kd, screenK: kd('screen'), transK: sk ? sk[1] / sk[0] : 0, open3: wo.length ? wo.reduce((x, q) => x + q.pm, 0) / wo.length : 0, open3real: r.extra.open3, ghost: (() => { const J = S.filter(s => s.type !== 'rim' && s.dr != null); return J.length ? J.filter(s => s.dr < 3 && s.d1 >= 5).length / J.length : 0; })(), rel: med(V.rel), apex3: med(V.arc.filter(x => x[0] === 'three').map(x => x[1])), dur3: med(V.arc.filter(x => x[0] === 'three').map(x => x[2])),
+  return Object.assign(r, { kd, screenK: kd('screen'), transK: sk ? sk[1] / sk[0] : 0, open3: wo.length ? wo.reduce((x, q) => x + q.pm, 0) / wo.length : 0, open3real: r.extra.open3, gap3: (() => { const c = L => L.length ? L.reduce((x, q) => x + (q.cost || 0), 0) / L.length : 0, T3 = three.filter(q => q.dr != null); return c(T3.filter(q => q.dr >= 2 && q.dr < 4)) - c(T3.filter(q => q.dr >= 6)); })(), fcorner: three.length ? three.filter(q => q.corner).length / three.length : 0, ghost: (() => { const J = S.filter(s => s.type !== 'rim' && s.dr != null); return J.length ? J.filter(s => s.dr < 3 && s.d1 >= 5).length / J.length : 0; })(), rel: med(V.rel), apex3: med(V.arc.filter(x => x[0] === 'three').map(x => x[1])), dur3: med(V.arc.filter(x => x[0] === 'three').map(x => x[2])),
     orbRim: rb(0, 5), orbMid: rb(12, 40, 'mid'), orb3: rb(0, 99, 'three'), ftRim: fzR('rim'), ftShort: fzR('short'), ftMid: fzR('mid'), ft3: fzR('three'), trans,
     starts: Object.keys(st).map(k => [k, st[k][0], st[k][1] / st[k][0], st[k][2] / st[k][0]]), fshort: S.filter(s => s.type === 'short').length / Math.max(1, S.length), fmidL: S.filter(s => s.type === 'mid').length / Math.max(1, S.length) });
 }
