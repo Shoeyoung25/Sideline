@@ -246,3 +246,45 @@ cost term), and `B3` .12 to .125 holds corner share and 3PA share with mid-range
 measure in `tests/equiv.js`), rim share .398 to about .41, 3PA share .383 to .388, 3P% .378 to .368, free throws per FGA .245 to
 .238, mid-range share .219 to .208, corner share .427 to .439, points per possession 1.177 to 1.204. Every engine2 band holds on
 the 9-seed average and on `tests/engine2.js`'s own seeds.
+
+## The objective and the value of waiting (Dec 4 2026)
+
+`src/engine/ai/objective.ts` holds two rules that decisions share instead of their own bars and vetoes.
+
+**The value of waiting (W).** When the man with the ball weighs his options in `decide` and passes them all up, the trip goes on.
+W is what those trips went on to score, by shot clock, measured from seeded V2 play and kept in `E.WAIT.TABLE`. In V2 `decide`
+acts when its best believed option clears W + `E.WAIT.K` (0.25), instead of the hand-set clock bars 1.24 / 1.07 / 0.99 / 0.88
+(V1 keeps those). K is the one knob: believed values carry habits, the coach's shot call and a read error, and he acts on the best
+of several noisy looks, so a believed number runs above what the look really yields. The pace call and the stale-trip term
+(drives, failed tries, passes) are unchanged.
+
+| Shot clock | Old bar | W measured | New bar (W + 0.25) |
+| --- | --- | --- | --- |
+| 19.5 to 14.5 s | 1.24 | 1.05 | 1.30 |
+| 13 s | 1.24 | 0.91 | 1.16 |
+| 11 s | 1.07 | 0.64 | 0.89 |
+| 8.5 s | 0.99 | 0.46 | 0.71 |
+| 4 to 5.5 s | 0.88 | 0.40 to 0.42 | 0.65 to 0.67 |
+
+What it showed: early in the clock the old bar was W + 0.19, but late it was W + 0.4 or more, so a player with 8 s left passed
+up looks worth much more than what the trip went on to give (pass-ups from 10 to 7 s went on to score about 0.45 to 0.65 a trip,
+while acting at the same clock scored about 1.0). With one offset across the clock he is a little pickier early and acts sooner late in the clock.
+Choosing K: 0.2 matched the old early bar and played like main, but cut turnovers (0.139 to 0.130) and its V2 band run on seeds
+99/7/123 dipped rim FG% to .608; 0.25 is closest to main on every measure (9 seeds: points 1.172 to 1.183, turnovers 0.139 to 0.136,
+trips 0.09 s shorter, all inside seed noise) and keeps every band. Rim FG% sits near its .62 floor on main too (the 9-seed average is
+.626 on main and .622 here; one 3-seed group swings about ±.01 on any reshuffle), so it is the band to watch.
+
+The table was measured three times (the bar changes who passes up what), with the second round averaged in, and it matches play
+in every clock band. `tests/wait.js` (in `npm test -- --all`) re-measures it on the 9 seeds and fails when the table drifts from
+play by more than the noise, or when less clock would be worth more. Re-measure after any change that moves decisions: run
+`node tests/wait.js 4000`, put the measured numbers in the table, run it again and average the two rounds.
+
+Not in W, on purpose: the measured value does not fall after drives or failed tries at the same clock (it rises a little: trips
+still alive after a drive are the better ones), so the stale-trip term is patience, not the value of waiting. It stays as it was
+for the decision chooser to name. Offense quality moves W by about 0.06 between the weakest and strongest third of teams; one
+league table for now.
+
+**The late-game objective.** On the last trip of a game (the coach marks it, `o.need3`) points are worth what they do to the
+result: win 1, tie 0.5, lose 0. A shot that cannot change the result is no option, and when nothing reaches a tie the trip plays
+for the most points. `need3Now()` is now read off that rule (down three or more: only a three) and replays the old behavior exactly;
+`must2Now()` and the coach's must3 stay orders.

@@ -9,6 +9,7 @@ import './physics/outcome';
 import './ai/vision';
 import './ai/handle';
 import './ai/offball';
+import './ai/objective';
 import './ai/decide';
 import './ai/explain';
 import './ai/plays';
