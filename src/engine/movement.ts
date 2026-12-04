@@ -92,7 +92,7 @@ Sim.prototype.updBall = function () {
           var angR = Math.PI / 2 + (Math.asin(clamp(bias, -0.95, 0.95)) * -1) + (this.rand() - 0.5) * 1.6; // 90 degrees is straight out from the rim, toward the court
           rbx = clamp(ox0 + Math.cos(angR) * rrR, 2, 48); rby = clamp(oy0 + Math.max(0.6, Math.sin(angR)) * rrR * (this.offTeam === 0 ? -1 : 1) * (f.blocked && this.rand() < 0.3 ? -1 : 1), 1.5, 92.5); rz0 = f.blocked ? 7 : 10; }
           b.fly = null; b.reb = { at: t + 0.72, t0: t, fx: ox0, fy: oy0, x: rbx, y: rby, z0: rz0 }; b.z = b.reb.z0;
-          this.P.forEach(function (q) { var isOff = q.team === selfR.offTeam, inIt = isOff ? selfR.o.crash[q.slot] : !selfR.d.leak[q.slot]; if (inIt) { q.tx = q.tx + (rbx - q.tx) * 0.7; q.ty = q.ty + (rby - q.ty) * 0.7; q.sp = 1; } });
+          this.P.forEach(function (q) { var isOff = q.team === selfR.offTeam, inIt = isOff ? selfR.o.crash[q.slot] : !selfR.d.leak[q.slot] && !(selfR.d.rbHome && selfR.d.rbHome[q.slot]); if (inIt) { q.tx = q.tx + (rbx - q.tx) * 0.7; q.ty = q.ty + (rby - q.ty) * 0.7; q.sp = 1; } });
         }
       }
     }

@@ -3,6 +3,16 @@
 import { E, ZONE, clamp, dist, h2w, hoop, pd, segDist, unit, w2h } from '../core';
 import { Sim, bg } from '../sim';
 
+// ---------- range ----------
+// V2: a man is guarded out to his range: the distance where his open three falls to E.V2.RANGE_P, worked out from the shot model's own
+// deep falloff (ai/shots.ts: every foot past 24.5 costs E.DEEP3, a range shooter keeps most of the first 4 feet). A defender picks the
+// ball up at 26.5 ft at least and stays within 25 ft of the rim off the ball at least; past that he goes as far as his man's range.
+export function rangeOf(M) {
+  var g = E.V2.B3 + E.THREE0 + (M.r.three - 80) * 0.006 - E.V2.RANGE_P, s1 = E.DEEP3 * (1 - 0.6 * Math.min(1, bg(M, 'lim')));
+  if (g <= 0) return 24.5 + g / E.DEEP3;
+  return g <= s1 * 4 ? 24.5 + g / s1 : 28.5 + (g - s1 * 4) / E.DEEP3;
+}
+
 // ---------- defense ----------
 // A scheme is man, switch, or a zone. A zone gives each defender a spot and a reach, and any defender can be pulled out to play one man instead.
 Sim.prototype.zoneCover = function (p) { // how well the zone's shape covers the spot a shooter is standing on
@@ -151,11 +161,11 @@ Sim.prototype.updDefense = function (dt) {
       if (H === M) {
         var dOn = pr === 'sag' ? 4.3 : pr === 'tight' || spP === 'deny' || spP === 'lock' ? 1.9 : pr === 'contest' ? 1.4 : 3.2 + clamp((76 - M.r.three) / 16, -0.5, 1.1);
         if (this.rv && !M.dribbled && pr !== 'tight' && pr !== 'contest' && !spP && t - (M.catchT || -9) < 1.1 && t - (M.offScrT || -9) > 2) dOn += E.V2.CLGAP; // V2: a closeout on a catch arrives under control, a long arm away, so a shot fake does not send him flying (a man chasing a shooter off a screen stays on his hip instead)
-        r = dm - dOn; if (!pressing) r = Math.min(r, this.rv ? 26.5 + clamp((M.r.three - 80) / 10, 0, 1) * 5 : 26.5); r = Math.max(r, 1.5); /* V2: a deep shooter (Curry, Brunson) is picked up out past 30 ft, so a deep pull-up is not a free look */
+        r = dm - dOn; if (!pressing) r = Math.min(r, this.rv ? Math.max(26.5, rangeOf(M)) : 26.5); r = Math.max(r, 1.5); /* V2: a deep shooter (Curry, Brunson) is picked up out to his range, so a deep pull-up is not a free look */
         tx = hp.x + u.x * r; ty = hp.y + u.y * r;
       } else {
         var dOff = pr === 'sag' ? 3.6 : pr === 'tight' ? 2.2 : pr === 'contest' ? 1.6 : 3.4 + clamp((78 - M.r.three) / 14, -0.8, 1.4);
-        r = Math.max(1.5, Math.min(dm - dOff, pressing ? 999 : 25));
+        r = Math.max(1.5, Math.min(dm - dOff, pressing ? 999 : this.rv ? Math.max(25, rangeOf(M)) : 25)); /* V2: off the ball too, a man is guarded out to his range */
         var bxp = hp.x + u.x * r, byp = hp.y + u.y * r;
         var pT = this.rv && this.ball.fly && this.ball.fly.type === 'pass' && this.ball.fly.to === M.i; // V2: the ball is in the air to his man
         var mb = dist(M.x, M.y, bx, by), hf = (d.roles[j] === 'home' ? 0.04 : d.roles[j] === 'help' ? 0.55 : d.help === 'help' ? 0.62 : 0.1) * clamp(mb / 22, 0.2, 1.3) * (pr === 'tight' || pr === 'contest' ? 0.5 : 1) * clamp(1.75 - M.r.three / 66, 0.3, 1.1);
