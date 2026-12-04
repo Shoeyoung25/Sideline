@@ -96,8 +96,17 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   // 7. auction friend game cancelled from the lobby before anyone joins
   await A.evaluate('__sl.go("friend")'); await wait(80); await A.getByRole('button', { name: 'Auction' }).click(); await A.getByRole('button', { name: 'Start a game and get a code' }).click(); await wait(400);
   const code2 = await A.evaluate('__sl.state().code'); await A.locator('.foot .btn', { hasText: 'Cancel' }).click(); await wait(80); await A.getByRole('button', { name: 'Cancel it' }).click(); await wait(600);
-  ok(await V() === 'final' && JSON.parse(store['rooms/t-' + code2.toLowerCase() + '/g']).G.ended, 'cancelled lobby game ends in the shared record'); await shot('friend_cancelled');
-  await B.evaluate(c => __sl.open(c, false), code2); await wait(600); ok(await V(B) === 'final', 'joining a cancelled game shows it ended');
+  // (since PR #49 a game cancelled before anyone joined is not a finished game: nothing was played, so it is not filed and
+  // both coaches land back on the friend screen; the one who opens it later is told it was cancelled)
+  const rec2 = JSON.parse(store['rooms/t-' + code2.toLowerCase() + '/g'] || 'null');
+  ok(rec2 && rec2.G.phase === 'final' && rec2.G.ended && rec2.G.ended.by === 0 && !rec2.G.joined, 'cancelled lobby game ends in the shared record');
+  ok(await V() === 'friend' && !(await A.locator('.banner[role=alert]').count()), 'cancelling coach lands back on the friend screen, with no error');
+  ok(!((await J('sl2.log')) || []).some(g => g.code === code2) && !((await J('sl2.turns')) || []).some(t => t.code === code2), 'a cancelled lobby game is not filed, and is off the list'); await shot('friend_cancelled');
+  const logB = ((await J('sl2.log', B)) || []).length;
+  await B.evaluate(c => __sl.open(c, false), code2); await wait(600);
+  ok(await V(B) === 'friend' && /was cancelled before anyone joined/.test(await B.locator('.banner[role=alert]').textContent().catch(() => '')), 'opening a cancelled game says it was cancelled');
+  ok(((await J('sl2.log', B)) || []).length === logB && !((await J('sl2.turns', B)) || []).some(t => t.code === code2), 'and files nothing for the coach who opened it');
+  ok(!JSON.parse(store['rooms/t-' + code2.toLowerCase() + '/g']).G.joined, 'opening a cancelled game does not join it');
 
   ok(!errs.length, errs.length ? 'page errors: ' + errs.join(' | ') : 'no page errors');
   await b.close(); console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
