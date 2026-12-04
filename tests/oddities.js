@@ -27,6 +27,12 @@ const W = [{
     });
     if (!isFinite(sim.ball.x) || !isFinite(sim.ball.y)) once('nan', at('ball'));
     // teleports: more than 1.2 ft in one frame (36 ft/s; the fastest sprint is about 21)
+    // the ball: a pass is about 1.3 ft a frame and a shot under 2, so 4+ ft is a jump (e.g. a pass replaced in mid-air, Dec 4).
+    // Only within one state (held both frames, or in the same kind of flight): a rebound or a steal snapping to the man who grabs it is the
+    // court's job to smooth, not the engine's.
+    const bs = sim.ball.fly ? sim.ball.fly.type : sim.ball.h >= 0 ? 'held' : 'loose'; // by type, so a pass replaced by another pass in mid-air counts
+    if (o.pb && sim.t - c.t0 > 0.1 && bs === o.pbs && bs !== 'loose') { const jb = dist(sim.ball, o.pb); if (jb > 4) once('ballJump', Object.assign(at('ball'), { ft: +jb.toFixed(1), fly: sim.ball.fly ? sim.ball.fly.type + ':' + (sim.ball.fly.style || '') : 'held' })); }
+    o.pb = { x: sim.ball.x, y: sim.ball.y }; o.pbs = bs;
     P.forEach((p, i) => { const j = dist(p, o.prev[i]); if (j > 1.2 && sim.t - c.t0 > 0.1) once('teleport', Object.assign(at(p.name), { ft: +j.toFixed(2) })); o.prev[i] = { x: p.x, y: p.y }; });
     // stacked bodies: two players' centers under 1 ft apart for half a second
     for (let a = 0; a < 10; a++) for (let b = a + 1; b < 10; b++) {
@@ -69,6 +75,7 @@ const checks = [
   p100('nan', 'A position that is not a number', 0),
   p100('offFloor', 'A player more than 3 ft off the floor', 0),
   p100('teleport', 'A player jumps more than 1.2 ft in one frame', 0),
+  p100('ballJump', 'The ball jumps 4+ ft in one frame (held, or the same kind of flight)', 0),
   p100('stacked', 'Two bodies stacked (centers under 1 ft apart for 0.5 s)', 0.5),
   p100('frozen', 'The man with the ball frozen 4+ s in the half court', 0.5),
   p100('ballAway', 'The ball 3+ ft from the man holding it', 0),
