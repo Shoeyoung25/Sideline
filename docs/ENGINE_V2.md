@@ -64,6 +64,18 @@ After the pass (3 seeds x 3000): points per possession 1.19, 3PA share .39 (was 
 mid FG% .43, rim FG% .62, transition 14% of trips at 1.29. `tests/engine2.js` now checks the wide-open 3P% band on the expected rate
 (only about 400 wide-open threes per sweep, so the made rate swings by 2 to 3 points with any reshuffle) and prints the made rate.
 
+**Cutters keep going (Dec 4 2026).** A cutter who caught the pass on the run toward the rim stopped where the ball met him and took
+a short jumper or floater: with an open lane, 9 to 17 ft catches ended that way about a third of the time and finished at the rim
+under 30%. Three things did it: the "roller or cutter" shot line in `updOffense` shot from wherever he caught it, a drive started from
+the catch rolled `pBeat` as if his man were still in front, and the floater check and the mid-play `scan` then stopped him or moved
+the ball. Now `cutThrough` (real.ts) looks once in the first 0.25 s after a catch: 6.8 to 18 ft out, running at the rim (over 6 ft/s,
+within about 53 degrees), his man beaten and nobody between him and the basket (`laneOpen`; a shot blocker at the rim does not close
+it, he contests the finish). Then he takes the last steps as a layup drive that counts as beaten, skips the floater stop and the scan
+for 1.5 s, and the finish can still kick it out if the help comes; a help defender who walls him off on the way still
+stops him, and then he reads it like any driver. A shut lane is left to the usual reads. Open-lane catches 9 to 17 ft
+now finish at the rim about 61% (jumpers about 13 to 17%, mostly help that walls him off on the way); shut lanes still pull up, float or move it about 77% (`tests/cutters.js`).
+After (3 seeds x 3000): points per possession 1.20 (was 1.17), rim FG% .633, rim share of shots .41 (was .40), every band holds.
+
 ## Calibration (tests/engine2.js)
 
 `node tests/engine2.js 3000` plays 3 seeds of 3000 possessions with the switch on and checks each measure against a band
