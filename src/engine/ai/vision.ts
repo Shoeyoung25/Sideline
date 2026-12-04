@@ -43,7 +43,9 @@ Sim.prototype.passOpt = function (H, T, base, need3, nz) {
   var cv = need3 ? this.catch3(H, T) : this.catchEV(H, T), pv = need3 ? -9 : this.postEV(T), post = pv > cv; if (post) cv = pv;
   var sel = this.o && this.o.sel; if (!post && sel && sel !== 'bal') { var hT = w2h(this.offTeam, T.x, T.y), dT = pd(T, hoop(this.offTeam)), t3 = dT >= 23.75 || (Math.abs(hT.hx) >= 22 && hT.hy < 14.2); base += selB(sel, t3 ? 'three' : dT < 8 ? 'rim' : 'mid'); if (t3 && this.must2Now()) base -= 0.5; } // the shot the coach asked for, as in decide
   var rb = this.readBonus(H, T), tv = (1 - risk) * cv - risk + base + rb;
-  return { T: T, risk: risk, per: per, cv: cv, post: post, open: post ? 1 : this.cOpen, typ: this.cType, tv: tv, v: (1 - per) * cv - per + base + rb * iq + this.readNoise(jq, press) * (nz == null ? 1 : nz), seen: this.sees(H, T) };
+  var nzv = this.readNoise(jq, press) * (nz == null ? 1 : nz), si = this.cSi;
+  var rt = need3 && cv <= -5 ? -9 : post ? (pv - 1) * E.V2.READ.POST : si ? this.mateRead(H, T, si) : -9; /* his read of the man: is that a shot the man should take? (ai/decide.ts) */
+  return { T: T, risk: risk, per: per, cv: cv, post: post, open: post ? 1 : this.cOpen, typ: this.cType, tv: tv, v: (1 - per) * cv - per + base + rb * iq + nzv, seen: this.sees(H, T), rt: rt - risk, r: rt - per + nzv * E.V2.READ.ERR };
 };
 Sim.prototype.noteLook = function (H, L, bar) { var o = this.o; if (!o) return; o.look = o.look || {}; o.look[L.T.slot] = { h: H.i, t: this.t, seen: L.seen, risk: L.risk, per: L.per, cv: L.cv, v: L.v, bar: bar }; };
 // ---------- passing ----------

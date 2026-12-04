@@ -60,7 +60,7 @@ function pose(b: Body, st: Action | string, ap: number, dribble: number): Joints
     else if (st === 'post') hand = sd > 0 ? at(H * 0.12, sd * H * 0.15, shZ - H * 0.3) : at(-H * 0.12, sd * H * 0.22, shZ - H * 0.12);
     else if (st === 'pass') hand = at(H * (0.14 + 0.1 * Math.sin(Math.min(1, ap) * Math.PI)), sd * H * 0.09, shZ - H * 0.06);
     else if (st === 'catch') hand = at(H * 0.2, sd * H * 0.08, shZ - H * 0.08);
-    else { const rest = at(0.05, sd * H * 0.15, shZ - H * 0.33), swing = at(sw * H * 0.12 * (0.6 + amp), sd * H * 0.105, shZ - H * 0.32); hand = L3(rest, swing, mv); } // arms swing close to the body, not out like a starfish
+    else { const rest = at(0.05, sd * H * 0.15, shZ - H * 0.33), swing = at(sw * H * 0.12 * (0.6 + 0.75 * amp), sd * H * 0.105, shZ - H * 0.32); hand = L3(rest, swing, mv); } // arms swing close to the body, not out like a starfish (Dec 4 2026: at a full sprint the swing follows a stepping foot fast enough to jump 0.85 ft in a frame; 0.75 keeps it under)
     const up = st === 'pass' ? b.hi : st === 'catch' ? b.hic : 0; if (up) hand = L3(hand, at(H * 0.1, sd * H * 0.1, shZ + H * 0.28), up); // a lob, an overhead or a skip: thrown (or caught) over the head
     // the man with the ball: both hands on it standing, dribbling on the move (blending in as he gets it, out as he lets it go)
     if (hw > 0 && !OWN.has(st as string)) { const both = at(H * 0.2, sd * H * 0.08, shZ - H * 0.08), drib = sd > 0 ? at(H * 0.1, sd * H * 0.17, shZ - H * (0.3 + 0.08 * dribble)) : at(H * 0.16, sd * H * 0.2, shZ - H * 0.15); hand = L3(hand, L3(both, drib, dw), hw); }

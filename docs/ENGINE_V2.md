@@ -362,3 +362,26 @@ Before and after on the 9 band seeds (2,000 trips each):
 The three-point attempt share band is now .36 to .41, under the NBA's .42 (Shuyang asked for fewer threes than the league). Every band in `tests/engine2.js` holds on all three seed groups at 10,000 trips a seed. The tight-minus-open contest cost of threes (`gap3`) sits at .061 to .063 against its .06 floor: players now pass on the worst contests, so the tight threes that do go up are the ones the hand bothers least.
 
 Traps found tuning it: the whistle read on jumpers made long twos into contact look free (long twos drawing free throws went over .09); applied to the paint only. A long-two norm of .50 cut long twos to 0.5% of shots, which left the ORB% on long misses to noise; .45 brings them back to about 1.5%.
+
+## Passing reads: what the passer sees of a teammate (Dec 4 2026, decision chooser 7c)
+
+The same principle as the shot read, for the moments a man leaves the play or moves the ball on. These are the look around mid-play (`scan`), the swing to a man wide open a pass away (`swing`), the extra pass (`extraPass`), reading the drawn pass (`drawnRead`) and the play's ordered options (`tryOptions`). They used to compare each teammate's catch in expected points with hand-set point bars (`E.BREAK` 1.18, `E.SWING` 1.08, `E.XPASS` 0.15, `E.CONT` 1.1, 0.9).
+
+Now the passer reads a teammate the way the teammate reads his own shot (`mateRead` in `src/engine/ai/decide.ts`). That read is the man's make chance where the ball will meet him, less the hand that will be on him when it arrives, and his shot diet. The contest is seen through the passer's eyes: a poor reader thinks a closing man is not there. A help defender waiting at the rim for a roller or cutter counts against the catch. A body on a roller counts fully, because nobody throws to a covered man hoping for a foul. `passOpt` takes off the lane risk the passer believes and adds his read error. A post feed keeps its mismatch read, scaled into the same units (`READ.POST`).
+
+The bars are the shot read's: a man is worth leaving the play for when his read clears the trip's bar (`shotBar`) by `READ.M` (0.06). The old IQ, leash and doubled terms carry over, scaled by `READ.K` (0.4, points to read units). The swing and the extra pass need a man clearly better than the holder's own read (`READ.XP`, 0.06). The new passes found more shooters, so the three norm moved from .23 to .27, and the contest weight `READ.A` from 4 to 3.5. At 4, the tight-minus-open contest cost of threes (`gap3`) fell to .059 on seeds 11/22/33, under its .06 floor, because players skip the worst contests.
+
+On the 9 band seeds (2,000 trips each), against main:
+
+| Measure | Main | Passing reads |
+| --- | --- | --- |
+| Three-point attempt share | .391 | .390 |
+| Tight threes (share of threes) | .421 | .444 (.526 before the shot read) |
+| Points per possession | 1.202 | 1.203 |
+| Mid-range share | .240 | .252 |
+
+Every `tests/engine2.js` band holds on all three seed groups at 6,000 trips a seed.
+
+Trap: with the shot read's whistle rule in the passer's read, passers threw to rollers with a body on them, and mid-range share went to .29.
+
+Court motion: the 80-trip court motion check found 13 hand pops against 11 allowed. Main already sat at 10, and the different trips tipped it over. At a full sprint, the arm swing follows a stepping foot fast enough to jump just over 0.85 ft in a frame. The sprint swing is a little narrower now (`src/court/rig.ts`, 0.6 + 0.75 × speed instead of 0.6 + speed). Hand pops went from 39 to 24 on 320 trips.
