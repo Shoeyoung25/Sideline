@@ -81,7 +81,7 @@ VIEWS.tip = function (sc, hud) {
     me && !them ? h('p.small.muted', { style: 'text-align:center', text: 'It starts the moment they open the game and tap Ready. Keep this screen open.' }) : null,
     ui.err ? h('.banner', { role: 'alert', text: ui.err }) : null);
   if (!me) foot(btn('Ready', function () { sayReady(); }, '.go'));
-  else foot(btn('Start without them', withoutSheet, '.side'), btn('Tell them you are ready', function () { share('I am ready for the 4th quarter in Sideline, game ' + S.net.code + '.'); }, '.go'));
+  else foot(btn('Start without them', withoutSheet), btn('Tell them you are ready', function () { share('I am ready for the 4th quarter in Sideline, game ' + S.net.code + '.'); }, '.go'));
   if (!tipTimer) tipTimer = setInterval(function () { // keep this coach's Ready fresh while they wait, and show when the other coach turns up
     if (S.V !== 'tip' || !S.G || !S.G.q4 || S.G.q4.stage !== 'tip') { clearInterval(tipTimer); tipTimer = 0; return; }
     if (readyOf(S.G.q4, S.ME) && srvNow() - S.G.q4.ready[S.ME] > 12000) sayReady(); else if (!document.querySelector('#overlay.show')) render();

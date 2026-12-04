@@ -157,6 +157,23 @@ Sim.prototype.floater = function (H, fs) {
   this.ev(H.name + (fs.type === 'short' ? ' stops short of the help and floats one.' : ' pulls up in front of the help.'), 'play'); this.shoot(H); return true;
 };
 
+// THE CUT THAT KEEPS GOING. A cutter who catches it on the run toward the rim with nobody between him and the basket and his man
+// behind him does not stop to look or to shoot from where the ball met him: he takes the last steps to the rim (NBA cutters finish
+// at the rim on most of these, and the stop gives the help time to recover). A shot blocker waiting at the rim does not stop him
+// from going, he contests the finish (and the finish can still kick it out). A lane that is shut, or a man still in front of him,
+// is left to the usual reads: he can pull up, float it or move it. Called in the first moments after a catch, V2 only.
+Sim.prototype.cutThrough = function (H) {
+  var o = this.o, t = this.t; if (H.dribbled || H.post || H.cutAt === H.catchT || t - (H.catchT || -9) > 0.25 || t - (this.orebT || -9) < 0.5 || this.need3Now() || o.ho || o.late || o.liveQ) return false; // a pass caught, not a rebound; a live call the coach just made wins
+  H.cutAt = H.catchT; // one look per catch
+  var hp = hoop(this.offTeam), d = pd(H, hp), v = Math.sqrt((H.vx || 0) * (H.vx || 0) + (H.vy || 0) * (H.vy || 0));
+  if (d < V2CUT.D0 || d > V2CUT.D1 || v < V2CUT.V || this.sc < 0.8 + d / 12) return false; // the clock has to leave him time to get there and up
+  if (((hp.x - H.x) * H.vx + (hp.y - H.y) * H.vy) / (d * v) < V2CUT.DIR) return false; // running at the rim, not across or away
+  if (!this.beaten(H) || !this.laneOpen(H)) return false;
+  var hl = w2h(this.offTeam, H.x, H.y); H.cutGo = t; o.opt = null; o.defer = null; o.endSh = -1; o.caught = -1; this.tag(16, H); this.ev(H.name + ' catches it in stride and keeps going to the rim.', 'play');
+  o.beats = [[{ k: 'lay', s: H.slot, x: clamp(hl.hx * 0.15, -3, 3), y: 6.5 }]]; o.bi = 0; o.gen = true; if (!this.startBeat(0)) { o.beats = null; o.think = 0.2; } return true;
+};
+var V2CUT = { D0: 6.8, D1: 18, V: 6, DIR: 0.6 };
+
 // ---------- the possession chain ----------
 // How a trip ends decides how the next one starts (NBA 2025-26: after a make 15.2 s to the shot, after a defensive rebound 9.7,
 // after a steal 6.9; transition is 15.6% of plays at 1.26 a play). The end of each trip is handed to the next one (G.chain).
@@ -261,4 +278,4 @@ Sim.prototype.ghost = function (S) {
 };
 
 // what the V2 upgrades add to the public objects (tests/lib/fingerprint.js leaves them out when it compares with Classic V1)
-E.V2_API = { E: ['REAL', 'V2'], Sim: ['releaseTime', 'gather', 'updGather', 'flight2', 'rimResult', 'missLanding', 'orbK', 'foulZone', 'puRoom', 'floater', 'chainOut', 'chainStart', 'updTrans', 'endTrans', 'updDefTrans', 'transRead', 'ghost', 'handLag', 'projDist', 'pumpFake'] };
+E.V2_API = { E: ['REAL', 'V2'], Sim: ['releaseTime', 'gather', 'updGather', 'flight2', 'rimResult', 'missLanding', 'orbK', 'foulZone', 'puRoom', 'floater', 'chainOut', 'chainStart', 'updTrans', 'endTrans', 'updDefTrans', 'transRead', 'ghost', 'handLag', 'projDist', 'pumpFake', 'cutThrough'] };

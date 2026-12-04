@@ -43,8 +43,8 @@ export function docStatus(d, me) {
   if (!g.joined) return { txt: 'Waiting for them to join', go: false, lobby: true };
   if (g.phase === 'final') return { txt: 'Final: watch the end', go: false, fin: true, sc: sc };
   var qs = q4On(g);
-  if (qs === 'tip') return { txt: '4th quarter: tip off together', go: true, sc: sc };
-  if (qs === 'live' || qs === 'to') return { txt: '4th quarter is live: jump in', go: true, sc: sc };
+  if (qs === 'tip') return { txt: '4th quarter: tip off together', go: true, sc: sc, live: true };
+  if (qs === 'live' || qs === 'to') return { txt: '4th quarter is live: jump in', go: true, sc: sc, live: true };
   if (qs === 'plan' && !d.pend[me]) return { txt: 'Set your 4th quarter plan', go: true, sc: sc };
   if (d.v === DOCV_SEALED && OL.bothSealed(d.pend)) return { txt: 'Both calls are in: open it', go: true, sc: g.phase === 'auction' ? null : sc }; // either app plays it out
   if (g.phase === 'auction') return { txt: d.pend[me] ? 'Auction: waiting on them' : 'Auction: your bids', go: !d.pend[me], sc: null };
@@ -70,7 +70,7 @@ VIEWS.friend = function (sc, hud) {
     h('.sec', h('h3', { text: 'Join one' }), h('.row', h('.grow', inp), btn('Join', function () { netOpen(inp.value, false); }, '.sm'))),
     ui.err ? h('.banner', { role: 'alert', text: ui.err }) : null);
 };
-export function netClose() { if (S.net.ref) { try { S.net.ref.off('value'); } catch (e) { /* fine */ } } S.net = { ref: null, code: '', busy: false, pend: [null, null], rep: null, hold: null, doc: null, seated: '' }; }
+export function netClose() { var nn = document.getElementById('netnote'); if (nn) nn.remove(); if (S.net.ref) { try { S.net.ref.off('value'); } catch (e) { /* fine */ } } S.net = { ref: null, code: '', busy: false, pend: [null, null], rep: null, hold: null, doc: null, seated: '' }; }
 export function netCreate(n, teams, tries, tried, acct, fmt) {
   if (needDb(tried, function () { netCreate(n, teams, tries, true, acct, fmt); })) { ui.err = ''; S.net.busy = true; render(); return; } S.net.busy = false;
   if (isV2() && !acct) { S.net.busy = true; render(); OL.ensure().then(function () { netCreate(n, teams, tries, true, true, fmt); }); return; } // sealed calls need an account: a guest one is made now if needed
@@ -98,16 +98,32 @@ export function netOpen(code, created, tried) {
   if (needDb(tried, function () { if (S.V === 'lobby' && S.net.code === code && !S.G) netOpen(code, created, true); })) { netClose(); S.net.code = code; S.G = null; ui.err = ''; S.V = 'lobby'; render(true); return; }
   netClose(); var ref = refOf(code); if (!ref) { ui.err = 'Could not reach the game server. Check your connection.'; render(); return; }
   var known = turns().filter(function (t) { return t.code === code; })[0];
-  if (!known && isV2() && seatAsked !== code) { seatAsked = code; S.net.code = code; S.G = null; ui.err = ''; S.V = 'lobby'; render(true); mySeat(code).then(function (seat) { if (S.V !== 'lobby' || S.net.code !== code || S.G) return; if (seat != null) keep(code, seat); netOpen(code, created, true); }); return; } // a game this account sits in, opened on another phone: same seat
+  if (!known && isV2() && seatAsked !== code) { seatAsked = code; S.net.code = code; S.G = null; ui.err = ''; S.V = 'lobby'; render(true); mySeat(code).then(function (seat) {
+    if (S.V !== 'lobby' || S.net.code !== code || S.G) return;
+    if (seat === 'full') { seatAsked = ''; ui.err = FULL; S.net.code = ''; go('friend'); return; } // two other coaches sit in it: never open it as one of them
+    if (seat != null) keep(code, seat); netOpen(code, created, true); }); return; } // a game this account sits in, opened on another phone: same seat
   seatAsked = '';
   S.net.ref = ref; S.net.code = code; S.ME = known ? known.me : 1; ui.err = ''; ui.perms = {}; ui.pid = null; ui.call = null; ui.bids = {}; ui.shot = null; S.G = null; S.V = 'lobby'; render(true);
   ref.on('value', function (sn) { var v = sn.val(), d = null; if (v == null) { if (!created) { ui.err = 'No game with code ' + code + '. Check the code.'; netClose(); go('friend'); } return; } try { d = JSON.parse(v); } catch (e) { return; } stamp(ref, code); onDoc(d); },
     function () { ui.err = 'The game server refused the connection.'; netClose(); go('friend'); });
 }
+// a move that has not gone through after a few seconds (no signal): say so, rather than spin with no word. It still goes in on its own.
+export var SLOW = 'No connection right now. Your move goes in as soon as you are back online.';
+var slowN = 0;
+function watchSlow() { var n = ++slowN, code = S.net.code; setTimeout(function () { if (n !== slowN || !S.net.busy || S.net.code !== code || ui.err) return; ui.err = SLOW; render(); netNote(SLOW, true); }, 7000); }
+function slowDone() { slowN++; netNote(''); if (ui.err !== SLOW) return false; ui.err = ''; return true; }
+// The play and defense screens have no place for a message, so a friend game's network trouble shows in a note over them.
+var noteT = 0;
+export function netNote(txt, stay) {
+  var el = document.getElementById('netnote'); clearTimeout(noteT);
+  if (!txt || !S.G || S.G.mode !== 'friend' || (S.V !== 'off' && S.V !== 'def')) { if (el) el.remove(); return; }
+  if (!el) { el = h('div#netnote', { role: 'alert', style: 'position:fixed;z-index:30;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top));width:min(440px,calc(100% - 28px));box-sizing:border-box;padding:11px 14px;border-radius:14px;background:var(--white);color:var(--ink);font:700 13.5px/1.35 var(--f);box-shadow:0 4px 0 rgba(0,0,0,.25)' }); document.body.appendChild(el); }
+  el.textContent = txt; if (!stay) noteT = setTimeout(function () { netNote(''); }, 6000);
+}
 export function netAct(fn) {
-  if (S.net.busy || !S.net.ref) return; S.net.busy = true; render(); queued = null;
+  if (S.net.busy || !S.net.ref) return; S.net.busy = true; render(); queued = null; watchSlow();
   S.net.ref.transaction(function (cur) { if (cur == null) return cur; var d; try { d = JSON.parse(cur); } catch (e) { return; } if (fn(d) === false) return; d.rev = (d.rev || 0) + 1; return JSON.stringify(d); },
-    function (err) { S.net.busy = false; var q = queued; queued = null; if (q && !err) { sendSealed(q); return; } if (err) { ui.err = 'Could not save your move. Check your connection and try again.'; render(); return; } stamp(S.net.ref, S.net.code); }, false);
+    function (err) { S.net.busy = false; slowDone(); var q = queued; queued = null; if (q && !err) { sendSealed(q); return; } if (err) { ui.err = 'Could not save your move. Check your connection and try again.'; render(); netNote(ui.err); return; } stamp(S.net.ref, S.net.code); }, false);
 }
 export function docBids(d, me, bids) {
   var g = d.G; if (g.phase !== 'auction' || d.pend[me]) return false;
@@ -141,8 +157,8 @@ export function stageOf(g) { var qs = q4On(g); return qs === 'plan' || qs === 't
 // A call made on a sealed game: docBids/docPlan leave it here, and netAct sends it once its transaction has stood down.
 var queued = null;
 export function sendSealed(q) {
-  var code = S.net.code, me = S.ME; S.net.busy = true; render();
-  function fail(msg) { S.net.busy = false; ui.err = msg; render(); }
+  var code = S.net.code, me = S.ME; S.net.busy = true; render(); watchSlow();
+  function fail(msg) { S.net.busy = false; slowDone(); ui.err = msg; render(); netNote(msg); }
   OL.ensure().then(function (acct) {
     if (!acct.uid) { fail('Could not sign in to the game server. Check your connection and try again.'); return null; }
     return OL.seatsOf(code).then(function (seats) {
@@ -157,7 +173,7 @@ export function sendSealed(q) {
       if (cur == null) return cur; var d; try { d = JSON.parse(cur); } catch (e) { return; }
       if (d.v !== DOCV_SEALED || d.G.ended || d.G.phase === 'final' || stageOf(d.G) !== q.stage || d.pend[me]) return;
       d.pend[me] = { h: h }; d.wt = Date.now(); d.rev = (d.rev || 0) + 1; return JSON.stringify(d);
-    }, function (err) { S.net.busy = false; if (err) { ui.err = 'Could not save your move. Check your connection and try again.'; render(); return; } stamp(S.net.ref, code); }, false);
+    }, function (err) { S.net.busy = false; var was = slowDone(); if (err) { ui.err = 'Could not save your move. Check your connection and try again.'; render(); netNote(ui.err); return; } stamp(S.net.ref, code); if (was && (S.V === 'off' || S.V === 'def' || S.V === 'auction' || S.V === 'plan')) render(); }, false);
   }).catch(function () { fail('Could not send your call. Check your connection and try again.'); });
 }
 // Both seals are in: read both calls (the rules allow it now), check them and play. Either coach's app can do it, and the
@@ -185,12 +201,14 @@ function joinAs1(d) {
     joining = ''; if (S.net.code !== code) return;
     var me = OL.account().uid;
     if (me && s[1] === me) { netAct(function (x) { if (x.G.joined) return false; x.G.joined = true; }); return; }
-    ui.err = !me ? 'This game needs a connection to the game server to join. Check your connection and try again.' : 'This game already has two coaches.'; netClose(); go('friend');
+    ui.err = !me ? 'This game needs a connection to the game server to join. Check your connection and try again.' : FULL; netClose(); go('friend');
   }, function () { joining = ''; });
 }
-// Which seat the signed-in account holds in a game, or null (no account, not seated, or slow: then it opens as before).
+// Which seat the signed-in account holds in a game: 0, 1, 'full' (both seats are other accounts'), or null (no account, a free
+// seat, or slow: then it opens as before).
+export var FULL = 'This game already has two coaches. If it is yours, open it on the phone you started or joined it on.';
 export function mySeat(code) {
-  return Promise.race([OL.ensure().then(function (m) { return m.uid ? OL.seatsOf(code).then(function (s) { return s[0] === m.uid ? 0 : s[1] === m.uid ? 1 : null; }) : null; }), new Promise(function (ok) { setTimeout(function () { ok(null); }, 4000); })]).catch(function () { return null; });
+  return Promise.race([OL.ensure().then(function (m) { return m.uid ? OL.seatsOf(code).then(function (s) { return s[0] === m.uid ? 0 : s[1] === m.uid ? 1 : s[0] && s[1] ? 'full' : null; }) : null; }), new Promise(function (ok) { setTimeout(function () { ok(null); }, 4000); })]).catch(function () { return null; });
 }
 // the shared record changed (or we finished watching something): work out which screen this coach belongs on
 export function onDoc(d, force) {
@@ -201,6 +219,9 @@ export function onDoc(d, force) {
   S.net.doc = d; S.net.pend = d.pend || [null, null]; S.net.rep = d.rep; S.net.busy = false; S.net.hold = null;
   var g = d.G, s = seen(), was = S.G; S.G = g; S.G.mode = 'friend';
   if (!turns().some(function (t) { return t.code === S.net.code; })) keep(S.net.code, S.ME);
+  if (g.ended && !g.joined) { // cancelled in the lobby: nothing was played, so nothing to show or file
+    var mine = g.ended.by === S.ME; dropTurn(S.net.code); ui.err = mine ? '' : 'Game ' + S.net.code + ' was cancelled before anyone joined.'; netClose(); go('friend'); return;
+  }
   if (g.ended) { if (d.rep && d.rep.id !== s.rep) { watch(coachedRec(d.rep), afterWatch); return; } go('final'); return; }
   if (!g.joined) { if (S.ME === 1) { joinAs1(d); return; } go('lobby'); return; }
   if (isV2() && !S.net.seated) { S.net.seated = S.net.code; OL.claimSeat(S.net.code, S.ME).catch(function () { /* records only */ }); } // a game joined before V2 was on, or on a phone that had no account yet
