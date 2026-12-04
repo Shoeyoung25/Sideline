@@ -15,6 +15,7 @@ import { recordStrip } from './record';
 import * as OL from '@sl/online';
 import { lengthPick } from './cpu';
 import { q4On, q4PlansIn, q4StageKey, q4Sync } from './q4friend';
+import { coachedRec, replayKit } from './friendrec';
 
 // ---------- a game with a friend: one shared record, each coach adds his call to it ----------
 export var FB = OL.FB;
@@ -128,7 +129,11 @@ export function docQ4(d, me, move, seed) {
   d.pend[me] = move; d.wt = Date.now();
   if (d.pend[0] && d.pend[1]) q4PlansIn(d, [d.pend[0], d.pend[1]], seed);
 }
-function plansIn(d, moves, seed) { var g = d.G, o = g.off; d.rep = playOut(g, moves[o].pick, moves[1 - o].call, seed); d.pend = [null, null]; }
+function plansIn(d, moves, seed) {
+  var g = d.G, o = g.off, g0 = JSON.parse(JSON.stringify(g));
+  d.rep = playOut(g, moves[o].pick, moves[1 - o].call, seed); d.pend = [null, null];
+  d.rep.re = replayKit(g0, g, moves[o].pick); // so the phone that watches it can play it again for the V2 court (friendrec.ts)
+}
 
 // ---------- sealed calls (game record version 4, src/online/seal.ts) ----------
 // The turn a call belongs to: an auction round or a possession. Calls are kept per turn and never reused.
@@ -196,7 +201,7 @@ export function onDoc(d, force) {
   S.net.doc = d; S.net.pend = d.pend || [null, null]; S.net.rep = d.rep; S.net.busy = false; S.net.hold = null;
   var g = d.G, s = seen(), was = S.G; S.G = g; S.G.mode = 'friend';
   if (!turns().some(function (t) { return t.code === S.net.code; })) keep(S.net.code, S.ME);
-  if (g.ended) { if (d.rep && d.rep.id !== s.rep) { watch(d.rep, afterWatch); return; } go('final'); return; }
+  if (g.ended) { if (d.rep && d.rep.id !== s.rep) { watch(coachedRec(d.rep), afterWatch); return; } go('final'); return; }
   if (!g.joined) { if (S.ME === 1) { joinAs1(d); return; } go('lobby'); return; }
   if (isV2() && !S.net.seated) { S.net.seated = S.net.code; OL.claimSeat(S.net.code, S.ME).catch(function () { /* records only */ }); } // a game joined before V2 was on, or on a phone that had no account yet
   if (d.v === DOCV_SEALED && OL.bothSealed(d.pend) && !g.ended && g.phase !== 'final') openCalls(d);
@@ -204,7 +209,7 @@ export function onDoc(d, force) {
   if (g.auc && g.auc.last && (s.auc || 1) < g.auc.round) target = 'reveal';
   else if (g.phase === 'auction') target = 'auction';
   else if (!s.teams) target = 'teams';
-  else if (d.rep && d.rep.id !== s.rep) { watch(d.rep, afterWatch); return; }
+  else if (d.rep && d.rep.id !== s.rep) { watch(coachedRec(d.rep), afterWatch); return; }
   else if (g.phase === 'final') target = 'final';
   else if (q4On(g)) { // the 4th quarter: the plan (and timeouts), the tip-off, the live quarter
     var qs = q4On(g); target = qs === 'tip' ? 'tip' : qs === 'live' ? 'live' : 'plan';

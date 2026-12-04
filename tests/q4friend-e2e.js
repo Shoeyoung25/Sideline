@@ -20,7 +20,10 @@ const admin = (p, ns) => fetch('http://' + DB + p + '.json?ns=' + (ns || NSS[1])
   const b = await chromium.launch({ args: ['--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks,BlockInsecurePrivateNetworkRequests'] }), errs = [];
   async function phone(name, ctx0) {
     const ctx = ctx0 || await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, reducedMotion: 'reduce' }), pg = await ctx.newPage();
-    if (!ctx0) await ctx.addInitScript(({ db, auth }) => { window.SL_EMU = { db, auth: 'http://' + auth }; try { localStorage.setItem('sl2.v2', 'true'); localStorage.setItem('sl2.learn', '{"all":1}'); } catch (e) { /* first load */ } }, { db: DB, auth: AUTH });
+    if (!ctx0) await ctx.addInitScript(({ db, auth }) => {
+      window.SL_EMU = { db, auth: 'http://' + auth }; try { localStorage.setItem('sl2.v2', 'true'); localStorage.setItem('sl2.learn', '{"all":1}'); } catch (e) { /* first load */ }
+      window.__stages = 0; addEventListener('DOMContentLoaded', () => new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.classList && n.classList.contains('stage') && window.__sl && __sl.state().V === 'live') window.__stages++; }))).observe(document.body, { childList: true, subtree: true })); // floors drawn on the live screen
+    }, { db: DB, auth: AUTH });
     pg.on('pageerror', (e) => errs.push(name + ': ' + String(e) + ' ' + String(e.stack || '').split('\n').slice(1, 4).join(' <')));
     await pg.route(/fonts\.googleapis\.com|gstatic\.com/, (r) => r.abort());
     await pg.goto('http://localhost:8765/index.html?v2=1'); await pg.waitForFunction('window.__sl'); return pg;
@@ -52,7 +55,10 @@ const admin = (p, ns) => fetch('http://' + DB + p + '.json?ns=' + (ns || NSS[1])
   async function step(pg) {
     const v = await V(pg);
     if (v === 'teams' || v === 'reveal') { await pg.locator('.foot .btn.go').click(); return 1; }
-    if (v === 'watch') { await pg.evaluate('try { __sl.skip() } catch (e) { /* not drawn yet */ }'); await pg.waitForTimeout(40); await pg.evaluate('__sl.next()'); return 1; }
+    if (v === 'watch') {
+      if (boards && !boards.done) { await pg.waitForTimeout(500); boards.push(await pg.evaluate(() => document.querySelector('.court2') ? 'V2' : 'V1')); } // a friend's trip plays on the V2 court on both phones (friendrec.ts)
+      await pg.evaluate('try { __sl.skip() } catch (e) { /* not drawn yet */ }'); await pg.waitForTimeout(40); await pg.evaluate('__sl.next()'); return 1;
+    }
     const st = await pg.evaluate('__sl.state()');
     if ((v === 'off' || v === 'def') && !(st.pend && st.pend[st.ME]) && !st.busy) {
       if (v === 'off') await pg.evaluate('__sl.run()'); else await click(pg, 'Set it');
@@ -60,8 +66,10 @@ const admin = (p, ns) => fetch('http://' + DB + p + '.json?ns=' + (ns || NSS[1])
     }
     return 0;
   }
+  let boards = [];
   for (let i = 0; i < 400; i++) { if ((await V(A)) === 'plan' && (await V(B)) === 'plan') break; await step(A); await step(B); await wait(60); }
   ok((await V(A)) === 'plan' && (await V(B)) === 'plan', 'after 5 coached trips each, both coaches get the game plan screen');
+  ok(boards.length >= 16 && boards.every((x) => x === 'V2'), 'every coached trip plays on the V2 court on both phones (' + boards.join(' ') + ')'); boards.done = true;
   let d = await doc(); ok(d.G.hist.length === 10 && d.G.q4 && d.G.q4.stage === 'plan', 'ten coached trips, then the 4th quarter plan');
   await A.screenshot({ path: OUT + '/plan_A.png' });
 
@@ -86,7 +94,8 @@ const admin = (p, ns) => fetch('http://' + DB + p + '.json?ns=' + (ns || NSS[1])
   ok(await until(async () => (await V(A)) === 'live' && (await V(B)) === 'live'), 'both ready: the 4th quarter is live on both phones');
 
   // ---- live: watch trips; the coach with the ball calls one timeout ----
-  let toDone = false, trips = 0, dropped = false, sameCut = false;
+  let toDone = false, trips = 0, dropped = false, sameCut = false, liveSeen = {}, liveBoards = [];
+  const stages = (pg) => pg.evaluate('window.__stages || 0'), st0 = [await stages(A), await stages(B)];
   for (let i = 0; i < 900; i++) {
     d = await doc(); const q = d.G.q4;
     if (d.G.phase === 'final' || (q && q.stage === 'done')) break;
@@ -109,7 +118,14 @@ const admin = (p, ns) => fetch('http://' + DB + p + '.json?ns=' + (ns || NSS[1])
         toDone = true; continue;
       }
     }
-    if (toDone && !dropped && d.G.q4.trip >= 4) { // B drops out: A's phone has to cover for them
+    if (!dropped && q.stage === 'live' && d.live && d.live.res && !liveSeen[d.live.key] && liveBoards.length < 4) { // the phone without the ball watches on the V2 court too
+      liveSeen[d.live.key] = 1; const w = d.live.t === 0 ? B : A; await w.waitForTimeout(700); liveBoards.push(await w.evaluate(() => document.querySelector('.court2') ? 'V2' : 'V1')); await w.waitForTimeout(900); // past the second a finished trip's result stays up: nothing may start this one over
+    }
+    if (toDone && !dropped && d.G.q4.trip >= 4) {
+      ok(liveBoards.length >= 2 && liveBoards.every((x) => x === 'V2'), 'the phone without the ball watches live trips on the V2 court (' + liveBoards.join(' ') + ')');
+      const st1 = [await stages(A), await stages(B)], n = d.G.q4.trip + 2; // trips so far, the timeout's restart, and one on the floor
+      ok(st1[0] - st0[0] <= n && st1[1] - st0[1] <= n, 'no trip starts over on either phone (' + (st1[0] - st0[0]) + ' and ' + (st1[1] - st0[1]) + ' floors for ' + d.G.q4.trip + ' trips)');
+      // B drops out: A's phone has to cover for them
       await B.close(); dropped = true; ok(true, 'B closes the app mid-quarter (trip ' + d.G.q4.trip + ')');
     }
     // move the floor along on whichever phones are on it (the trip still plays to its end, just faster)
