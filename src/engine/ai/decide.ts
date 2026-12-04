@@ -4,6 +4,7 @@ import { tend, tendS } from './shots';
 import { iqQ, readQ, shotQ } from './vision';
 import { E, clamp, h2w, hoop, pd, w2h } from '../core';
 import { Sim, bg } from '../sim';
+import { waitBar } from './objective';
 
 // ---------- reads during a play ----------
 // A drawn play is the plan, not a blind script. At each drawn pass the passer weighs the man you drew against everyone he sees, and
@@ -58,7 +59,6 @@ Sim.prototype.audible = function (H, T, txt, post) { // he leaves the play for t
 // how tightly he holds to the drawn play: the coach's leash, and what he remembers about this play against this defense
 // (it got stopped before: a smart player is quicker to leave it; it worked: he trusts it)
 Sim.prototype.leash = function (iq) { var o = this.o; return (o.fr === 0 ? 0.2 : o.fr > 1 ? -0.08 : 0) + 0.12 * iq * (o.mem || 0); };
-Sim.prototype.need3Now = function () { var o = this.o; return !!((o.must === 3 || (o.need3 && this.score[this.defTeam] - this.score[this.offTeam] >= 3)) && this.sc > 0.8); }; // the coach said a three, or down three late
 Sim.prototype.drawnRead = function (H, T) { // the drawn pass: is the man you drew still the right man?
   var o = this.o; if (o.gen || this.sc < 2) return null;
   var self = this, base = -0.03 - 0.015 * o.passes, iq = Math.min(1, iqQ(H)), n3 = this.need3Now(), D = this.passOpt(H, T, base + E.PLAYB, n3, 0.6); this.noteLook(H, D, 0);
@@ -182,13 +182,12 @@ Sim.prototype.postEV = function (T) {
 export function puTight(sim, pu) { var op = pu.open != null ? pu.open : clamp((pu.d1 - 1.5) / 4.5, 0, 1), sc = sim.sc; return [E.V2.PU_TIGHT * clamp((E.V2.PU_OPEN - op) / 0.25, 0, 1) * (sc > 8 ? 1 : sc > 4.5 ? 0.6 : 0.25), op]; }
 // the coach's shot call: lean toward the kind of shot asked for (try for 2 / try for 3), in points
 export function selB(sel, type) { return sel === 'three' ? (type === 'three' ? 0.1 : -0.07) : sel === 'two' ? (type === 'three' ? -0.09 : type === 'rim' ? 0.08 : 0.04) : sel === 'paint' ? (type === 'rim' ? 0.08 : type === 'three' ? -0.09 : -0.03) : 0; }
-Sim.prototype.must2Now = function () { return this.o.must === 2 && this.sc > 0.8; };
 Sim.prototype.postLine = function (H, T) { var G = this.guardOf(T); return G && T.r.size - G.r.size >= 1 ? H.name + ' sees ' + G.name + ' on ' + T.name + ' and throws it into the post.' : null; };
 Sim.prototype.postNote = function (H, T) { var tx = this.postLine(H, T); this.o.postFeed = T.slot; if (tx) { this.tag(15, T); this.ev(tx, 'play'); } };
 Sim.prototype.postUp = function (H) { var o = this.o, ph = w2h(this.offTeam, H.x, H.y); o.beats = [[{ k: 'drv', s: H.slot, x: (ph.hx >= 0 ? 1 : -1) * 2.5, y: 6.5, post: 1 }]]; o.gen = true; o.bi = 0; if (!this.startBeat(0)) { o.beats = null; o.think = 0.3; } };
 Sim.prototype.decide = function (onlyGood) {
   var o = this.o, H = this.holder(), self = this, force = this.sc <= 3.6;
-  var thr = force ? -9 : (this.sc > 12.5 ? 1.24 : this.sc > 8.5 ? 1.07 : this.sc > 5.5 ? 0.99 : 0.88) + (this.sc > 5 ? (o.pace === 'quick' ? -0.13 : o.pace === 'patient' ? 0.08 : 0) : 0) - Math.min(0.3, 0.09 * o.drives + 0.06 * o.fails + 0.02 * Math.min(4, o.passes));
+  var thr = force ? -9 : waitBar(this) + /* what waiting is worth (ai/objective.ts) */ (this.sc > 5 ? (o.pace === 'quick' ? -0.13 : o.pace === 'patient' ? 0.08 : 0) : 0) - Math.min(0.3, 0.09 * o.drives + 0.06 * o.fails + 0.02 * Math.min(4, o.passes));
   var rq = readQ(H), sq = shotQ(H), hero = clamp((72 - H.r.oiq) * 0.004, 0, 0.08); // low IQ overrates his own shot
   var si0 = this.shotInfo(H), sel = o.sel, sb = selB(sel, si0.type), must2 = this.must2Now() && si0.type === 'three';
   if ((si0.type === 'mid' || si0.type === 'short') && H.dribbled && si0.d1 >= (this.rv && si0.type === 'short' ? this.puRoom(si0) - 0.2 : this.sc > 6 ? 3.2 : 2.6)) sb += (this.rv ? (si0.type === 'short' ? E.V2.PULLUP : -E.V2.MIDCUT) : 0) + E.PULLUP + Math.max(0, (si0.type === 'mid' ? H.r.mid : (H.r.mid + H.r.ins) / 2) - 75) * 0.006; // shot makers take the pull-up the defense gives them: the habit of real scorers, not a pure points sum
