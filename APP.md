@@ -55,7 +55,7 @@ TestFlight builds stop working after 90 days. Run the workflow again for a fresh
 
 Friend games live in the Firebase Realtime Database (project `sideline-ba3b3`). The rules in `database.rules.json` only
 let the app read and write one game at a time by its code, refuse anything that is not a Sideline game, and refuse
-deletes. Each game also keeps its last-active time, so games nobody has touched for 60 days can be cleared.
+deletes. Once both coaches have taken their seats, only those two accounts can change the game (Dec 4 2026). Each game also keeps its last-active time, so games nobody has touched for 60 days can be cleared.
 
 To have GitHub publish the rules on every change and clear old games once a week:
 

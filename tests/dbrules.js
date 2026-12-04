@@ -58,6 +58,13 @@ const doc = JSON.stringify({ v: 3, rev: 1, G: {}, pend: [null, null], rep: null 
   ok(await req('DELETE', '/rooms/t-abcd/p/0', undefined, A) !== 200, 'and cannot be given up');
   ok(await req('PUT', '/rooms/t-abcd/p/1', B.uid, B) === 200, 'the friend takes seat 1');
   ok(await req('GET', '/rooms/t-abcd/p') === 200, 'anyone with the code sees who sits where (account ids only)');
+  // once both seats are taken the game is locked to those two coaches (Shuyang, Dec 4 2026)
+  const locked = doc.replace('"rev":1', '"rev":3');
+  ok(await req('PUT', '/rooms/t-abcd/g', locked) !== 200, 'a started game cannot be changed without an account');
+  ok(await req('PUT', '/rooms/t-abcd/g', locked, X) !== 200, 'nor by anyone but its two coaches');
+  ok(await req('PUT', '/rooms/t-abcd/t', TS, X) !== 200, 'nor its last-active time');
+  ok(await req('PUT', '/rooms/t-abcd/g', locked, A) === 200 && await req('PUT', '/rooms/t-abcd/g', locked, B) === 200, 'both coaches can');
+  ok(await req('PUT', '/rooms/t-abcd/t', TS, B) === 200, 'and stamp it');
   // sealed calls
   const callA = { m: '{"pick":{"pid":"hpnr"}}', k: 'aa'.repeat(16) }, callB = { m: '{"call":{"sch":"drop"}}', k: 'bb'.repeat(16) };
   ok(await req('PUT', '/rooms/t-abcd/c/p0/0', callA, B) !== 200, 'nobody calls for the other seat');
