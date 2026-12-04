@@ -58,11 +58,12 @@ Sim.prototype.crashAndBox = function (shooter) {
     else { var hh = w2h(off, q.x, q.y), w = h2w(off, hh.hx * 0.7, 36 + idx * 3); q.tx = w.x; q.ty = w.y; q.sp = 0.85; }
   });
   if (!o.crash[shooter.slot]) { var sh = w2h(off, shooter.x, shooter.y), sw = h2w(off, sh.hx * 0.6, Math.max(sh.hy, 32)); shooter.tx = sw.x; shooter.ty = sw.y; shooter.sp = 0.7; }
-  var defs = this.defs(), leaker = null;
+  var defs = this.defs(), leaker = null; if (this.rv) d.rbHome = {};
   defs.forEach(function (q) {
     q.mode = null;
     if (d.leak[q.slot]) { var hh = w2h(off, q.x, q.y), w = h2w(off, hh.hx * 0.5, 44); q.tx = w.x; q.ty = w.y; q.sp = 1; return; }
     var m = null, bd = 1e9; self.offs().forEach(function (x) { var dd = pd(x, q); if (dd < bd) { bd = dd; m = x; } });
+    if (self.rv && d.style !== 'zone') { var mo = self.op(d.assign[q.slot]); if (mo && mo !== shooter && !o.crash[mo.slot] && pd(mo, hp) > 12) { d.rbHome[q.slot] = 1; var uo = unit(hp.x, hp.y, mo.x, mo.y); q.tx = hp.x + uo.x * uo.l * E.V2.HOME_R; q.ty = hp.y + uo.y * uo.l * E.V2.HOME_R; q.sp = 0.9; return; } } /* V2: a man who gets back is not boxed out: his defender stays in the gap between him and the rim, so a kick-out after an offensive rebound is not a free three from 30 ft */
     var u = unit(hp.x, hp.y, m.x, m.y), rr = clamp(u.l - 2.5, 2.5, 6.5);
     q.tx = hp.x + u.x * rr; q.ty = hp.y + u.y * rr; q.sp = 0.95;
   });
@@ -76,7 +77,7 @@ Sim.prototype.resolveRebound = function () {
   var tot = 0, w = [];
   this.P.forEach(function (p) {
     var dd = dist(p.x, p.y, bx, by), prox = 1 / (1 + Math.pow(dd / 5.5, 2));
-    var tf = p.team === self.offTeam ? (o.crash[p.slot] ? 0.6 + 0.03 * (o.nCrash - 3) : 0.2) : (1.3 - 0.1 * d.nLeak) * (d.style === 'zone' ? 0.8 : 1);
+    var tf = p.team === self.offTeam ? (o.crash[p.slot] ? 0.6 + 0.03 * (o.nCrash - 3) : 0.2) : (1.3 - 0.1 * d.nLeak) * (d.style === 'zone' ? 0.8 : 1) * (self.rv ? E.V2.DREB : 1); /* V2: E.V2.DREB keeps the league's rebound split with fewer defenders under the rim (the men in the gap) */
     if (p.team !== self.offTeam && d.leak[p.slot]) tf = 0.02;
     var v = Math.pow((p.r.reb * 0.85 + p.r.str * 0.15) / 70, 2.4) * (1 + ((p.r.hgt || 79) - 79) * 0.015 + ((p.r.vert || 75) - 75) * 0.004) * prox * tf * (p.stun > 0 ? 0.6 : 1) * (p.team === self.offTeam && self.rv ? self.orbK() : 1) * (p.team === self.offTeam ? (1 + 0.14 * bg(p, 'cra')) * (1 + 0.1 * bg(p, 'brk')) : (1 + 0.1 * bg(p, 'box')) * (1 + 0.08 * bg(p, 'clo'))) + 0.0005;
     w.push(v); tot += v;

@@ -4,10 +4,11 @@
 // seeded computer games with the V2 engine on and, for every trip, watches the first 3 seconds (until the first shot): how far any
 // player moves away from the basket he is attacking (offense) or protecting (defense). A step or two is fine (a guard meeting the
 // ball, a big popping out); 6 ft or more is a run the wrong way.
-// node tests/transition.js [trips]
+// node tests/transition.js [trips]   default 2500 a seed: at 1200 a seed (about 900 pushes) the rate swings ±0.5 points around a
+// true ~1.4%, enough to cross the 2% limit on noise alone (Dec 4 2026: one seeded run read 2.0% while 5000 a seed read 1.4%).
 const path = require('path'), root = path.join(__dirname, '..');
 require(path.join(root, 'data.js')); const E = require(path.join(root, 'engine.js')), C = require(path.join(root, 'coach.js'));
-const N = +process.argv[2] || 1200, was = E.REAL;
+const N = +process.argv[2] || 2500, was = E.REAL;
 function sweep(seed) {
   const rand = C.rng(seed), drand = C.rng(seed * 7919 + 1), res = { push: 0, set: 0, bad: { off: 0, def: 0 }, ex: [] }; let n = 0;
   while (n < N) {

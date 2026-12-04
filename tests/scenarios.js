@@ -182,13 +182,13 @@ const checks = [
   r('glued', '11. A defender glued in the line and the pass is a chest pass through him', 0, 0.02, 40, true), // gate since the passing vision PR
   r('frontLob', '11b. Fronted catcher within 8 ft of the rim: not a lob', 0, 0.10, 20, true), // gate since the passing vision PR (was .26)
   r('inbLine', '12. Half-court inbound with a defender in the line', 0, 0.01),
-  r('deepOpen', '13. Shooter 85+ with the ball 28-36 ft out, nobody within 8 ft for 0.7 s', 0, 0.05, 20),
+  Object.assign(r('deepOpen', '13. Shooter 85+ with the ball 28-36 ft out, nobody within 8 ft for 0.7 s', 0, 0.05, 20), { gate: true }), // a gate since the range leash (Dec 4 2026)
   r('deep3', '13b. Threes from 28+ ft scored 6+ ft open', 0, 0.25, 20),
   r('dunk', '14. Contested three with a teammate wide open at the rim and a clear line', 0, 0.02),
   per100('puPlay', 'Pull-up jumpers into a hand in the middle of the play', 0, 2.8),
   per100('drawnTight', 'End of the play: the drawn jumper goes up with a hand in his face (d1 under 3), 6+ s left', 0, 1.0),
   B.value('Passes through a defender: frames a chest or bounce pass overlaps a body, per trip', T('thru').hits / Math.max(1, T('thru').n), T('thru').n, 0, 0.3, { pct: false }),
-  B.value('Zone start (first 4 s): feet run over net moved, zone over man (man ' + manRatio.toFixed(2) + ', zone ' + zoneRatio.toFixed(2) + ')', manRatio ? zoneRatio / manRatio : 0, T('zoneNet').n, 0, 1.15, { pct: false })
+  B.value('Zone start (first 4 s): feet run over net moved, zone over man (man ' + manRatio.toFixed(2) + ', zone ' + zoneRatio.toFixed(2) + ')', manRatio ? zoneRatio / manRatio : 0, T('zoneNet').n, 0, 1.15, { pct: false, gate: true }) // a gate since the zone matching step (Dec 4 2026, defense thread)
 ];
 const tr = T('trips').n;
 B.report('Edge-case scenarios (V2): ' + tr + ' trips on seeds ' + SEEDS.join('/') + ', plus down-3 and zone sweeps (' + ((Date.now() - t0) / 1000).toFixed(0) + ' s)', checks, 'Report-only: "off" marks a rule the engine does not keep yet. Targets come from the restructure plan; see each test comment for the bug behind it.');
