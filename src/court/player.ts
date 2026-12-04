@@ -118,14 +118,9 @@ export function courtPlayer(host: HTMLElement, data: CourtData, meta: CourtMeta,
     // bodies, rigs and the ball
     const J: Joints[] = [];
     for (let i = 0; i < 10; i++) { M.body(i, tt, bodies[i]); J[i] = rig(bodies[i], dribbleAt(i, tt)); }
-    const ball = M.ball(tt, (h) => (h >= 0 && J[h] ? ((p) => ({ x: p[0], y: p[1], z: p[2] }))(ballInHands(bodies[h], J[h], dribbleAt(h, tt))) : null));
-    // a flight leaves from the passer's or shooter's hands and ends in the catcher's: ease the true arc into the hands
-    if (ball.flight) {
-      const fl = ball.flight, ease = (u: number) => u * u * (3 - 2 * u);
-      const handAt = (i: number, at: number) => { const b = M.body(i, at, tmpBody); return ballInHands(b, rig(b, 0), 0); };
-      if (fl.from >= 0 && tt - fl.t0 < 0.14) { const h = handAt(fl.from, fl.t0), u = ease(Math.max(0, (tt - fl.t0) / 0.14)); ball.x = h[0] + (ball.x - h[0]) * u; ball.y = h[1] + (ball.y - h[1]) * u; ball.z = h[2] + (ball.z - h[2]) * u; }
-      if (fl.to >= 0 && fl.t1 - tt < 0.12) { const h = handAt(fl.to, fl.t1), u = ease(Math.max(0, 1 - (fl.t1 - tt) / 0.12)); ball.x += (h[0] - ball.x) * u; ball.y += (h[1] - ball.y) * u; ball.z += (h[2] - ball.z) * u; }
-    }
+    // the ball: in the holder's hands, and a flight leaves the passer's or shooter's hands and ends in the catcher's
+    const handAt = (i: number, at: number) => { const b = M.body(i, at, tmpBody), d = dribbleAt(i, at); return ballInHands(b, rig(b, d), d); };
+    const ball = M.ballDrawn(tt, (h) => (h >= 0 && J[h] ? ((p) => ({ x: p[0], y: p[1], z: p[2] }))(ballInHands(bodies[h], J[h], dribbleAt(h, tt))) : null), handAt);
     // the camera: the half court, the ball in view, closer on a shot
     const sh = shotOf(tt);
     let box: { x0: number; y0: number; x1: number; y1: number } | null = null;

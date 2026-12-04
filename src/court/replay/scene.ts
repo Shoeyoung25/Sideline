@@ -68,9 +68,10 @@ export function cameraPath(p: Plan, tl: Timeline, W: number, H: number, band = 0
     const k = Math.min(W / (bw * 1.1), H * 0.8 / bh), z = (bx.z0 + bx.z1) / 2 + (portrait ? 0.3 : 0);
     cu[i] = (bx.u0 + bx.u1) / 2; cz[i] = z; lk[i] = Math.log(k);
   }
-  // smooth: forward then backward exponential (no lag, no overshoot)
-  for (const arr of [cu, cz, lk]) {
-    const a = 1 - Math.exp(-step / 0.22);
+  // smooth: forward then backward exponential (no lag, no overshoot), three times, so a new thing to frame (the ball leaving the
+  // hands) eases the camera in and out instead of whipping it across in a few frames (three passes: close to a Gaussian)
+  for (const arr of [cu, cz, lk]) for (let pass = 0; pass < 3; pass++) {
+    const a = 1 - Math.exp(-step / 0.2);
     for (let i = 1; i < n; i++) arr[i] = arr[i - 1] + (arr[i] - arr[i - 1]) * a;
     for (let i = n - 2; i >= 0; i--) arr[i] = arr[i + 1] + (arr[i] - arr[i + 1]) * a;
   }
