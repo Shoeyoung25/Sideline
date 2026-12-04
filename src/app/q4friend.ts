@@ -26,6 +26,7 @@ import * as OL from '@sl/online';
 import { DOCV_SEALED, db, docQ4, netAct, onDoc, share, stageOf, waitBox } from './friend';
 import { clk, keepRep, liveScene, q4trips } from './quarter';
 import { maybeRecorder } from './court2';
+import { liveRec } from './friendrec';
 
 export var READY_MS = 35000, TO_MS = 45000, TAKEOVER_MS = 6000, GRACE_MS = 8000;
 
@@ -93,12 +94,12 @@ function withoutSheet() {
 
 // ---------- the live quarter ----------
 var RECS = {}; // recordings of the trips this phone played, by game and trip
-var LV = { playing: '', scene: null, done: {}, posting: '', applying: '', waitKey: '', waitAt: 0, timer: 0 };
+var LV = { playing: '', resting: '', scene: null, done: {}, posting: '', applying: '', waitKey: '', waitAt: 0, timer: 0 }; // resting: a trip that just ended, its result still up
 function doneKey(key) { return S.net.code + '|' + key; }
 function iPost(q) { var t = S.G.off; return t === S.ME || !!(q.away && q.away[t]); }
 export function liveFriend(sc, hud) {
   var d = S.net.doc, G = S.G, q = G.q4;
-  LV.playing = ''; LV.scene = null; // a fresh screen: whatever was on the floor before is gone
+  LV.playing = ''; LV.resting = ''; LV.scene = null; // a fresh screen: whatever was on the floor before is gone
   ui.toPlay = false; ui.toOne = null; // a timeout that ended without this coach: nothing of it carries over
   if (!d || !q || q.stage !== 'live') { onDoc(d, true); return; }
   syncClock();
@@ -117,7 +118,7 @@ export function liveFriend(sc, hud) {
 function post() {
   var G = S.G, q = G.q4, t = G.off, key = curKey(q); if (LV.posting === key) return; LV.posting = key;
   var pick = q.oneOff || C.v2.q4Pick(q.plans[t], q4trips(t)), call = q.plans[1 - t].def.call, seed = tripSeed(q);
-  var rc = maybeRecorder(seed), res = C.v2.q4Run(G, pick, call, seed, { resume: q.resume, watch: rc ? rc.watch : null }); if (rc) RECS[S.net.code + '|' + key] = rc.finish(); // the V2 court's recording stays on this phone (the other phone gets the V1 board)
+  var rc = maybeRecorder(seed), res = C.v2.q4Run(G, pick, call, seed, { resume: q.resume, watch: rc ? rc.watch : null }); if (rc) RECS[S.net.code + '|' + key] = rc.finish(); // the V2 court's recording stays on this phone (the other phone makes its own: friendrec.ts)
   quietAct(function (x) {
     var xq = x.G.q4; if (!xq || xq.stage !== 'live' || x.G.off !== t || curKey(xq) !== key || (x.live && x.live.key === key)) return false;
     x.live = { key: key, by: S.ME, t: t, seed: seed, pick: pick, call: call, res: res, at: srvNow() };
@@ -131,11 +132,11 @@ function applyTrip(key) {
     C.v2.q4Apply(x.G, x.live.pick, x.live.call, x.live.res); xq.oneOff = null; x.live = null;
   }, function () { if (LV.applying === key) LV.applying = ''; });
 }
-function play(sc, hud, L) {
+function play(sc, hud, L) { // rec: this phone's own recording of the trip, or the same trip played again here for one (friendrec.ts)
   var G0 = JSON.parse(JSON.stringify(S.G)), own = L.by === S.ME && L.t === S.ME, key = L.key; // own: this phone played its coach's own trip, so its timeouts are exact
   LV.playing = key;
   var away = L.t !== S.ME && S.G.q4.away && S.G.q4.away[L.t];
-  LV.scene = liveScene(sc, hud, { key: key, res: L.res, rec: L.by === S.ME ? RECS[doneKey(key)] || null : null, pick: L.pick, call: L.call, t: L.t, canTO: own, banner: away && !LV.toldAway ? (LV.toldAway = 1, 'The other coach is away: their plan is running') : '',
+  LV.scene = liveScene(sc, hud, { key: key, res: L.res, rec: (L.by === S.ME && RECS[doneKey(key)]) || liveRec(G0, L), pick: L.pick, call: L.call, t: L.t, canTO: own, banner: away && !LV.toldAway ? (LV.toldAway = 1, 'The other coach is away: their plan is running') : '',
     note: L.t === S.ME && !own ? 'Your plan ran this trip while you were away.' : '',
     timeout: function (fi) {
       var part = C.v2.q4Run(G0, L.pick, L.call, L.seed, { stopAt: fi, resume: G0.q4.resume });
@@ -146,9 +147,9 @@ function play(sc, hud, L) {
       }, function (ok) { if (!ok) ui.err = 'Too late for that timeout: the trip was already over.'; ui.plan = null; ui.toOne = null; onDoc(S.net.doc, true); });
     },
     done: function (rep) {
-      keepRep(rep); LV.done[doneKey(key)] = 1; LV.playing = '';
+      keepRep(rep); LV.done[doneKey(key)] = 1; LV.playing = ''; LV.resting = key; // the result stays up for its second; the next trip waits for it (q4Sync)
       if (L.by === S.ME) applyTrip(key);
-      return { score: L.res.score, clock: L.res.clock, after: function () { if (S.V === 'live') onDoc(S.net.doc, true); } };
+      return { score: L.res.score, clock: L.res.clock, after: function () { if (LV.resting !== key) return; LV.resting = ''; if (S.V === 'live') onDoc(S.net.doc, true); } };
     } });
 }
 // the record changed while this coach is on the live screen
@@ -161,6 +162,7 @@ export function q4Sync(d) {
     }
     return; // the trip on the floor plays to its end first
   }
+  if (LV.resting) return; // the last trip's result is still up: the screen moves on when it is done (and would restart a trip that had begun)
   onDoc(d, true);
 }
 // once a second on the live screen: cover for an away coach, and finish a trip whose phone went away
