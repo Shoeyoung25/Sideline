@@ -217,6 +217,19 @@ Sim.prototype.updDefense = function (dt) {
   }
   this.screens(H, zone);
 };
+// Ball-screen coverages as data: how long the ball's man is held up (stun, s), what the screener's man does (big: drop, hedge or
+// stay, for bigT s), a trap's double (dbl s), ice (the ball's man sits on the screen side for ice s), the ball's man trailing over
+// the top (trail s), and "nobody leaves his man" (stayT s). v2: V2 engine only. fight: going over a screen with no call.
+export var SCREEN_COVER = {
+  drop: { stun: 0.3, big: 'drop', bigT: 2.4 },
+  hedge: { stun: 0.25, big: 'hedge', bigT: 0.9 },
+  trap: { stun: 0.2, dbl: 2.6 },
+  ice: { v2: true, stun: function () { return E.V2.ICE_STUN; }, ice: 1.5, big: 'drop', bigT: 1.8 }, // the ball's man sits on the screen side and pushes him to the sideline, the big drops to meet him there: no middle pick and roll, the sideline drive and the skip are open
+  level: { v2: true, stun: 0.22, big: 'hedge', bigT: 0.55 }, // the big steps up level with the screen, shows his body, and is back to the roller sooner than a hedge
+  stay: { stun: 0.15, trail: 0.35, big: 'stay', bigT: 2.2, stayT: 2.5 }, // nobody leaves his man: the ball's man fights over the top alone and chases, the screener's man stays attached to the screener
+  fight: { stun: 0.28 }
+};
+
 Sim.prototype.applyScreen = function (D, S, U, H, zone) {
   var d = this.d, o = this.o, t = this.t;
   if ((D.imm[S.slot] || 0) > t || D === this.guardOf(S) && !zone) return;
@@ -230,13 +243,13 @@ Sim.prototype.applyScreen = function (D, S, U, H, zone) {
   this.nScr = (this.nScr || 0) + 1; this.tag(cov === 'trap' ? 8 : 1, D);
   if (onBall && !this.whistle && this.rand() < E.MOVSCR * clamp(1 + (72 - S.r.oiq) / 30 + (S.r.str - 78) / 60 + (D.r.diq - 75) / 60, 0.3, 2.5)) this.whistle = { at: t + 0.2, k: 'mscr', p: S.i, by: D.i, label: 'Moving screen', txt: S.name + ' is still moving when ' + D.name + ' runs into the screen. Offensive foul, moving screen.' }; // a screener who leans or slides into the man: the whistle a sharp defender sells
   if (!onBall) D.stun = Math.max(D.stun, clamp(0.15 + (S.r.str - D.r.str) / 150, 0.08, 0.42) * (this.rv ? E.V2.OFFSCR : 1)); // V2: a chaser trails tight over an off-ball screen (NBA off-screen plays about 0.97 a play)
-  else if (cov === 'drop') { D.stun = Math.max(D.stun, 0.3); if (D2) { D2.mode = 'drop'; D2.modeUntil = t + 2.4; } }
-  else if (cov === 'hedge') { D.stun = Math.max(D.stun, 0.25); if (D2) { D2.mode = 'hedge'; D2.modeUntil = t + 0.9; } }
-  else if (cov === 'trap') { D.stun = Math.max(D.stun, 0.2); d.dbl = { o: U.slot, until: t + 2.6 }; d.dblBy = D2 ? D2.slot : -1; }
-  else if (this.rv && cov === 'ice') { D.stun = Math.max(D.stun, E.V2.ICE_STUN); D.iceT = t + 1.5; if (D2) { D2.mode = 'drop'; D2.modeUntil = t + 1.8; } } // V2 ice: his man sits on the screen side and pushes him to the sideline, the big drops to meet him there. The middle pick and roll is gone; the sideline drive and the skip are open
-  else if (this.rv && cov === 'level') { D.stun = Math.max(D.stun, 0.22); if (D2) { D2.mode = 'hedge'; D2.modeUntil = t + 0.55; } } // V2 at the level: the big steps up level with the screen, shows his body, and is back to the roller sooner than a hedge
-  else if (cov === 'stay') { D.stun = Math.max(D.stun, 0.15); D.trailUntil = Math.max(D.trailUntil, t + 0.35); if (D2) { D2.mode = 'stay'; D2.modeUntil = t + 2.2; } d.stayT = t + 2.5; } // stay: nobody leaves his man. The ball's man fights over the top alone and chases, the screener's man stays attached to the screener
-  else D.stun = Math.max(D.stun, 0.28);
+  else { var cv = SCREEN_COVER[cov]; if (!cv || (cv.v2 && !this.rv)) cv = SCREEN_COVER.fight; /* the coverage's rule, from the table above */
+    D.stun = Math.max(D.stun, typeof cv.stun === 'function' ? cv.stun() : cv.stun);
+    if (cv.ice) D.iceT = t + cv.ice;
+    if (cv.trail) D.trailUntil = Math.max(D.trailUntil, t + cv.trail);
+    if (cv.dbl) { d.dbl = { o: U.slot, until: t + cv.dbl }; d.dblBy = D2 ? D2.slot : -1; }
+    if (cv.big && D2) { D2.mode = cv.big; D2.modeUntil = t + cv.bigT; }
+    if (cv.stayT) d.stayT = t + cv.stayT; }
   if (onBall && D2 && !d.covSaid && (cov === 'drop' || cov === 'hedge' || cov === 'trap' || cov === 'stay' || (this.rv && (cov === 'ice' || cov === 'level')))) { d.covSaid = true; this.ev(cov === 'ice' ? D.name + ' ices the screen: he sends ' + U.name + ' to the sideline, where ' + D2.name + ' is waiting.' : cov === 'level' ? D2.name + ' steps up to the level of the screen, then gets back to ' + S.name + '.' : cov === 'drop' ? D2.name + ' drops back to protect the rim. ' + U.name + ' has room to pull up.' : cov === 'hedge' ? D2.name + ' hedges out on ' + U.name + ' to slow him down, then has to get back to ' + S.name + '.' : cov === 'stay' ? D2.name + ' stays home with ' + S.name + '. ' + D.name + ' has to fight over the screen on his own.' : D2.name + ' and ' + D.name + ' trap ' + U.name + '. Someone behind them is open for a moment.', 'i'); } // say the coverage once a trip, the way a broadcaster would
   var fq = this.famQ(D, 'scr'); if (fq && this.rand2() < E.FAM * 2.4 * fq) { D.stun *= 0.5; if (onBall) D.overT = t + 1.6; else (d.lock = d.lock || {})[D.slot] = t + 2.2; if (!d.famSaid) { d.famSaid = true; this.ev(D.name + ' has seen screen after screen tonight and gets over the top of this one.', 'i'); } } // a family of actions they keep running: a smart defender sees the screen coming, as if his coach had pointed to it
 };
