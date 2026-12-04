@@ -105,7 +105,7 @@ C.run = function (G, po, pd, seed, opt) {
   function grab() { frames.push(sim.frame().join(',')); while (seen < sim.events.length) { log.push([frames.length - 1, sim.events[seen].txt, sim.events[seen].kind]); seen++; } }
   sim.startPossession(G.off, po, pd); if (watch) watch(sim); grab();
   while (!sim.done && g++ < 3600) { sim.step(1 / 60); if (watch) watch(sim); if (g % 4 === 0) grab(); }
-  if (!sim.done) { sim.finish('to', 0, true); if (watch) watch(sim); }
+  if (!sim.done) sim.finish('to', 0, true); // a trip that runs a full minute (offensive rebound after offensive rebound) is called off; the next step's watch records it, so the samples stay on the 30 Hz grid
   for (k = 0; k < 44; k++) { sim.step(1 / 60); if (watch) watch(sim); if (k % 4 === 0) grab(); }
   var out = chainOf(sim, outcome(sim, G.off, pre)); out.frames = frames; out.log = log; out.off = G.off;
   return out;
