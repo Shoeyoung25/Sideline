@@ -80,7 +80,8 @@ Sim.prototype.startPossession = function (offTeam, po, pdn) {
   for (i = 0; i < 5; i++) { if (i === hd) continue; var sc0 = Math.abs(setup[i][0] - side * 25) + Math.abs(setup[i][1] - 28) * 0.6; if (sc0 < ib) { ib = sc0; inb = i; } }
   offs.forEach(function (q) { var sp = q.slot === inb ? [side * 25, 28] : setup[q.slot], w = h2w(offTeam, sp[0], sp[1]); q.x = q.tx = w.x; q.y = q.ty = w.y; q.cvx = q.cvy = 0; });
   var amap = (pdn.match && pdn.match.length === 5 ? pdn.match : [0, 1, 2, 3, 4]);
-  this.defs().forEach(function (q) { var O = self.op(amap[q.slot] != null ? amap[q.slot] : q.slot) || self.op(q.slot), u = unit(O.x, O.y, hpI.x, hpI.y), gap = O.slot === inb ? 4.5 : 3.5; q.x = q.tx = clamp(O.x + u.x * gap, 2, 48); q.y = q.ty = O.y + u.y * gap; q.cvx = q.cvy = 0; });
+  this.defs().forEach(function (q) { var O = self.op(amap[q.slot] != null ? amap[q.slot] : q.slot) || self.op(q.slot), u = unit(O.x, O.y, hpI.x, hpI.y), gap = O.slot === inb ? 4.5 : 3.5; q.x = q.tx = clamp(O.x + u.x * gap, 2, 48); q.y = q.ty = O.y + u.y * gap; q.cvx = q.cvy = 0;
+    if (false && O.slot === inb) { var wI = h2w(offTeam, setup[inb][0], setup[inb][1]), uI = unit(wI.x, wI.y, hpI.x, hpI.y); q.x = q.tx = clamp(wI.x + uI.x * 3.5, 2, 48); q.y = q.ty = wI.y + uI.y * 3.5; } }); // V2: the inbounder's man waits goal side of the spot he will walk to, so he is not left above him (and in the line of the pass back)
   var ro = this.runout && this.runout.team === offTeam ? this.runout.lvl : 0; this.runout = null;
   if (ro) { this.defs().forEach(function (q) { q.stun = 0.35 + 0.3 * ro; }); this.ev('They get out and run off the rebound: the defense is ' + (ro > 1 ? 'scrambling' : 'a step slow') + ' to get set.', 'play'); }
   this.ball.h = this.op(inb).i; this.ball.x = this.op(inb).x; this.ball.y = this.op(inb).y; this.ball.z = 0; this.inbound = false; this.wasInbound = false;

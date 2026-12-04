@@ -104,7 +104,7 @@ critically damped spring that also follows the aim's own speed (so a framing tha
 frames the ball, the rim near the play and all ten with room for the ring and name under each; a short screen (a phone held
 sideways) pulls back to 88% before it lets a far runner go, never the ball or the rim. `node tests/courtmotion.js [possessions]` steps real possessions at 60 fps through all of it and
 fails on pops, sliding feet, running backwards, the ball out of the hands, camera jerks or wobbles, and players or the ball
-off screen. It also reports passes that go through a defender's torso: that is where the engine puts the defender, not the
+off screen. It also reports passes that go through a defender's torso (V2 routes passes past bodies, docs/ENGINE_V2.md): that is where the engine puts the defender, not the
 drawing.
 
 ## Known follow-ups

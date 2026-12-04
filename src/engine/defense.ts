@@ -146,7 +146,8 @@ Sim.prototype.updDefense = function (dt) {
     } else {
       var M = this.op(d.assign[j]), pr = d.ppRule[M.slot] || d.pp[M.slot] || d.press;
       if (d.contest[j] > t) pr = 'contest';
-      u = unit(hp.x, hp.y, M.x, M.y); var dm = u.l;
+      var Mv = M; if (false && M !== H && M.slot === o.inb && !o.inbDone && o.setup && o.setup[M.slot]) { var sw = h2w(off, o.setup[M.slot][0], o.setup[M.slot][1]); if (pd(M, sw) > 1.5) Mv = sw; else if (o.inbPassed) o.inbDone = true; } // V2: the inbounder walks to his spot after the inbound: his man waits goal side of the spot, not above him on the way
+      u = unit(hp.x, hp.y, Mv.x, Mv.y); var dm = u.l;
       var spP = d.lock && d.lock[j] > t && !pressing ? 'lock' : d.anySp && !pressing ? (this.spotFor(D, M.tx, M.ty, 'deny', 7) || this.spotFor(D, M.x, M.y, 'deny', 7) ? 'deny' : this.spotFor(D, M.tx, M.ty, 'steal', 7) ? 'steal' : null) : null; // a pointer he took in: his man is in (or headed for) that spot
       if (H === M) {
         var dOn = pr === 'sag' ? 4.3 : pr === 'tight' || spP === 'deny' || spP === 'lock' ? 1.9 : pr === 'contest' ? 1.4 : 3.2 + clamp((76 - M.r.three) / 16, -0.5, 1.1);
@@ -157,14 +158,18 @@ Sim.prototype.updDefense = function (dt) {
         var dOff = pr === 'sag' ? 3.6 : pr === 'tight' ? 2.2 : pr === 'contest' ? 1.6 : 3.4 + clamp((78 - M.r.three) / 14, -0.8, 1.4);
         r = Math.max(1.5, Math.min(dm - dOff, pressing ? 999 : 25));
         var bxp = hp.x + u.x * r, byp = hp.y + u.y * r;
+        var pT = this.rv && this.ball.fly && this.ball.fly.type === 'pass' && this.ball.fly.to === M.i; // V2: the ball is in the air to his man
         var mb = dist(M.x, M.y, bx, by), hf = (d.roles[j] === 'home' ? 0.04 : d.roles[j] === 'help' ? 0.55 : d.help === 'help' ? 0.62 : 0.1) * clamp(mb / 22, 0.2, 1.3) * (pr === 'tight' || pr === 'contest' ? 0.5 : 1) * clamp(1.75 - M.r.three / 66, 0.3, 1.1);
-        if (pressing || d.deny[M.slot] || spP) hf = 0;
+        var inb = this.rv && !pressing && M.slot === o.handler && (!o.inbPassed || t < (o.inbT1 || 0)); // V2: the half-court inbound cannot be stolen, so nobody stands in its line: his man takes him goal side
+        if (pressing || d.deny[M.slot] || spP || inb) hf = 0;
         var ub = unit(hp.x, hp.y, bx, by), hx = hp.x + ub.x * 6, hy = hp.y + ub.y * 6;
         tx = bxp + (hx - bxp) * hf; ty = byp + (hy - byp) * hf;
-        if ((d.deny[M.slot] || d.gamble[j] > t || spP) && !pressing) { var um = unit(M.x, M.y, bx, by), lean = spP === 'steal' ? 3.6 : spP === 'lock' ? 2.0 : 2.6; tx = M.x + um.x * lean + (-u.x) * 0.8; ty = M.y + um.y * lean + (-u.y) * 0.8; } // denying: between him and the ball (sitting on a pointed pass: a step farther into the lane)
+        if ((d.deny[M.slot] || d.gamble[j] > t || spP) && !pressing && !inb) { var um = unit(M.x, M.y, bx, by), lean = spP === 'steal' ? 3.6 : spP === 'lock' ? 2.0 : 2.6; tx = M.x + um.x * lean + (-u.x) * 0.8; ty = M.y + um.y * lean + (-u.y) * 0.8; } // denying: between him and the ball (sitting on a pointed pass: a step farther into the lane)
         if (shade[j] && !spP) { var wz = shade[j].k === 'steal' ? 0.4 : 0.5; tx += (shade[j].x - tx) * wz; ty += (shade[j].y - ty) * wz; }
         if (d.watch[j] && d.watch[j].until > t) { var W = this.op(d.watch[j].o), uw = unit(W.x, W.y, hp.x, hp.y); tx = (tx + W.x + uw.x * 3) / 2; ty = (ty + W.y + uw.y * 3) / 2; }
         if (rot[j]) { tx += (rot[j].x - tx) * rot[j].w; ty += (rot[j].y - ty) * rot[j].w; }
+        if (pT && !d.deny[M.slot] && !spP) { var fz = this.ball.fly, lx = M.x - fz.fx, ly = M.y - fz.fy, ll = Math.sqrt(lx * lx + ly * ly) || 1, ox = tx - fz.fx, oy = ty - fz.fy, along = (ox * lx + oy * ly) / ll, perp = (ox * ly - oy * lx) / ll; // he does not walk into its line on his way: he steps round it, on whichever side he already is
+          if (along > 0 && along < ll + 1 && Math.abs(perp) < 1.6) { var sg = perp >= 0 ? 1 : -1, push = sg * 1.6 - perp; tx += ly / ll * push; ty -= lx / ll * push; } }
       }
     }
     var tau = 0.12 + (99 - D.r.diq) / 99 * 0.3, k = 1 - Math.exp(-dt / tau);
