@@ -28,7 +28,7 @@ const QUICK = [
   ['browser: fuzz', web('tests/fuzz.js')]
 ];
 const SLOW = [
-  ['balance', node('tests/balance.js')], ['V2 equivalence', node('tests/equiv.js')], ['V2 engine', node('tests/engine2.js')], ['V2 open floor', node('tests/transition.js')], ['V2 cutters', node('tests/cutters.js')], ['V2 pull-ups', node('tests/pullups.js')], ['late game', node('tests/lategame.js')], ['realism', node('tests/realism.js')],
+  ['balance', node('tests/balance.js')], ['V2 equivalence', node('tests/equiv.js')], ['V2 engine', node('tests/engine2.js')], ['V2 open floor', node('tests/transition.js')], ['V2 cutters', node('tests/cutters.js')], ['V2 pull-ups', node('tests/pullups.js')], ['V2 value of waiting', node('tests/wait.js')], ['late game', node('tests/lategame.js')], ['realism', node('tests/realism.js')],
   ['memory', node('tests/memory.js')], ['pointers', node('tests/pointers.js')], ['shot call', node('tests/shotcall.js')],
   ['reads', node('tests/reads.js')], ['open man', node('tests/openman.js')], ['openness', node('tests/openness.js')],
   ['browser: saved games', web('tests/games.js')], ['browser: lessons', web('tests/learn.js')], ['browser: motion', web('tests/motion.js')],
