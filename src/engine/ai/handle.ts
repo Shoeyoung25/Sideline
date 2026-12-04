@@ -1,8 +1,7 @@
 // @ts-nocheck
-/* engine.js: driving (split from engine.js). */
-import { Sim, bg, stackCut } from './sim';
-import { clamp, dist, hoop, pd, segDist, unit } from './core';
-import { E } from './core';
+/* BALL HANDLING: beating a man off the dribble, the lane, a drive's value, starting a drive (split from the engine files by topic, Dec 4 2026; code unchanged). */
+import { E, clamp, dist, hoop, pd, segDist, unit } from '../core';
+import { Sim, bg, stackCut } from '../sim';
 
 // ---------- driving ----------
 Sim.prototype.pBeat = function (H, G, post) {

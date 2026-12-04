@@ -1,8 +1,7 @@
 // @ts-nocheck
-/* engine.js: defense (split from engine.js). */
-import { Sim, bg } from './sim';
-import { ZONE, clamp, dist, h2w, hoop, pd, segDist, unit, w2h } from './core';
-import { E } from './core';
+/* DEFENSE: schemes and rules, help, rotations, zones, doubles, closeouts, and going through screens (split from the engine files by topic, Dec 4 2026; code unchanged). */
+import { E, ZONE, clamp, dist, h2w, hoop, pd, segDist, unit, w2h } from '../core';
+import { Sim, bg } from '../sim';
 
 // ---------- defense ----------
 // A scheme is man, switch, or a zone. A zone gives each defender a spot and a reach, and any defender can be pulled out to play one man instead.
@@ -51,7 +50,6 @@ Sim.prototype.applyOne = function (H, r) {
   else if (r.a === 'deny') d.deny[tgt] = true;
   else if (r.a === 'sag' || r.a === 'tight') d.ppRule[tgt] = r.a;
 };
-
 Sim.prototype.updDefense = function (dt) {
   if ((this.ball.fly && this.ball.fly.type === 'shot') || this.ball.reb) return;
   if (this.d.trans) { this.updDefTrans(dt); return; } // V2: getting back in transition
@@ -181,7 +179,6 @@ Sim.prototype.updDefense = function (dt) {
   }
   this.screens(H, zone);
 };
-
 Sim.prototype.applyScreen = function (D, S, U, H, zone) {
   var d = this.d, o = this.o, t = this.t;
   if ((D.imm[S.slot] || 0) > t || D === this.guardOf(S) && !zone) return;

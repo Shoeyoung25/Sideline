@@ -1,11 +1,51 @@
 // @ts-nocheck
-/* engine.js: passing (split from engine.js). */
-import { Sim, bg } from './sim';
-import { clamp, dist, hoop, pd, segDist, unit, w2h } from './core';
-import { pasQ } from './reading';
-import { E } from './core';
-var G32 = 32.2; // gravity, ft/s/s
+/* PASSING VISION: what a player sees and how well he reads it, pass risk, bodies in the lane, how a pass is thrown (split from the engine files by topic, Dec 4 2026; code unchanged). */
+import { selB } from './decide';
+import { E, clamp, dist, hoop, pd, segDist, unit, w2h } from '../core';
+import { G32, apexFor } from '../physics/flight';
+import { Sim, bg } from '../sim';
 
+// ---------- reading the floor ----------
+// Reading the floor is three skills (data.js builds them from 2K27 Shot IQ, Pass IQ, Pass Vision and Pass Accuracy):
+//   IQ: how well he judges a look (matchups, the hot hand, the clock) and when he trusts the play or leaves it.
+//   Vision: who he notices and how often he looks again. A man to his side or behind him, or a skip away, takes vision to find.
+//   Passing: which passes he can complete, out of a double and through traffic, and knowing which ones he cannot.
+// Every option is valued in expected points (as in EPV models of the NBA): the look the receiver gets, less the risk of losing
+// the ball, plus the edge a smart passer sees (the mismatch, the hot hand), plus a judgment error that grows with low IQ and pressure.
+export function sk(v) { return clamp((v - 60) / 36, 0, 1); }
+export function iqQ(p) { return sk(p.r.oiq) + 0.06 * Math.min(1.2, bg(p, 'flg')); }
+export function seeQ(p) { return sk(p.r.vis != null ? p.r.vis : p.r.pas) + 0.04 * Math.min(1.2, bg(p, 'vv')); }
+export function pasQ(p) { return sk(p.r.pas) + 0.04 * Math.min(1.2, bg(p, 'vv')); }
+export function readQ(p) { return iqQ(p) * 0.5 + seeQ(p) * 0.3 + pasQ(p) * 0.2; }
+export function shotQ(p) { return sk(p.r.oiq); }
+Sim.prototype.pressure = function (H) { return this.doubled(H) ? 1 : this.sc < 4.5 ? 0.6 : 0; }; // a second defender on him or the clock running out
+Sim.prototype.sees = function (H, T) { // is T in his picture? Facing the rim or his drive, a man behind him or a skip away takes vision to find
+  var hp = hoop(this.offTeam), fx = H.driving ? H.tx - H.x : hp.x - H.x, fy = H.driving ? H.ty - H.y : hp.y - H.y, tx = T.x - H.x, ty = T.y - H.y;
+  var c = (fx * tx + fy * ty) / (Math.sqrt(fx * fx + fy * fy) * Math.sqrt(tx * tx + ty * ty) + 1e-6), q = Math.min(1, seeQ(H)), l = Math.sqrt(tx * tx + ty * ty);
+  var pSee = c > 0.35 ? 1 : c > -0.35 ? 0.55 + 0.45 * q : 0.15 + 0.8 * q * q; // in front: always; to the side: most; behind him: the great passers
+  if (l > 30) pSee *= 0.5 + 0.5 * q; // the skip pass
+  if (this.doubled(H)) pSee *= 0.7 + 0.3 * q; // two men in his face: his eyes come down
+  var G = this.guardOf(T); if (G && pd(G, T) > 8) pSee = Math.max(pSee, 0.3 + 0.6 * Math.min(1, iqQ(H))); // the help came from somewhere: a smart player knows where to look
+  return pSee >= 1 || this.rand() < pSee;
+};
+Sim.prototype.readBonus = function (H, T) { // what a smart passer adds beyond "is he open": the matchup, the hot hand, the moment (seen in full by the best readers)
+  var G = this.guardOf(T), v = 0;
+  if (G) v += clamp(this.pBeat(T, G) - 0.36, -0.1, 0.17) * 0.35 + (T.r.size - G.r.size >= 1.5 ? 0.03 : 0); // his man cannot guard him
+  v += Math.min(2, (this.hot && this.hot[T.i]) || 0) * 0.025; // feed the hot hand
+  if (this.clutch) v += 0.04 * Math.min(1.2, bg(T, 'clu')) + (T.r.cmp - 75) * 0.001; // late and close: get it to the closer
+  return v;
+};
+Sim.prototype.readNoise = function (q, press) { return (this.rand() - 0.5) * 2 * (0.03 + (1 - Math.min(1, q)) * 0.28) * (1 + 0.5 * (press || 0) * (1 - Math.min(1, q))); }; // how far off his judgment of a look can be; pressure hurts poor readers most
+// one passing option, judged the way this passer judges it. tv is the truth (for the regret test), v is what he believes.
+Sim.prototype.passOpt = function (H, T, base, need3, nz) {
+  var iq = Math.min(1, iqQ(H)), jq = Math.min(1, iq * 0.7 + seeQ(H) * 0.3), kq = Math.min(1, iq * 0.5 + pasQ(H) * 0.5), press = this.pressure(H);
+  var risk = this.passRisk(H, T), per = risk * (0.55 + 0.45 * kq); // a poor reader or a poor passer thinks a covered lane is open
+  var cv = need3 ? this.catch3(H, T) : this.catchEV(H, T), pv = need3 ? -9 : this.postEV(T), post = pv > cv; if (post) cv = pv;
+  var sel = this.o && this.o.sel; if (!post && sel && sel !== 'bal') { var hT = w2h(this.offTeam, T.x, T.y), dT = pd(T, hoop(this.offTeam)), t3 = dT >= 23.75 || (Math.abs(hT.hx) >= 22 && hT.hy < 14.2); base += selB(sel, t3 ? 'three' : dT < 8 ? 'rim' : 'mid'); if (t3 && this.must2Now()) base -= 0.5; } // the shot the coach asked for, as in decide
+  var rb = this.readBonus(H, T), tv = (1 - risk) * cv - risk + base + rb;
+  return { T: T, risk: risk, per: per, cv: cv, post: post, open: post ? 1 : this.cOpen, typ: this.cType, tv: tv, v: (1 - per) * cv - per + base + rb * iq + this.readNoise(jq, press) * (nz == null ? 1 : nz), seen: this.sees(H, T) };
+};
+Sim.prototype.noteLook = function (H, L, bar) { var o = this.o; if (!o) return; o.look = o.look || {}; o.look[L.T.slot] = { h: H.i, t: this.t, seen: L.seen, risk: L.risk, per: L.per, cv: L.cv, v: L.v, bar: bar }; };
 // ---------- passing ----------
 Sim.prototype.doubled = function (p) {
   var n = 0; this.defs().forEach(function (q) { if (q.stun <= 0 && pd(q, p) < 4) n++; }); return n >= 2;
@@ -67,8 +107,6 @@ Sim.prototype.laneBody = function (H, T) {
   }, this);
   return best;
 };
-// the apex of a flight from z0 to z1 that takes T seconds under real gravity (none above the higher end when it must be thrown down)
-export function apexFor(z0, z1, T) { var C = T * Math.sqrt(G32 / 2), lo = Math.max(z0, z1), a = lo, b = lo + 40, k; if (Math.sqrt(lo - Math.min(z0, z1)) >= C) return lo; for (k = 0; k < 40; k++) { var m = (a + b) / 2; if (Math.sqrt(m - z0) + Math.sqrt(m - z1) > C) b = m; else a = m; } return a; }
 // V2: how the pass travels past the bodies in its way. A pass to a man near the rim over a defender, or over a man in the middle of
 // the lane or fronting the catcher, is a lob: released overhead, caught high, its airtime real flight under gravity (32.2 ft/s/s), not
 // a chest pass's. Over the passer's own man it goes overhead, released above his hands. A short one goes under them, off the floor.
@@ -84,37 +122,4 @@ Sim.prototype.passRoute = function (H, T, f) {
   else if (B) { f.style = 'bounce'; return; }
   else { f.style = l > 30 && Math.abs(T.x - H.x) > 22 ? 'skip' : l > 30 ? 'overhead' : l < 16 && lane < 2.5 ? 'bounce' : 'chest'; return; } // nobody in the way (the drawing's own guess would call some of these lobs)
   f.pz0 = z0; f.pz1 = z1; f.pap = Math.round(a * 100) / 100;
-};
-Sim.prototype.catch3 = function (H, T) { var e = this.catchEV(H, T), hp = hoop(this.offTeam), h = w2h(this.offTeam, T.x, T.y), three = pd(T, hp) >= 23.75 || (Math.abs(h.hx) >= 22 && h.hy < 14.2); return three ? e : -5; }; // only a catch beyond the arc counts
-// V2: a habit is a lean toward his kind of shot when it is there, not a reason to shoot over a hand. The lean toward the three
-// fades as the closeout arrives (gone with a man about 2.5 ft away, in full from about 4.5 ft), so a shooter's appetite for threes
-// does not outweigh a contest (Shuyang, Dec 4 2026: players pulled up from three without weighing contests).
-export function tendS(sim, p, s) { var t = tend(p, s.type); return sim.rv && s.type === 'three' && t > 0 ? t * clamp((s.d1 - E.V2.HABD) / 2, 0, 1) : t; }
-// shot tendencies (data.js: where each player really shoots from): a small pull toward his own habits, in points per shot
-export function tend(p, type) {
-  var r = p.r; if (r.t3 == null) return type === 'three' ? E.HAB3 : 0;
-  return (type === 'three' ? E.HAB3 : type === 'mid' ? E.HABM : 0) + E.TEND * (type === 'three' ? r.t3 - 0.417 : type === 'rim' ? r.tr - 0.227 : type === 'mid' ? r.tm - 0.153 : (r.tr + r.tm) / 2 - 0.190); // centred on the pool's average player (151 players, Dec 1 2026), so only a lean away from the average shows
-}
-Sim.prototype.catchEV = function (H, T) {
-  var l0 = pd(H, T), fl = l0 / 38 + Math.max(0, l0 - 24) / 70 + 0.42, close = Math.max(0, fl - 0.22) * 11.5, sw0 = clamp((30 - l0) / 10, 0, 1); /* the man guarding the passer needs a beat to leave him on a quick swing (E.CLOSE0 s, less on a long pass he sees coming): see cbG below */
-  // a cutter is judged where the ball will meet him, not where he is now (the lead pass): his man comes along only if he is with him
-  var mx = 0, my = 0, G = null, sp = Math.min(26, Math.sqrt(T.vx * T.vx + T.vy * T.vy)), left = dist(T.x, T.y, T.tx, T.ty), zone = this.d && this.d.style === 'zone';
-  if (sp > 7 && left > 2 && !T.scrPending) { var u = unit(T.x, T.y, T.tx, T.ty); G = this.guardOf(T); if (G && !zone && (pd(G, T) > 5 || G.reactUntil > this.t || G.stun > 0.2)) G = null; var go = G ? Math.min(left, sp * fl) : left; mx = u.x * go; my = u.y * go; } // a man who has lost his defender is led all the way to his spot (in a zone the next defender is always waiting)
-  if (mx || my) { var l1 = dist(H.x, H.y, T.x + mx, T.y + my); fl = l1 / 38 + Math.max(0, l1 - 24) / 70 + 0.42; close = Math.max(0, fl - 0.22) * 11.5; sw0 = clamp((30 - l1) / 10, 0, 1); } // the ball travels to where he will be
-  T.x += mx; T.y += my; if (G) { G.x += mx * 0.85; G.y += my * 0.85; }
-  var HG = this.d && this.d.style !== 'zone' ? this.guardOf(H) : null; if (HG && pd(HG, H) < 6) { this.cbG = HG; this.cbC = Math.max(0, close - E.CLOSE0 * 11.5 * sw0); }
-  var was = T.dribbled; T.dribbled = false; var s = this.shotInfo(T, close), s0 = this.shotInfo(T); T.dribbled = was; this.cbG = null;
-  T.x -= mx; T.y -= my; if (G) { G.x -= mx * 0.85; G.y -= my * 0.85; }
-  this.cOpen = s0.open; this.cType = s0.type; // how open he is where the ball will meet him, as the passer sees it now (before the closeout): the read that leaves a drawn play
-  if (s.type === 'rim' && this.d && this.d.help !== 'none') { var hpT = hoop(this.offTeam), G0 = this.guardOf(T), tag = 0; var tN = this.t; this.defs().forEach(function (q) { if (q !== G0 && q.stun <= 0.1 && pd(q, hpT) < 9) tag = E.TAG; else if (q === G0 && q.mode === 'drop' && q.modeUntil > tN && pd(q, hpT) < pd(T, hpT) + 1) tag = Math.max(tag, E.TAG * 0.8); }); /* the big in a drop is already waiting in front of his roller */ if (G0 && this.d.fam && (this.d.fam.k === 'pnr' || this.d.fam.k === 'cut')) tag = Math.max(tag, E.TAG * 0.9 * this.famQ(G0)); /* they have been beaten at the rim by this kind of action all night: the help is already loaded toward it */ return s.ev - tag + 0.5 * tend(T, 'rim'); } // a help defender sitting at the rim tags the roller or cutter: the read goes on to the next man
-  return s.ev + 0.5 * tendS(this, T, s);
-};
-// the kick-out: a driver in the paint who drew the help finds the open shooter if that look beats his own finish
-Sim.prototype.kickOut = function (H, ev) {
-  if (this.sc < 2.2 || (H.kickAt != null && this.t >= H.kickAt && this.t - H.kickAt < 0.5)) return false; H.kickAt = this.t; // one look per moment, not a fresh one every frame
-  var self = this, best = null, bv = ev + E.KICK + (this.rv && pd(H, hoop(this.offTeam)) > 5.5 ? E.V2.KICKS : 0); // V2: a driver stopped short of the rim likes his floater: the kick has to be clearly better
-  this.offs().forEach(function (T) { if (T === H) return; var w = w2h(self.offTeam, T.x, T.y); if (Math.sqrt(w.hx * w.hx + (w.hy - 5.25) * (w.hy - 5.25)) < 21) return; var L = self.passOpt(H, T, 0, false, 0.6); self.noteLook(H, L, bv); if (L.per > 0.15 || !L.seen) return; if (L.v > bv) { bv = L.v; best = T; } }); // only the men he sees, judged as well as he reads
-  if (!best) return false;
-  var o = this.o; o.opt = null; o.late = null; o.beats = null; o.gen = false; o.soc = best.slot; H.driving = false; H.lay = false; this.tag(6, best);
-  this.ev(H.name + ' draws the help and kicks it out to ' + best.name + '.', 'play'); this.pass(H, best); o.think = 0.3; return true;
 };

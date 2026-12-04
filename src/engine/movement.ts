@@ -2,7 +2,7 @@
 /* engine.js: movement and the ball (split from engine.js). */
 import { Sim } from './sim';
 import { clamp, dist, hoop, pd, segDist } from './core';
-import { arcZ } from './real';
+import { arcZ } from './physics/flight';
 import { E } from './core';
 
 // ---------- movement and ball ----------

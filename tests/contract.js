@@ -10,7 +10,7 @@ const N = +process.argv[2] || 160;
 let bad = 0; const fail = (m) => { bad++; if (bad <= 25) console.log('FAIL ' + m); };
 const acts = {}, kinds = {}, evs = {}, results = {}; let samples = 0, dur = 0, flights = 0;
 
-// rv 1: the same checks with the V2 engine (src/engine/real.ts), whose shots carry their own arc, rim result and gather
+// rv 1: the same checks with the V2 engine (src/engine/physics/flight.ts), whose shots carry their own arc, rim result and gather
 const res2 = {}; let v2shots = 0;
 for (const rv of [0, 1]) for (let i = 0; i < (rv ? Math.ceil(N / 2) : N); i++) {
   const teams = C.deal(700 + i), G = { rv, teams, off: i % 2, score: [i % 9, i % 6], hist: [], hot: {}, calls: [[], []], pos: i % 14, total: 14, lvl: i % 3 }, rand = C.rng(i + 3);
