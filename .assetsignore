@@ -23,3 +23,6 @@ package-lock.json
 tsconfig.json
 CODE.md
 .shots
+
+# GitHub Pages settings (not part of the site)
+_config.yml

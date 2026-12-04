@@ -8,6 +8,12 @@ const m = INDEX.match(/home: '([^']+)', old: \[\['([^']+)', '([^']+)'\]\]/);
 if (!m) { console.log('FAIL index.html has no one-link addresses'); process.exit(1); }
 const HOME = m[1], OLD = 'https://' + m[2] + m[3] + '/', HOME_PATH = new URL(HOME).pathname, OLD_PATH = m[3];
 let fails = 0; function ok(c, msg) { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fails++; }
+// Only the game can be opened on either address: every top-level folder that is not part of the game is sent back to the
+// game on Cloudflare (_redirects) and left out of GitHub Pages (_config.yml). Old copies (V1 in classic/) stay in the repo.
+{ const GAME = new Set(['fonts', 'vendor', 'node_modules']), redir = fs.readFileSync(path.join(ROOT, '_redirects'), 'utf8'), jek = fs.readFileSync(path.join(ROOT, '_config.yml'), 'utf8');
+  const dirs = fs.readdirSync(ROOT, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith('.') && !GAME.has(d.name)).map((d) => d.name);
+  ok(dirs.includes('classic'), 'the repo still keeps V1 in classic/');
+  for (const d of dirs) ok(new RegExp('^/' + d + '/\\*\\s+/\\s+30[12]$', 'm').test(redir) && new RegExp('exclude:.*\\b' + d + '\\b').test(jek), d + '/ cannot be opened on either address'); }
 const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.woff2': 'font/woff2' };
 const SEED = `<!doctype html><script>
   window.seed = function (ls, fb) { localStorage.clear(); for (var k in ls) localStorage.setItem(k, ls[k]);

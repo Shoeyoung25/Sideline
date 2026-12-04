@@ -1,19 +1,15 @@
-# The iPhone app. Every push to main checks that the app still builds (no signing, nothing uploaded).
-# To send a build to TestFlight: Actions tab, "iPhone app", "Run workflow". Needs the secrets listed in APP.md.
-name: iPhone app
+# ARCHIVED (Dec 4 2026): Sideline is web only (Shuyang, Dec 3 2026), so the iPhone app no longer builds on every push or
+# pull request. native/ stays in the repo as the record. To build it again by hand: Actions tab, "iPhone app (archived)",
+# "Run workflow". Signed TestFlight uploads still need the Apple Developer Program and the secrets in APP.md.
+name: iPhone app (archived)
 
 on:
-  push:
-    branches: [main]
-    paths-ignore: ['tests/**', 'research/**', 'docs/**', '**.md', 'database.rules.json', 'scripts/firebase-maint.mjs', '.github/workflows/database.yml']
-  pull_request:
-    paths: ['native/**', 'vendor/**', 'index.html', '.github/workflows/ios.yml']
   workflow_dispatch:
     inputs:
       upload:
         description: Upload this build to TestFlight
         type: boolean
-        default: true
+        default: false
       version:
         description: Version people see (build numbers count up on their own)
         type: string
