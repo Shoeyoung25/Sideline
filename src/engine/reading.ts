@@ -42,6 +42,8 @@ Sim.prototype.postEV = function (T) {
   var G = this.guardOf(T); if (!G || pd(G, T) > 6 || (this.d && this.d.style === 'zone')) return -9;
   return 0.74 + this.pBeat(T, G, true) * 0.55 + clamp(T.r.size - G.r.size, -1, 3) * 0.05 + (T.r.ins - 75) * 0.006 + 0.03 * bg(T, 'pph');
 };
+/* V2: what a pull-up into a hand costs him in his own judgment (reads.ts puLeash): [cost in points, openness] */
+export function puTight(sim, pu) { var op = pu.open != null ? pu.open : clamp((pu.d1 - 1.5) / 4.5, 0, 1), sc = sim.sc; return [E.V2.PU_TIGHT * clamp((E.V2.PU_OPEN - op) / 0.25, 0, 1) * (sc > 8 ? 1 : sc > 4.5 ? 0.6 : 0.25), op]; }
 // the coach's shot call: lean toward the kind of shot asked for (try for 2 / try for 3), in points
 export function selB(sel, type) { return sel === 'three' ? (type === 'three' ? 0.1 : -0.07) : sel === 'two' ? (type === 'three' ? -0.09 : type === 'rim' ? 0.08 : 0.04) : sel === 'paint' ? (type === 'rim' ? 0.08 : type === 'three' ? -0.09 : -0.03) : 0; }
 Sim.prototype.must2Now = function () { return this.o.must === 2 && this.sc > 0.8; };

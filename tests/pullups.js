@@ -1,0 +1,33 @@
+// Pull-up discipline (V2 engine, Dec 4 2026): ball handlers do not rise into a hand in the middle of the coach's play.
+// Shuyang saw Brunson and Shamet pull up into contests whatever the leash said. Two causes, fixed for every player:
+//   - live() checked a pull-up eight times a second with no regard for the leash, so a borderline contested three was always
+//     taken in the end (Brunson on "stick to it": 76% of his shots were pull-ups, 94% contested, 86% in the middle of the play);
+//   - a poor reader who "forgets the play" let it fly with a man in his face (Shamet: ~190 contested threes per 3,000 trips he ran).
+// node tests/pullups.js [possessions per leash]   Exits 1 when a check fails.
+const path = require('path'), root = path.join(__dirname, '..');
+const B = require('./balance.js'), E = require(path.join(root, 'engine.js'));
+const N = +process.argv[2] || 2000;
+const gth = E.Sim.prototype.gather, sh = E.Sim.prototype.shoot, sp = E.Sim.prototype.startPossession;
+let leash = 'normal';
+E.Sim.prototype.startPossession = function (t, po, dp) { return sp.call(this, t, Object.assign({}, po, { free: leash }), dp); };
+E.Sim.prototype.gather = function (p, s) { this._pg = { d1: s.d1, play: !!(this.o.beats && !this.o.gen), forgot: !!this._forgot }; this._forgot = false; return gth.apply(this, arguments); };
+const ev = E.Sim.prototype.ev; E.Sim.prototype.ev = function (tx) { if (/forgets the play/.test(tx)) this._forgot = true; return ev.apply(this, arguments); };
+E.Sim.prototype.shoot = function (p) { const n0 = this.st.shots.length, g = this._pg, r = sh.apply(this, arguments); if (this.relNow && g) for (let k = n0; k < this.st.shots.length; k++) Object.assign(this.st.shots[k], { dd1: g.d1, play: g.play, forgot: g.forgot }); return r; };
+function measure(l) {
+  leash = l; const a = B.run(N, 41, { v2: true }), S = a.shots, per = (L) => 100 * L.length / a.poss, tight = (s) => s.dd1 != null && s.dd1 < 3.975; // tighter than "open" on the court sticker
+  const J = S.filter((s) => s.pu && (s.type === 'three' || s.type === 'mid'));
+  return { ppp: a.pts / a.poss, pu: per(J), puTight: per(J.filter(tight)), playTight: per(J.filter((s) => s.play && tight(s))), forgotTight: per(S.filter((s) => s.forgot && tight(s))) };
+}
+const st = measure('stick'), nm = measure('normal');
+const checks = [
+  ['Stick to it: contested pull-up jumpers in the middle of the play, per 100 trips', st.playTight, 0, 2.8],
+  ['Balanced: contested pull-up jumpers in the middle of the play, per 100 trips', nm.playTight, 0, 2.8],
+  ['Balanced: contested pull-up jumpers, per 100 trips', nm.puTight, 0, 4.6],
+  ['Balanced: pull-up jumpers still happen, per 100 trips', nm.pu, 2, 9],
+  ['Forgot the play and shot into a hand, per 100 trips', nm.forgotTight, 0, 0.15]
+];
+let bad = 0;
+console.log('Pull-up discipline, V2 engine: ' + N + ' possessions per leash (ppp stick ' + st.ppp.toFixed(3) + ', balanced ' + nm.ppp.toFixed(3) + ')\n');
+checks.forEach(([name, v, lo, hi]) => { const ok = v >= lo && v <= hi; if (!ok) bad++; console.log((ok ? '  ok  ' : ' FAIL ') + name.padEnd(82) + v.toFixed(2).padStart(6) + '   band ' + lo + ' to ' + hi); });
+console.log(bad ? '\n' + bad + ' pull-up check(s) failed.' : '\nHandlers stick to the play and wait for room.');
+process.exitCode = bad ? 1 : 0;
