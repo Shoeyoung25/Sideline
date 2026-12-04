@@ -9,12 +9,13 @@ import { quick } from './lessons';
 import { boxTable, tripStrip } from './watch';
 import { S } from './state';
 import { isV2 } from './v2';
+import { clk } from './quarter';
 
 // ---------- the games screen: what is still going, and what is finished ----------
 export function when(t) { if (!t) return ''; var d = new Date(t), now = new Date(), day = 864e5, d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), tm = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   return t >= d0 ? 'Today ' + tm : t >= d0 - day ? 'Yesterday' : d.toLocaleDateString([], { month: 'short', day: 'numeric' }); }
 export var LVLN = ['Easy', 'Normal', 'Hard'];
-export function cpuStatus(g) { return g.phase === 'auction' ? 'Auction, round ' + Math.min(g.auc.round, C.ROUNDS) : g.pos >= g.n * 2 ? 'Overtime' : 'Possession ' + Math.min(g.n, Math.floor(g.pos / 2) + 1) + ' of ' + g.n; }
+export function cpuStatus(g) { return g.phase === 'auction' ? 'Auction, round ' + Math.min(g.auc.round, C.ROUNDS) : g.q4 && g.q4.stage !== 'done' ? '4th quarter · ' + clk(g.q4.clock) + ' left' : g.pos >= g.n * 2 ? 'Overtime' : 'Possession ' + Math.min(g.n, Math.floor(g.pos / 2) + 1) + ' of ' + g.n; }
 // one row: the game itself is one big button (continue), the round button beside it opens what else you can do with it
 export function gameRow(o) {
   return h('.gr' + (o.hot ? '.hot' : ''), h('button.gmain', { onclick: function () { buzz(); o.open(); }, 'aria-label': o.label }, o.lead || null,
@@ -35,7 +36,7 @@ export function friendRow(t) {
 export var RESN = { win: 'Won', loss: 'Lost', tie: 'Tied', ended: 'Ended' };
 export function logRow(r) {
   var title = RESN[r.res] + ' vs ' + (r.mode === 'friend' ? 'Friend' + (r.code ? ' · ' + r.code : '') : 'CPU · ' + (LVLN[r.lvl] || 'Normal'));
-  return gameRow({ title: title, sub: (r.res === 'ended' ? (r.endedBy === 'them' ? 'They ended it' : 'You ended it') + ' · ' : r.n + ' possessions each' + (r.trips.length > r.n * 2 ? ' + OT' : '') + ' · ') + when(r.end), score: r.five ? r.score : null, tag: null,
+  return gameRow({ title: title, sub: (r.res === 'ended' ? (r.endedBy === 'them' ? 'They ended it' : 'You ended it') + ' · ' : (r.fmt === 'q4' ? r.n + ' possessions + 4th' : r.n + ' possessions each' + (r.trips.length > r.n * 2 ? ' + OT' : '')) + ' · ') + when(r.end), score: r.five ? r.score : null, tag: null,
     open: function () { logSheet(r); }, label: title + ', ' + r.score[0] + ' to ' + r.score[1] + '. Open the box score' });
 }
 VIEWS.games = function (sc, hud) {
@@ -54,7 +55,7 @@ export function logSheet(r) {
   function scorers(L) { return L && L.length ? L.map(function (x) { return h('.pl', h('.nm', { text: x[0], style: 'flex:1' }), h('.ov', { text: x[1] })); }) : h('p.muted.small', { text: 'Nobody scored.', style: 'margin:0' }); }
   sheet(h('.eyebrow', { text: (r.mode === 'friend' ? 'vs Friend' + (r.code ? ' · ' + r.code : '') : 'vs CPU · ' + (LVLN[r.lvl] || 'Normal')) + ' · ' + when(r.end) }),
     h('h2', { text: RESN[r.res] + (r.five ? ', ' + r.score[0] + ' to ' + r.score[1] : '') }),
-    r.res === 'ended' ? h('p', { text: (r.endedBy === 'them' ? 'The other coach ended it' : 'You ended it') + (r.trips.length ? ' after ' + r.trips.length + ' trips.' : ' before tip-off.') }) : h('p', { text: r.n + ' possessions each' + (r.trips.length > r.n * 2 ? ', with overtime' : '') + (r.real ? ', ' + (C.TEAMNAME[r.real[0]] || 'NBA team') + ' against ' + (C.TEAMNAME[r.real[1]] || 'NBA team') + '.' : r.deal ? ', dealt teams.' : ', auction teams.') }),
+    r.res === 'ended' ? h('p', { text: (r.endedBy === 'them' ? 'The other coach ended it' : 'You ended it') + (r.trips.length ? ' after ' + r.trips.length + ' trips.' : ' before tip-off.') }) : h('p', { text: (r.fmt === 'q4' ? r.n + ' possessions each and a live 4th quarter' : r.n + ' possessions each' + (r.trips.length > r.n * 2 ? ', with overtime' : '')) + (r.real ? ', ' + (C.TEAMNAME[r.real[0]] || 'NBA team') + ' against ' + (C.TEAMNAME[r.real[1]] || 'NBA team') + '.' : r.deal ? ', dealt teams.' : ', auction teams.') }),
     h('.logtrips', tripStrip(r.trips, them)),
     r.five ? [r.bx ? [h('.sec', h('h3', { text: 'Your box score' }), boxTable(r.bx[0])), h('.sec', h('h3', { text: them === 'CPU' ? 'CPU box score' : 'Their box score' }), boxTable(r.bx[1]))] : [h('.sec', h('h3', { text: 'Your scorers' }), h('.box', scorers(r.sc[0]))), h('.sec', h('h3', { text: them === 'CPU' ? 'CPU scorers' : 'Their scorers' }), h('.box', scorers(r.sc[1])))],
       h('.sec', h('h3', { text: 'The fives' }), h('.box', h('.lab', { text: 'Yours' }), h('div', r.five[0].map(function (t) { return h('span.tag.ink', { text: t }); })), h('.lab', { text: them === 'CPU' ? 'CPU' : 'Theirs', style: 'margin-top:8px' }), h('div', r.five[1].map(function (t) { return h('span.tag', { text: t }); }))))] : null,
