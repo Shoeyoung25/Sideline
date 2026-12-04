@@ -41,11 +41,11 @@ export var V2CUT = { D0: 6.8, D1: 18, V: 6, DIR: 0.6 };
    at a time (xpT), so the ball does not ping-pong. A man a swing away (16 ft) is always in his picture; farther needs vision. */
 Sim.prototype.extraPass = function (H, si) {
   if (this.sc <= 3 || si.d1 >= 4.5 || si.type === 'rim' || this.need3Now() || this.must2Now() || this.o.fr === 0 || this.t - (this.o.xpT || -9) < 1.5) return false;
-  var self = this, best = null, bv = si.ev + E.XPASS;
+  var self = this, best = null, bv = this.shotRead(H, si, H.dribbled ? 'move' : 'catch') + E.V2.READ.XP; /* his own read of his shot, and a man clearly better than that */
   this.offs().forEach(function (T) {
     if (T === H || (pd(H, T) > 16 && !self.sees(H, T))) return; var r = self.passRisk(H, T); if (r > 0.1) return;
-    var cv = self.catchEV(H, T), op = self.cOpen, ty = self.cType; if (op < (ty === 'three' ? openNeed(T, ty) : 0.8)) return;
-    var v = (1 - r) * cv - r; if (v > bv) { bv = v; best = T; }
+    self.catchEV(H, T); var op = self.cOpen, ty = self.cType; if (op < (ty === 'three' ? openNeed(T, ty) : 0.8)) return;
+    var v = self.mateRead(H, T, self.cSi) - r; if (v > bv) { bv = v; best = T; }
   });
   if (!best) return false;
   this.o.xpT = this.t; if (this.st.xp != null) this.st.xp++;
@@ -63,9 +63,9 @@ Sim.prototype.drawnRead = function (H, T) { // the drawn pass: is the man you dr
   var o = this.o; if (o.gen || this.sc < 2) return null;
   var self = this, base = -0.03 - 0.015 * o.passes, iq = Math.min(1, iqQ(H)), n3 = this.need3Now(), D = this.passOpt(H, T, base + E.PLAYB, n3, 0.6); this.noteLook(H, D, 0);
   var rest = (o.beats || []).slice(o.bi + 1), fin = !rest.length || (rest.length === 1 && rest[0].every(function (a) { return a.s === T.slot && (a.k === 'lay' || a.k === 'sh'); }));
-  var dv = fin ? D.v : Math.max(D.v, E.CONT); // a pass that starts the next action is worth what the play is worth, not just his catch
-  var covered = D.per > 0.28, bv = covered ? 0.9 : dv + 0.15 - 0.08 * iq + this.leash(iq), best = null; // he trusts the call unless something is clearly better; a smart player needs less
-  this.offs().forEach(function (U) { if (U === H || U === T) return; var L = self.passOpt(H, U, base, n3, 0.6); self.noteLook(H, L, bv); if (!L.seen || L.per > 0.2 || L.v < 0.8 || L.open < openNeed(U, L.typ)) return; if (L.v > bv) { bv = L.v; best = L; } });
+  var R = E.V2.READ, bar = this.shotBar(), dv = fin ? D.r : Math.max(D.r, bar + R.M); // a pass that starts the next action is worth what the play is: a good look's worth, not just his catch
+  var covered = D.per > 0.28, bv = covered ? bar : dv + R.K * (0.15 - 0.08 * iq + this.leash(iq)), best = null; // he trusts the call unless he sees a clearly better shot for someone; a smart player needs less
+  this.offs().forEach(function (U) { if (U === H || U === T) return; var L = self.passOpt(H, U, base, n3, 0.6); self.noteLook(H, L, bv); if (!L.seen || L.per > 0.2 || L.r < bar || L.open < openNeed(U, L.typ)) return; if (L.r > bv) { bv = L.r; best = L; } });
   if (!best) return null;
   return this.audible(H, best.T, covered ? H.name + ' sees ' + T.name + ' is covered and finds ' + best.T.name + ' ' + this.spotName(best.T) + ' instead.' : H.name + ' reads it: ' + best.T.name + ' is the better look ' + this.spotName(best.T) + '.', best.post);
 };
@@ -78,20 +78,20 @@ export function openNeed(T, typ) { var r = T.r, k = typ === 'rim' ? r.ins : r.th
    "stick to it" turns it off, "freedom" lowers the bar a little. */
 Sim.prototype.swing = function (H) {
   var o = this.o; if (this.sc <= 3 || o.fr === 0 || o.ho || this.t - (o.xpT || -9) < 1.5) return null;
-  var self = this, own = H.driving ? -9 : this.shotInfo(H).ev, best = null, bv = Math.max(E.SWING - (o.fr > 1 ? 0.08 : 0), own + E.XPASS), n3 = this.need3Now(), m2 = this.must2Now();
+  var self = this, R = E.V2.READ, own = H.driving ? -9 : this.shotRead(H, this.shotInfo(H), H.dribbled ? 'move' : 'catch'), best = null, bv = Math.max(this.shotBar() + R.M - (o.fr > 1 ? R.K * 0.08 : 0), own + R.XP), n3 = this.need3Now(), m2 = this.must2Now(); /* a man wide open a pass away whose shot is a clear yes, and better than mine */
   this.offs().forEach(function (T) {
     var l = pd(H, T); if (T === H || l > E.SWD || (o.late && T.slot === o.late.to) || (l > 16 && !self.sees(H, T))) return; var r = self.passRisk(H, T); if (r > 0.08) return;
-    var cv = self.catchEV(H, T), op = self.cOpen, ty = self.cType; if ((n3 && ty !== 'three') || (m2 && ty === 'three') || op < Math.max(0.8, ty === 'three' ? openNeed(T, ty) : 0)) return;
-    var v = (1 - r) * cv - r; if (v > bv) { bv = v; best = T; }
+    self.catchEV(H, T); var op = self.cOpen, ty = self.cType; if ((n3 && ty !== 'three') || (m2 && ty === 'three') || op < Math.max(0.8, ty === 'three' ? openNeed(T, ty) : 0)) return;
+    var v = self.mateRead(H, T, self.cSi) - r; if (v > bv) { bv = v; best = T; }
   });
   return best;
 };
 Sim.prototype.scan = function (H) { // a look around in the middle of a play
   if (this.rv && H.lay && H.cutGo && this.t - H.cutGo < 1.5) return false; // V2: a cutter going to the rim in stride is not looking to move it (the finish itself can still kick it out if the help comes)
   var o = this.o, self = this, iq = Math.min(1, iqQ(H)), dbl = this.doubled(H), base = -0.03 - 0.015 * o.passes, n3 = this.need3Now();
-  var bar = E.BREAK - 0.18 * iq + (o.gen ? -0.05 : E.STICK * 2 * (1 - iq) + this.leash(iq)) - (dbl ? 0.12 : 0), best = null, bv = bar; // your drawn play gets the benefit of the doubt (the less he reads, the more he sticks to it): only a clearly better look pulls him off it
+  var R = E.V2.READ, bar = this.shotBar() + R.M + R.K * (-0.18 * iq + (o.gen ? -0.05 : E.STICK * 2 * (1 - iq) + this.leash(iq)) - (dbl ? 0.12 : 0)), best = null, bv = bar; /* he leaves the play for a man whose shot he reads as a clear yes: clearer the less he reads (he sticks to the call), less clear when doubled */ // your drawn play gets the benefit of the doubt (the less he reads, the more he sticks to it): only a clearly better look pulls him off it
   var sw = this.swing(H); if (sw) { o.xpT = this.t; if (this.st.sw != null) this.st.sw++; return this.audible(H, sw, H.name + ' swings it to ' + sw.name + ', wide open ' + this.spotName(sw) + '.'); }
-  this.offs().forEach(function (T) { if (T === H) return; var L = self.passOpt(H, T, base, n3, 0.6); self.noteLook(H, L, bar); if (!L.seen || L.per > 0.2) return; if (!o.gen && L.open < openNeed(T, L.typ)) return; if (L.v > bv) { bv = L.v; best = L; } });
+  this.offs().forEach(function (T) { if (T === H) return; var L = self.passOpt(H, T, base, n3, 0.6); self.noteLook(H, L, bar); if (!L.seen || L.per > 0.2) return; if (!o.gen && L.open < openNeed(T, L.typ)) return; if (L.r > bv) { bv = L.r; best = L; } });
   if (best && o.late && best.T.slot === o.late.to) best = null; // that pass is already the play
   if (best) return this.audible(H, best.T, (dbl ? H.name + ' gets out of the double to ' : H.name + ' spots ') + best.T.name + ' ' + this.spotName(best.T) + '.', best.post);
   if (!o.gen && !H.driving && !n3 && H.r.oiq < 72 && !o.late) { // a poor reader forgets the play and shoots
@@ -108,7 +108,7 @@ Sim.prototype.tryOptions = function () {
   if (!H) return false;
   for (k = 0; k < op.list.length; k++) {
     var q = op.list[k];
-    if (q.k === 'pass') { var T = this.op(q.to), L0 = T && T !== H ? this.passOpt(H, T, 0, false, 0.6) : null; if (L0) this.noteLook(H, L0, 0.9); if (L0 && L0.per < 0.2 && L0.v >= 0.9) { /* a drawn option: the coach told him to look there */ o.opt = null; o.beats = null; o.gen = false; o.soc = T.slot; this.tag(6, T); this.ev(H.name + ' finds ' + T.name + ', who is open.', 'play'); this.pass(H, T); o.think = 0.3; return true; } }
+    if (q.k === 'pass') { var T = this.op(q.to), L0 = T && T !== H ? this.passOpt(H, T, 0, false, 0.6) : null; if (L0) this.noteLook(H, L0, 0.9); if (L0 && L0.per < 0.2 && L0.r >= this.shotBar()) { /* a drawn option: the coach told him to look there */ o.opt = null; o.beats = null; o.gen = false; o.soc = T.slot; this.tag(6, T); this.ev(H.name + ' finds ' + T.name + ', who is open.', 'play'); this.pass(H, T); o.think = 0.3; return true; } }
     else if (q.k === 'sh') { var qs = this.shotInfo(H); if (this.forceDrawn(H, qs) && this.wantsShot(H, qs, H.dribbled ? 'move' : 'catch')) { o.opt = null; this.shoot(H); return true; } }
     else if (q.k === 'lay' || q.k === 'drv') {
       if (pd(H, hp) < 6.8) { var s0 = this.shotInfo(H), e0 = s0.ev; if (this.kickOut(H, e0)) return true; if (this.wantsShot(H, s0, 'move')) { o.opt = null; this.shoot(H); return true; } }
@@ -212,6 +212,15 @@ Sim.prototype.shotBar = function () {
 Sim.prototype.wantsShot = function (H, si, how) {
   if ((this.need3Now() && si.type !== 'three') || (this.must2Now() && si.type === 'three')) return false;
   return this.shotRead(H, si, how) >= this.shotBar();
+};
+/* THE PASSER'S READ of a teammate (7c, Dec 4 2026): what a player sees when he looks at a man, the same read the man makes of his
+   own shot (his make chance there, the hand that will be on him when the ball arrives, his shot diet), with the contest seen through
+   the PASSER's eyes (a poor reader thinks a closing man is not there). passOpt adds the lane (a pass he thinks may be picked off
+   is worth that much less) and his read error. Leaving the play, the swing and the extra pass all compare these reads. */
+Sim.prototype.mateRead = function (H, T, si) {
+  var R = E.V2.READ, cost = Math.max(0, si.cost || 0), clean = si.pm + cost, iq = Math.min(1, iqQ(H));
+  var hand = cost * (R.SEE0 + (1 - R.SEE0) * iq); /* a man with a body on him is covered, whistle or not: nobody throws it to a covered roller hoping for a foul */
+  return clean - R.A * hand - (si === this.cSi ? (this.cTag || 0) / 2 : 0) /* a help defender waiting at the rim for the roller or cutter */ + R.L * (tendS(this, T, si) + selB(this.o.sel, si.type)) - R.N[si.type];
 };
 Sim.prototype.catchShot = function (H, si) { return this.wantsShot(H, si, 'catch'); };
 // his pull-up habit: shooters who pull up from three, and scorers who stop for the mid-range
