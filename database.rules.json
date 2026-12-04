@@ -7,12 +7,12 @@
       "$room": {
         "g": {
           ".read": "$room.matches(/^t-[a-z0-9]{4,8}$/)",
-          ".write": "$room.matches(/^t-[a-z0-9]{4,8}$/) && newData.exists()",
+          ".write": "$room.matches(/^t-[a-z0-9]{4,8}$/) && newData.exists() && (!(data.parent().child('p/0').exists() && data.parent().child('p/1').exists()) || (auth != null && (data.parent().child('p/0').val() === auth.uid || data.parent().child('p/1').val() === auth.uid)))",
           ".validate": "newData.isString() && newData.val().length < 900000 && newData.val().beginsWith('{\"v\":')"
         },
         "t": {
           ".read": "$room.matches(/^t-[a-z0-9]{4,8}$/)",
-          ".write": "$room.matches(/^t-[a-z0-9]{4,8}$/) && newData.exists() && (data.parent().child('g').exists() || newData.parent().child('g').exists())",
+          ".write": "$room.matches(/^t-[a-z0-9]{4,8}$/) && newData.exists() && (data.parent().child('g').exists() || newData.parent().child('g').exists()) && (!(data.parent().child('p/0').exists() && data.parent().child('p/1').exists()) || (auth != null && (data.parent().child('p/0').val() === auth.uid || data.parent().child('p/1').val() === auth.uid)))",
           ".validate": "newData.isNumber() && newData.val() <= now"
         },
         "p": {
