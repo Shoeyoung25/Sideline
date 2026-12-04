@@ -155,3 +155,20 @@ went from 1.21 frames a trip to 0.24. What is left is very short passes in a cro
 
 Every name the V2 engine adds to `E`, `C` or `Sim.prototype` is listed in `E.V2_API`; `tests/lib/fingerprint.js` skips them
 when it compares shapes with Classic. Add a new name there or `tests/classic.js` fails.
+
+## Safety net for the engine restructure (Dec 4 2026)
+
+The engine is being reorganized into rules by topic (plan: thread "Restructure engine into rules-based AI"). Three tools guard it:
+
+- `node tests/v2print.js` (in `npm test`): the V2 fingerprint. 2000 seeded trips and 20 whole live 4th quarters (fast breaks,
+  timeouts cut and resumed, late fouls, free throws), every engine step hashed at full precision with the count of random draws.
+  A pure restructure (moving code, renaming, splitting files) must match it exactly. `--dump <case>` prints one case step by step
+  so two checkouts can be diffed; `--save` re-saves it, only in a PR that means to change play (say so in the PR).
+- `node tests/equiv.js` (in `npm test -- --all`): statistical equivalence. 2000 possessions on each of the 9 band seeds, each
+  measure compared seed by seed with the saved baseline; it fails only on a shift that is both clear (paired t over 3.5) and bigger
+  than the measure's tolerance. For changes that move single trips but should not move the game. Save the baseline on the commit
+  you compare against (`--save`).
+- `node tests/trace.js`: the decision trace (`tests/lib/trace.js` watches the engine's decision moments from outside and changes
+  nothing). It lists every commit by the chain of moments that led to it, and the measured value of waiting: what a half-court
+  trip with the ball in hand went on to score at each shot clock. First run (3000 trips): about 1.18 from 24 to 14 s and about
+  1.03 to 1.05 from 14 to 7 s, close to `decide`'s clock bars (1.24, 1.07, 0.99).
