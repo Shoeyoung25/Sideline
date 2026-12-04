@@ -98,12 +98,12 @@ Changes (all V2 only, constants in `E.V2`):
 | What | Where | Constant |
 | --- | --- | --- |
 | A hand at release costs more on a three | shooting.ts jumper branch | `CK` 1.9 (contest cost multiplier, threes only) |
-| Base three, corner and wide-open repriced so the league rates stay NBA-like | shooting.ts | `B3` 0.12, `COR` 0.05, `OPEN0` -0.04 |
+| Base three and corner repriced so the league rates stay NBA-like; wide-open jumpers (twos too) a touch harder | shooting.ts | `B3` 0.12, `COR` 0.05, `OPEN0` -0.04 (all jumpers) |
 | The lean toward the three fades as the closeout arrives (none at 2.5 ft, full from 4.5 ft) | passing.ts `tendS`, used by decide, live, catchEV and the kick-out catch | `HABD` 2.5 |
 | A kick-out or extra-pass receiver re-reads the closeout as the ball arrives: still open, he shoots; closed out, he goes to `decide` (attack the closeout, swing it, or shoot if it is still his best look) | reads.ts `o.soc` line | `SOC` 1.1 (bar, lower later in the clock) |
 | Floaters and short pull-ups a touch better, moving catches a touch worse | shooting.ts | `SB` 0.06, `MOVE` 0.12 |
 
-After (same seeds): contest gap 7.6 points, 3PA share .40 (was .39), 3P% .357, pull-ups 16.7% of threes, corner share .40,
+After (same seeds): contest cost gap (the `cost` term, man 2-4 ft vs 6+ ft) 7.6 points; on expected make rates by the nearest man's distance, tight .361 against wide open .395 (main: .372 against .376, so a contest used to be a wash). Made rates on the few hundred wide-open threes per sweep swing by 2 to 3 points, so judge the gap on these, not on `open3` minus `tight3`. Also 3PA share .40 (was .39), 3P% .357, pull-ups 16.7% of threes, corner share .40,
 kick-out threes taken with a man within 4 ft 36% (was 62%), points per possession 1.20. `tests/engine2.js` now checks the contest
 gap (`gap3`, .06 to .11) and the corner share (`fcorner`, .20 to .45; NBA .26, the rest is spacing).
 

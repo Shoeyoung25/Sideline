@@ -76,7 +76,7 @@ Sim.prototype.shotInfo = function (p, closeBy) {
     var c = 0, pm0 = 0;
     if (P <= 0) c = this.rv ? -E.V2.OPEN0 : -0.03; // V2: wide open threes run about .387 in the NBA (V1 .427)
     else { // a hand up costs a few points, a body in his chest costs a lot (NBA tracking: wide open threes go in about eight points more often than very tight ones)
-      c = (Math.pow(P, 1.2) * E.CONTEST + E.SMOT * clamp((P - 0.7) / 0.3, 0, 1)) * (type === 'short' ? 0.6 : 1) * (this.rv && type === 'three' ? E.V2.CK : 1) - (this.rv ? E.V2.OPEN0 : 0.03) * open; // V2: a hand at release costs what NBA tracking shows (CK) // a body in his chest (smothered) costs extra on top of the hand
+      c = (Math.pow(P, 1.2) * E.CONTEST + E.SMOT * clamp((P - 0.7) / 0.3, 0, 1)) * (type === 'short' ? 0.6 : 1) * (this.rv && type === 'three' ? E.V2.CK : 1) - (this.rv ? E.V2.OPEN0 : 0.03) * open; // V2: a hand at release on a three costs what NBA tracking shows (CK); OPEN0 applies to every jumper // a body in his chest (smothered) costs extra on top of the hand
       var skr = type === 'three' ? r.three : type === 'mid' ? r.mid : (r.mid + r.ins) / 2; // shooting over a hand is a shooting skill: a quick, high release, and for a creator off the bounce, the handle to rise into it
       var fade = clamp((E.SKFADE - P) / 0.35, 0, 1); // skill beats a hand, not a body: a quick release still gets over a contest, but the closer he is the less it helps, and smothered takes it away
       c *= 1 - fade * (p.dribbled ? clamp((skr * 0.6 + r.hnd * 0.4 - 78) / 50, 0, 0.35) : clamp((skr - 80) / 80, 0, 0.15));
