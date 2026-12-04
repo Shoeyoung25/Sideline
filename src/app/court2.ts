@@ -1,7 +1,7 @@
 // @ts-nocheck
 /* The V2 court on the watch screen, behind "Try V2" (V1 stays the default).
    court.js (the Studio Ink court with PixiJS inside) is fetched only the first time a V2 possession is watched; until it is
-   there (it is fetched ahead, when a V2 game starts), or if it fails, or the possession has no recording (an older saved game, a friend game's replay from the server),
+   there (it is fetched ahead, when a V2 game starts), or if it fails, or the possession has no recording (an older saved game; friendrec.ts makes one for a friend's trip),
    the V1 player plays it as before. */
 import { isV2 } from './v2';
 import { Recorder } from '@sl/sim';
