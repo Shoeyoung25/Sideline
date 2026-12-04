@@ -10,7 +10,7 @@
 //   7. The court is symmetric: mirror every player left to right and a shot is worth the same.
 // Probes run with the random stream stubbed and every position put back, so the trips play on exactly as they would have
 // (checked at the end: the same seeds with and without probes score the same).
-// REPORT-ONLY except checks 1, 1b and 2, which fail the run since the contest rules landed (tests/lib/bank.js; --strict fails on any).
+// Report-only except checks marked gate (1, 1b and 2 since the contest rules; 4 since the passing vision PR); --strict makes every miss fail.
 // node tests/props.js [trips per seed] [--strict]
 const B = require('./lib/bank.js'), { E, dist, seg } = B;
 const N = +process.argv.find((a, i) => i > 1 && /^\d+$/.test(a)) || 1000, SEEDS = [99, 7, 123], EPS = 1e-9, t0 = Date.now();
@@ -86,7 +86,7 @@ const checks = [
   r('closerEv', '1b. Nearest defender 1.5 ft closer: shot value (with fouls) goes UP', 0.01, true),
   r('betterPm', '2. Shooter +5 on every shooting rating: make chance goes DOWN', 0, true),
   B.value('3. Less clock raises the value of waiting' + (wFn ? '' : ' (pending: no value-of-waiting function yet)'), 0, wFn ? 1 : 0, 0, 0, { min: 1 }),
-  r('laneRisk', '4. A defender steps into the middle of the pass line: risk goes DOWN', 0),
+  r('laneRisk', '4. A defender steps into the middle of the pass line: risk goes DOWN', 0.0005, true), // gate since the passing vision PR (was .045): every body in the line counts (ai/vision.ts laneBodies)
   r('catchCloser', '5. Catcher\'s nearest man 1.5 ft closer: catch value goes UP', 0.01),
   r('pureShot', '6. Judging a shot draws a random number, moves someone, or changes', 0),
   r('purePass', '6b. Judging a pass or a catch draws a random number, moves someone, or changes', 0),

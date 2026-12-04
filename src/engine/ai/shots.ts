@@ -85,16 +85,18 @@ Sim.prototype.shotInfo = function (p, closeBy) {
   // him) count a little farther away. Pressure P runs 0 (nobody can reach it) to 1 (smothered); openness is 1 - P. d1 restates
   // openness as feet (an average defender of the same height standing d1 feet away), so every label and threshold reads one number.
   var tRel = this.rv && E.V2.PROJ && !this.relNow && !closeBy && this.ball.h === p.i && !this.gath ? this.releaseTime(p, { type: type, qd: 0 }).g : null; // V2: how long until the ball would leave his hands
-  var rim0 = type === 'rim', n1 = null, n2 = null, P1 = 0, P2 = 0, k, dd, sk, pr, q, beaten = false, prK = [0, 0, 0, 0, 0]; // V2 prices each man's contest on its own (ai/contest.ts)
+  var rim0 = type === 'rim', n1 = null, n2 = null, P1 = 0, P2 = 0, k, dd, sk, pr, q, beaten = false, prK = [0, 0, 0, 0, 0], C1 = 0, C2 = 0, ov; // V2 prices each man's contest on its own (ai/contest.ts)
   for (k = 0; k < 5; k++) {
     q = defs[k]; dd = pd(q, p); if (this.relDL && this.relDL[k] > dd) dd = this.relDL[k]; /* V2: his hand is where he was a beat before the release (ai/contest.ts handLag) */ else if (tRel != null) dd = this.projDist(q, p, tRel); /* V2: deciding to shoot, he reads the closeout */ if (closeBy) dd = Math.max(rim0 ? 0.9 : 1.3, dd - (q === this.cbG ? this.cbC : closeBy));
     var st0 = q.stun > 0.15 ? (rim0 ? 0.6 : 0.3) : q.trailUntil > this.t ? (rim0 ? 0.5 * (1 - 0.5 * bg(q, 'hfd')) : 0.25) : 0;
-    if (d > 2.5 && (q.x - p.x) * (hp.x - p.x) + (q.y - p.y) * (hp.y - p.y) < 0) st0 += rim0 ? 1.0 : 0.3; // on the wrong side of the shooter: he can still reach, just not square up
+    ov = !!(this.rv && p.over && this.t - p.overT < E.V2.OVER_T && p.over.indexOf(q.i) >= 0 && !(d > 2.5 && (q.x - p.x) * (hp.x - p.x) + (q.y - p.y) * (hp.y - p.y) < 0));
+    if ((d > 2.5 && (q.x - p.x) * (hp.x - p.x) + (q.y - p.y) * (hp.y - p.y) < 0) || ov) st0 += rim0 ? 1.0 : 0.3; /* V2: a man the lob went over is behind the catcher until he recovers (ai/contest.ts) */ // on the wrong side of the shooter: he can still reach, just not square up
     if (!rim0) st0 = Math.min(st0, 0.45); // a jumper is contested from behind too: the man chasing over the screen gets a hand up from the side or the back, it just bothers it a little less
     var reach = clamp((q.r.hgt - r.hgt) * 0.04 + ((q.r.vert || 75) - 75) * 0.02, -0.6, 0.9); // feet of extra reach: a taller, bouncier man gets there from farther
     if (rim0) { sk = clamp(1 + ((q.r.rim * 0.65 + q.r.blk * 0.35) - 65) / 40 * 0.25 + (q.r.str - r.str) * 0.002, 0.6, 1.25); pr = clamp((5 + reach - dd - st0) / 3.2, 0, 1) * sk; }
     else { sk = clamp(1 + (q.r.pd - 65) / 40 * 0.3, 0.75, 1.2); pr = clamp((6 + reach - dd - st0) / 4.5, 0, 1) * sk; }
     pr = Math.min(1, pr); prK[k] = pr;
+    if (this.rv && rim0) { var pc = ov ? Math.min(1, clamp((5 + reach - dd - st0 + 1.0) / 3.2, 0, 1) * sk) : pr; if (pc > C1) { C2 = C1; C1 = pc; } else if (pc > C2) C2 = pc; } // V2: the man the lob went over cannot block it, but he can still foul it from behind
     if (pr > P1 || (!n1 && k === 4)) { P2 = P1; n2 = n1; P1 = pr; n1 = q; if (st0 > 0 && dd < 3.5) beaten = true; else beaten = false; } else if (pr > P2 || !n2) { P2 = pr; n2 = q; }
   }
   if (!P1 && nr) n1 = nr; // nobody can bother it: the closest man is the one in the story
@@ -167,7 +169,7 @@ Sim.prototype.shotInfo = function (p, closeBy) {
     if (type === 'short' && d1 < 3) pf = 0.07 + Math.min(0.06, r.fta * 0.006);
     else if (d1 < 2.2) pf = type === 'three' ? 0.012 : 0.03; // a closeout that lands on the shooter
   }
-  if (this.rv) pf = type === 'rim' ? this.foulZone(type, d1, r, n1, d) : jumperContact(hand, type, this.foulZone(type, 2.5, r, n1, d), 2 * r.ft, Math.max(0.08, pm), pts); // V2: free throws drawn by zone; on a jumper the contact comes with the hand (ai/contest.ts)
+  if (this.rv) pf = type === 'rim' ? this.foulZone(type, Math.min(d1, 1.5 + 4.5 * (1 - C1) * (1 - hlp * C2)), r, n1, d) : jumperContact(hand, type, this.foulZone(type, 2.5, r, n1, d), 2 * r.ft, Math.max(0.08, pm), pts); // V2: free throws drawn by zone; on a jumper the contact comes with the hand (ai/contest.ts)
   if (this.sc < 4.5) pm -= (99 - r.cmp) / 99 * 0.06 * (1 - 0.6 * Math.min(1, bg(p, 'clu'))); // rushed shots punish shaky players
   pm -= E.BADGE_BASE; // the average player's badges are already in the base numbers: this keeps league scoring where it was
   if (this.clutch || this.sc < 4.5) pm += add(p, 'clu', 0.02 * bg(p, 'clu'));
