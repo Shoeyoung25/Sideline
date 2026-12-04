@@ -25,7 +25,8 @@ const QUICK = [
   ['V2 fingerprint', node('tests/v2print.js')],
   ['browser: games', web('tests/browser.js')],
   ['browser: beta bugs', web('tests/beta.js')],
-  ['browser: fuzz', web('tests/fuzz.js')]
+  ['browser: fuzz', web('tests/fuzz.js')],
+  ['browser: one link, updates reach every phone', node('tests/onelink.js')]
 ];
 const SLOW = [
   ['balance', node('tests/balance.js')], ['V2 equivalence', node('tests/equiv.js')], ['V2 engine', node('tests/engine2.js')], ['V2 open floor', node('tests/transition.js')], ['V2 cutters', node('tests/cutters.js')], ['V2 pull-ups', node('tests/pullups.js')], ['V2 value of waiting', node('tests/wait.js')], ['late game', node('tests/lategame.js')], ['realism', node('tests/realism.js')],
