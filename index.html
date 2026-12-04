@@ -316,6 +316,7 @@ html.kb #overlay { padding-bottom: var(--kb, 0px); } /* the iPhone app's keyboar
 }
 /* first paint, before the game files arrive: the wordmark on the arena */
 .boot { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; } .boot b { font: 900 clamp(44px, 14vw, 72px)/.9 var(--f); font-stretch: 125%; text-transform: uppercase; color: var(--white); }
+.boot .bootmsg { color: rgba(255,253,248,.85); text-align: center; max-width: 280px; margin: 0; }
 .boot i { width: 56px; height: 6px; border-radius: 3px; background: var(--ball); animation: load 900ms var(--ease) infinite alternate; transform-origin: left; } @keyframes load { from { transform: scaleX(.25); } }
 /* the shot clock: orange and ticking in the last five */
 .stage .tr .pill.late { background: var(--ball); color: var(--ink); animation: tick 1s steps(2, jump-none) infinite; } @keyframes tick { 50% { transform: scale(1.1); } }
@@ -453,6 +454,8 @@ html.kb #overlay { padding-bottom: var(--kb, 0px); } /* the iPhone app's keyboar
     load(v);
   }).catch(function () { load(BUILD); });
 })();
+// a phone that cannot load the game (no signal on a first visit, a file cut off) gets a way out, not an endless loading bar
+setTimeout(function () { var b = document.querySelector('#screen > .boot'); if (window.__sl || !b) return; b.innerHTML = '<b>Sideline</b><p class="bootmsg" role="alert">Sideline could not load. Check your connection, then try again.</p>'; var r = document.createElement('button'); r.className = 'btn go'; r.style.width = 'auto'; r.textContent = 'Try again'; r.onclick = function () { location.reload(); }; b.appendChild(r); }, 15000);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
 window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.sidelineInstall = e; });
 </script>

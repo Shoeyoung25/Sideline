@@ -155,6 +155,7 @@ export var STEPS = [
     if (!wasV1) return;
     ['sl2.game', 'sl2.games', 'sl2.log', 'sl2.plays', 'sl2.turns', 'sl2.file', 'sl2.record', 'sl2.setup', 'sl2.fb', 'sl2.ofree', 'sl2.v2', 'sl2.engine'].forEach(remove);
     rawKeys().forEach(function (k) { if (/^sl2\.seen\./.test(k)) remove(k); });
+    set('sl2.news', 'v2'); // home says once what changed and that the old saves are gone
   }
 ];
 
@@ -170,7 +171,7 @@ export function migrate(BB) {
   list('sl2.turns', fixTurn, MAX.turns);
   keepIf('sl2.setup', isObj); keepIf('sl2.fb', function (v) { return isObj(v) && typeof v.style === 'string'; }); keepIf('sl2.learn', isObj);
   keepIf('sl2.ofree', function (v) { return typeof v === 'string'; }); keepIf('sl2.fast', function (v) { return typeof v === 'boolean'; }); keepIf('sideline.sound', function (v) { return typeof v === 'boolean'; });
-  keepIf('sl2.v', function (v) { return typeof v === 'number'; });
+  keepIf('sl2.v', function (v) { return typeof v === 'number'; }); keepIf('sl2.news', function (v) { return typeof v === 'string'; });
   // watched-replay marks for friend games no longer on this phone
   var codes = {}; get('sl2.turns', []).forEach(function (t) { codes[t.code] = 1; });
   rawKeys().forEach(function (k) { var m = /^sl2\.seen\.(.*)$/.exec(k); if (m && !codes[m[1]]) remove(k); else if (m) keepIf(k, isObj); });
