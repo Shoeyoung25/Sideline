@@ -9,9 +9,9 @@ const path = require('path'), root = path.join(__dirname, '..');
 require(path.join(root, 'data.js')); const E = require(path.join(root, 'engine.js')), C = require(path.join(root, 'coach.js'));
 const N = +process.argv[2] || 1200, was = E.REAL;
 function sweep(seed) {
-  const rand = C.rng(seed), res = { push: 0, set: 0, bad: { off: 0, def: 0 }, ex: [] }; let n = 0;
+  const rand = C.rng(seed), drand = C.rng(seed * 7919 + 1), res = { push: 0, set: 0, bad: { off: 0, def: 0 }, ex: [] }; let n = 0;
   while (n < N) {
-    const teams = C.deal(Math.floor(rand() * 1e9) + 1), G = { teams, off: 0, score: [0, 0], hist: [], hot: {}, calls: [[], []], pos: 0, total: 14 };
+    const teams = C.deal(Math.floor(drand() * 1e9) + 1), G = { teams, off: 0, score: [0, 0], hist: [], hot: {}, calls: [[], []], pos: 0, total: 14 }; // teams from their own stream: an engine change does not reshuffle who plays (Dec 4 2026)
     for (let k = 0; k < 14 && n < N; k++, n++) {
       const off = G.off, def = 1 - off, lvl = 1 + Math.floor(rand() * 2), call = C.aiDef(G, def, lvl, rand), ai = C.aiOff(G, off, lvl, rand, G.calls[off]);
       const sim = new E.Sim([G.teams[0].map(C.P), G.teams[1].map(C.P)], 1000 + n); sim.score = G.score.slice(); sim.begin(off); sim.chain = G.chain || null; sim.use = C.v2.usage(G, off);
