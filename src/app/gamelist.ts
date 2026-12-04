@@ -93,5 +93,5 @@ export function netEnd(code, me, tried) {
     function (err, ok, snap) { if (err) { ui.err = 'Could not end the game. Check your connection and try again.'; render(); return; }
       var d = null; try { d = JSON.parse(snap && snap.val ? snap.val() : null); } catch (e) { d = null; }
       if (open && S.net.code === code) { ui.finalSfx = 0; var hd = S.net.hold || d; S.net.hold = null; if (hd) onDoc(hd, true); return; } // the open game moves to its final screen, which files it
-      if (d && d.G) { var g = d.G; g.mode = 'friend'; logGame(g, me, code); } dropTurn(code); render(); }, false);
+      if (d && d.G && d.G.joined) { var g = d.G; g.mode = 'friend'; logGame(g, me, code); } dropTurn(code); render(); }, false); // a game cancelled before anyone joined is not a finished game
 }
