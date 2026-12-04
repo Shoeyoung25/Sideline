@@ -11,10 +11,12 @@ import { waitBar } from './objective';
 // between passes he looks again on his vision's timer. A clearly better look (by how well he judges) makes him leave the play.
 // Low IQ cuts both ways: he trusts the play too much, misjudges looks, and now and then forgets it and shoots.
 
+// the floater habit: in the paint short of the rim, a man with touch likes the floater more than its points say (shotmakers most)
+export function floatHab(H) { return E.V2.FLOAT * (0.5 + clamp(((H.r.ins + H.r.mid) / 2 - 72) / 20, 0, 1)); }
 // the help is waiting at the rim: a driver with touch floats it before he looks to kick (shotmakers most)
 Sim.prototype.floater = function (H, fs) {
   if (fs.type !== 'short' || this.need3Now()) return false;
-  var touch = clamp(((fs.type === 'short' ? (H.r.ins + H.r.mid) / 2 : H.r.mid) - 72) / 20, 0, 1), v = fs.ev + E.V2.FLOAT * (0.5 + touch) + 0.5 * this.readNoise(0.5);
+  var v = fs.ev + floatHab(H) + 0.5 * this.readNoise(0.5);
   if (v < 1.0) return false;
   var o = this.o; H.driving = false; o.beats = null; o.opt = null; o.late = null;
   this.ev(H.name + (fs.type === 'short' ? ' stops short of the help and floats one.' : ' pulls up in front of the help.'), 'play'); this.shoot(H); return true;
@@ -136,10 +138,10 @@ Sim.prototype.live = function (H) {
   var iq = Math.min(1, iqQ(H)), nb = o.beats && o.beats[o.bi + 1], mine = H.catchT > o.bt - 0.6 && t - H.catchT >= 0.12; // he caught it in this step and has it in his hands
   var drawnSh = o.endSh === H.slot || !!(nb && nb.some(function (a) { return a.s === H.slot && a.k === 'sh'; }) && nb.every(function (a) { return a.k === 'sh' || a.k === 'mv' || a.k === 'scr'; }));
   if ((mine || (drawnSh && o.movers.indexOf(H) < 0))) { // his own shot, in rhythm on the catch
-    var si = this.shotInfo(H), rim = pd(H, hp) < 7, bad = (this.need3Now() && si.type !== 'three') || (this.must2Now() && si.type === 'three');
-    var bar = drawnSh ? 0.45 : rim ? 1.02 : 1.12 + 0.08 * (1 - iq) + (this.sc > 12.5 ? 0.12 : this.sc > 8 ? 0.04 : 0) - selB(o.sel, si.type); // early in the clock he can wait for a better one
-    if (this.rv && !rim && !bad) { if (drawnSh) { if (!this.forceDrawn(H, si)) drawnSh = false, bar = 9; } else bar += puTight(this, si)[0]; } /* V2: a drawn shot into a hand is a read, not an order (forceDrawn); a catch and shoot into a hand early in the clock needs more */
-    if (!bad && (drawnSh ? el > 0.25 : si.d1 >= 3.5 || rim) && si.ev + 0.5 * tendS(this, H, si) + (drawnSh ? 0 : this.readNoise(shotQ(H)) * 0.4) >= bar) {
+    var si = this.shotInfo(H), rim = pd(H, hp) < 7, bad = (this.need3Now() && si.type !== 'three') || (this.must2Now() && si.type === 'three'), take = false;
+    if (!bad && drawnSh) take = (rim || this.forceDrawn(H, si)) && el > 0.25 && si.ev + 0.5 * tendS(this, H, si) >= 0.45; /* the shot the coach drew: his plan, unless a hand in his face makes it a read (forceDrawn) */
+    else if (!bad && H.csAt !== H.catchT && (si.d1 >= 3.5 || rim)) { H.csAt = H.catchT; take = this.catchShot(H, si, rim); } /* his own catch: the one catch rule, one look per catch (more looks would let the read error decide) */
+    if (take) {
       if (rim && !drawnSh && this.kickOut(H, si.ev)) return true;
       if (!rim && this.extraPass(H, si)) return true;
       o.endSh = -1; o.opt = null; o.caught = -1; if (!drawnSh) { this.tag(6, H); this.ev(H.name + (rim ? ' catches it in close and goes straight up.' : ' catches it open and lets it fly.'), 'play'); }
@@ -182,12 +184,29 @@ Sim.prototype.postEV = function (T) {
 export function puTight(sim, pu) { var op = pu.open != null ? pu.open : clamp((pu.d1 - 1.5) / 4.5, 0, 1), sc = sim.sc; return [E.V2.PU_TIGHT * clamp((E.V2.PU_OPEN - op) / 0.25, 0, 1) * (sc > 8 ? 1 : sc > 4.5 ? 0.6 : 0.25), op]; }
 // the coach's shot call: lean toward the kind of shot asked for (try for 2 / try for 3), in points
 export function selB(sel, type) { return sel === 'three' ? (type === 'three' ? 0.1 : -0.07) : sel === 'two' ? (type === 'three' ? -0.09 : type === 'rim' ? 0.08 : 0.04) : sel === 'paint' ? (type === 'rim' ? 0.08 : type === 'three' ? -0.09 : -0.03) : 0; }
+/* THE CATCH (decision chooser, Dec 4 2026). Three moments used to judge a catch with three hand-set bars: a catch inside a step
+   (1.12, more early in the clock), a man the kick-out found (1.1 for a three, a flat 0.8 for anything else) and a catch at the end
+   of a step (1.02 at the rim, 1.1 outside). Now they ask one question, once per catch: is the shot worth more than the rest of the
+   trip? What he believes the shot is worth (his make chance, half his shot habits, a read error, the catch rhythm; away from the
+   rim also the coach's shot call, the floater habit for a short one and what a hand in his face costs early in the clock) has to
+   beat what waiting is worth now (waitNow: the measured value of waiting with the coach's pace and a trip gone stale), the bar
+   decide uses too. One knob: E.V2.RHY, what a fresh catch's rhythm is worth (fading to nothing over E.V2.RHY_T s). Measured on
+   the band seeds: passing up a short catch was worth more than the old 0.8 bar let it be, an early catch-and-shoot three was worth
+   about what waiting was, and with the rhythm at 0.1 the share of threes comes to the NBA's .43 (it was .38), fewer from the corner. */
+Sim.prototype.waitNow = function () { var o = this.o; return waitBar(this) + /* what waiting is worth (ai/objective.ts) */ (this.sc > 5 ? (o.pace === 'quick' ? -0.13 : o.pace === 'patient' ? 0.08 : 0) : 0) - Math.min(0.3, 0.09 * o.drives + 0.06 * o.fails + 0.02 * Math.min(4, o.passes)); };
+Sim.prototype.rhythm = function (H) { var a = this.t - (H.catchT == null ? -99 : H.catchT); return a < 0 ? 0 : E.V2.RHY * clamp(1 - a / E.V2.RHY_T, 0, 1); };
+Sim.prototype.catchShot = function (H, si, rim) {
+  if ((this.need3Now() && si.type !== 'three') || (this.must2Now() && si.type === 'three')) return false;
+  var u = si.ev + 0.5 * tendS(this, H, si) + this.rhythm(H) + this.readNoise(shotQ(H)) * 0.4;
+  if (!rim) u += selB(this.o.sel, si.type) - puTight(this, si)[0] + (si.type === 'short' ? floatHab(H) : 0);
+  return u >= this.waitNow();
+};
 Sim.prototype.postLine = function (H, T) { var G = this.guardOf(T); return G && T.r.size - G.r.size >= 1 ? H.name + ' sees ' + G.name + ' on ' + T.name + ' and throws it into the post.' : null; };
 Sim.prototype.postNote = function (H, T) { var tx = this.postLine(H, T); this.o.postFeed = T.slot; if (tx) { this.tag(15, T); this.ev(tx, 'play'); } };
 Sim.prototype.postUp = function (H) { var o = this.o, ph = w2h(this.offTeam, H.x, H.y); o.beats = [[{ k: 'drv', s: H.slot, x: (ph.hx >= 0 ? 1 : -1) * 2.5, y: 6.5, post: 1 }]]; o.gen = true; o.bi = 0; if (!this.startBeat(0)) { o.beats = null; o.think = 0.3; } };
 Sim.prototype.decide = function (onlyGood) {
   var o = this.o, H = this.holder(), self = this, force = this.sc <= 3.6;
-  var thr = force ? -9 : waitBar(this) + /* what waiting is worth (ai/objective.ts) */ (this.sc > 5 ? (o.pace === 'quick' ? -0.13 : o.pace === 'patient' ? 0.08 : 0) : 0) - Math.min(0.3, 0.09 * o.drives + 0.06 * o.fails + 0.02 * Math.min(4, o.passes));
+  var thr = force ? -9 : this.waitNow();
   var rq = readQ(H), sq = shotQ(H), hero = clamp((72 - H.r.oiq) * 0.004, 0, 0.08); // low IQ overrates his own shot
   var si0 = this.shotInfo(H), sel = o.sel, sb = selB(sel, si0.type), must2 = this.must2Now() && si0.type === 'three';
   if ((si0.type === 'mid' || si0.type === 'short') && H.dribbled && si0.d1 >= (this.rv && si0.type === 'short' ? this.puRoom(si0) - 0.2 : this.sc > 6 ? 3.2 : 2.6)) sb += (this.rv ? (si0.type === 'short' ? E.V2.PULLUP : -E.V2.MIDCUT) : 0) + E.PULLUP + Math.max(0, (si0.type === 'mid' ? H.r.mid : (H.r.mid + H.r.ins) / 2) - 75) * 0.006; // shot makers take the pull-up the defense gives them: the habit of real scorers, not a pure points sum

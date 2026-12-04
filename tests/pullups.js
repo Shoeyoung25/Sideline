@@ -18,8 +18,11 @@ const ev = E.Sim.prototype.ev; E.Sim.prototype.ev = function (tx) { if (/forgets
 E.Sim.prototype.shoot = function (p) { const n0 = this.st.shots.length, g = this._pg, r = sh.apply(this, arguments); if (this.relNow && g) for (let k = n0; k < this.st.shots.length; k++) Object.assign(this.st.shots[k], { dd1: g.d1, play: g.play, forgot: g.forgot, sc0: g.sc }); return r; };
 // every time a drawn shot meets a hand with time on the clock: does he force it (one roll per step and man, so count each once)
 const FD = { n: 0, forced: 0, lo: [0, 0], hi: [0, 0] }, fdOf = E.Sim.prototype.forceDrawn;
+// the IQ check compares each reader's chance to force it (found by replaying the roll with the random stream stubbed, so play is
+// untouched), not the few rolls themselves: the best readers meet only a handful of these moments in a sweep
+function chance(sim, H, s, key) { const keep = sim.rand; let lo = 0, hi = 1; try { for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; sim.rand = () => m; sim.o.fdK[key] = null; delete sim.o.fdK[key]; if (fdOf.call(sim, H, s)) lo = m; else hi = m; } } finally { sim.rand = keep; delete sim.o.fdK[key]; } return (lo + hi) / 2; }
 if (fdOf) E.Sim.prototype.forceDrawn = function (H, s) { const o = this.o, key = o.bi + ':' + H.slot, fresh = !(o.fdK && o.fdK[key] != null), r = fdOf.apply(this, arguments);
-  if (fresh && o.fdK && o.fdK[key] != null && leash === 'normal') { FD.n++; FD.forced += r ? 1 : 0; const b = H.r.oiq < 72 ? FD.lo : H.r.oiq >= 90 ? FD.hi : null; if (b) { b[0] += r ? 1 : 0; b[1]++; } } return r; };
+  if (fresh && o.fdK && o.fdK[key] != null && leash === 'normal') { FD.n++; FD.forced += r ? 1 : 0; const b = H.r.oiq < 72 ? FD.lo : H.r.oiq >= 90 ? FD.hi : null; if (b) { const was = o.fdK[key]; b[0] += chance(this, H, s, key); b[1]++; o.fdK[key] = was; } } return r; };
 function measure(l) {
   leash = l; const a = B.run(N, 41, { v2: true }), S = a.shots, per = (L) => 100 * L.length / a.poss, tight = (s) => s.dd1 != null && s.dd1 < 3.975; // tighter than "open" on the court sticker
   const J = S.filter((s) => s.pu && (s.type === 'three' || s.type === 'mid'));

@@ -116,7 +116,7 @@ Sim.prototype.shotInfo = function (p, closeBy) {
     var rc1 = E.RIMK * P1, rc2 = Math.max(0, E.RIMK * P - rc1); // the first man's share of the contest and the help's
     if (rc1 > 0 && n1) { x = rc1 * 0.22 * bg(n1, 'pat'); rc1 += x; add(n1, 'pat', x); }
     if (rc2 > 0 && n2) rc2 *= 1 + 0.22 * bg(n2, 'pat');
-    if (this.rv) rc1 = rimCounters(this, p, n1, rc1, add); // V2: the finisher's counters take a share of the man's contest, at any distance (ai/contest.ts)
+    if (this.rv) { rc1 = rimCounters(this, p, n1, rc1, add); if (n2) rc2 = rimCounters(this, p, n2, rc2, add); } // V2: the finisher's counters take a share of each man's contest, at any distance, so who counts as first and who as help does not change what the contact costs (ai/contest.ts)
     else if (d1 < 3.6 && n1) {
       x = rc1 * 0.1 * bg(p, 'lmx'); rc1 -= x; add(p, 'lmx', x);
       x = rc1 * 0.09 * bg(p, 'phy'); rc1 -= x; add(p, 'phy', x + 0.004 * bg(p, 'phy'));

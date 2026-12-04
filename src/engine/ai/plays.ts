@@ -133,7 +133,7 @@ Sim.prototype.runBeats = function () {
     if (o.caught >= 0 && H && H.slot === o.caught && !o.opt) { // caught it with nothing drawn next: finish if it is clearly there
       var ci = this.shotInfo(H), atRim = pd(H, hp) < 7;
       if (atRim && this.kickOut(H, ci.ev)) return;
-      if (atRim ? ci.ev >= 1.02 : (ci.ev >= 1.1 && o.beats && o.bi >= o.beats.length - 1)) { o.caught = -1; this.tag(6, H); this.ev(H.name + ' is open and ' + (atRim ? 'goes straight up.' : 'lets it fly.'), 'play'); this.shoot(H); return; }
+      if (atRim ? this.catchShot(H, ci, true) : (o.beats && o.bi >= o.beats.length - 1 && this.catchShot(H, ci, false))) { o.caught = -1; this.tag(6, H); this.ev(H.name + ' is open and ' + (atRim ? 'goes straight up.' : 'lets it fly.'), 'play'); this.shoot(H); return; }
     }
     o.caught = -1;
     if (o.opt) { if (!o.opt.t) o.opt.t = this.t; if (this.tryOptions()) return; if (this.t - o.opt.t < 0.45) return; o.opt = null; }
@@ -216,7 +216,7 @@ Sim.prototype.updOffense = function (dt) {
   if (o.beats) { this.runBeats(); return; }
   o.think -= dt; if (o.think > 0) return;
   if (o.postFeed === H.slot) { o.postFeed = -1; o.soc = -1; o.free = true; if (this.postEV(H) > -9) { this.postUp(H); return; } } // fed in the post: he goes to work
-  if (o.soc === H.slot) { o.soc = -1; o.free = true; var sc0 = this.shotInfo(H); if (sc0.type === 'rim' && this.kickOut(H, sc0.ev)) return; if (sc0.ev >= (this.rv && sc0.type === 'three' && this.sc > 4.5 && !this.need3Now() ? E.V2.SOC - (this.sc > 12 ? 0 : this.sc > 8 ? 0.06 : 0.12) - 0.5 * tendS(this, H, sc0) - this.readNoise(shotQ(H)) * 0.4 : 0.8)) { this.shoot(H); return; } } // a roller or cutter who draws the help finds the open man // V2: a shooter the kick-out found reads the closeout as the ball arrives: still open, he lets it fly; a man in his face, he attacks the closeout or swings it on (decide)
+  if (o.soc === H.slot) { o.soc = -1; o.free = true; var sc0 = this.shotInfo(H); if (sc0.type === 'rim' && this.kickOut(H, sc0.ev)) return; if (this.catchShot(H, sc0, sc0.type === 'rim')) { this.shoot(H); return; } } // a roller or cutter who draws the help finds the open man // V2: a shooter the kick-out found reads the closeout as the ball arrives: still open, he lets it fly; a man in his face, he attacks the closeout or swings it on (decide)
   if (o.pendingRead) { o.pendingRead = false; if (this.decide(true)) return; }
   if (!o.free && !o.forced && o.pi + 1 < o.plays.length) { this.loadPlay(o.pi + 1); return; }
   o.free = true; this.decide(false);
