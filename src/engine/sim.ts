@@ -129,6 +129,7 @@ Sim.prototype.startPossession = function (offTeam, po, pdn) {
   this.d.mspots = (Array.isArray(sn.keys) ? sn.keys : []).slice(0, 3).filter(function (k) { return k && (k[0] === 'screen' || k[0] === 'deny') && isFinite(k[1]) && isFinite(k[2]); }).map(function (k) { var w = h2w(offTeam, k[1], k[2]); return { k: k[0], x: w.x, y: w.y, told: 0, mem: 1 }; }); // what the readers remember of this action: where its screen comes and where the ball goes
   this.d.anySp = this.d.spots.length > 0 || this.d.mspots.length > 0;
   if (po.hunt != null && po.hunt >= 0 && po.hunt < 5 && style !== 'zone') this.o.focus = assign[po.hunt]; // go at one defender: the ball goes to whoever he is guarding
+  if (this.rv && this.d.style === 'zone') { var dz = this.d, bz = this.ball; this.defs().forEach(function (q) { var j = q.slot; if (dz.zman[j] != null || !dz.zspots[j]) return; var w = h2w(offTeam, dz.zspots[j][0], dz.zspots[j][1]); q.x = q.tx = clamp(w.x + (bz.x - w.x) * 0.3, 2, 48); q.y = q.ty = w.y + (bz.y - w.y) * 0.3; }); } // V2: a zone is already set in its shape when the ball is inbounded, not running from man spots across each other to find it
   if (this.rv) this.chainStart(po); // V2: after a defensive rebound or a steal, the trip may start in the open floor
 };
 
