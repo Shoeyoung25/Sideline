@@ -87,7 +87,7 @@ Sim.prototype.swing = function (H) {
   return best;
 };
 Sim.prototype.scan = function (H) { // a look around in the middle of a play
-  if (this.rv && H.lay && H.cutGo && this.t - H.cutGo < 1.5) return false; // V2: a cutter going to the rim in stride is not looking to move it (the finish itself can still kick it out if the help comes)
+  if (H.lay && H.cutGo && this.t - H.cutGo < 1.5) return false; // V2: a cutter going to the rim in stride is not looking to move it (the finish itself can still kick it out if the help comes)
   var o = this.o, self = this, iq = Math.min(1, iqQ(H)), dbl = this.doubled(H), base = -0.03 - 0.015 * o.passes, n3 = this.need3Now();
   var R = E.V2.READ, bar = this.shotBar() + R.M + R.K * (-0.18 * iq + (o.gen ? -0.05 : E.STICK * 2 * (1 - iq) + this.leash(iq)) - (dbl ? 0.12 : 0)), best = null, bv = bar; /* he leaves the play for a man whose shot he reads as a clear yes: clearer the less he reads (he sticks to the call), less clear when doubled */ // your drawn play gets the benefit of the doubt (the less he reads, the more he sticks to it): only a clearly better look pulls him off it
   var sw = this.swing(H); if (sw) { o.xpT = this.t; if (this.st.sw != null) this.st.sw++; return this.audible(H, sw, H.name + ' swings it to ' + sw.name + ', wide open ' + this.spotName(sw) + '.'); }
@@ -95,7 +95,7 @@ Sim.prototype.scan = function (H) { // a look around in the middle of a play
   if (best && o.late && best.T.slot === o.late.to) best = null; // that pass is already the play
   if (best) return this.audible(H, best.T, (dbl ? H.name + ' gets out of the double to ' : H.name + ' spots ') + best.T.name + ' ' + this.spotName(best.T) + '.', best.post);
   if (!o.gen && !H.driving && !n3 && H.r.oiq < 72 && !o.late) { // a poor reader forgets the play and shoots
-    var si = this.shotInfo(H); if (si.d1 >= (this.rv ? E.V2.FORGET_D1 : 2.5) && this.wantsShot(H, si, H.dribbled ? 'move' : 'catch') && this.rand() < 0.3 * (o.fr === 0 ? 0.3 : o.fr > 1 ? 1.6 : 1)) { /* V2: even a man who forgets the play does not throw it up over a hand in his face (Dec 4 2026: Shamet took ~190 contested threes this way per 3,000 trips he ran) */
+    var si = this.shotInfo(H); if (si.d1 >= E.V2.FORGET_D1 && this.wantsShot(H, si, H.dribbled ? 'move' : 'catch') && this.rand() < 0.3 * (o.fr === 0 ? 0.3 : o.fr > 1 ? 1.6 : 1)) { /* V2: even a man who forgets the play does not throw it up over a hand in his face (Dec 4 2026: Shamet took ~190 contested threes this way per 3,000 trips he ran) */
       if (o.tr && !o.tr.why && !o.tr.done) { o.tr.why = H.name + ' forgot the play and shot'; o.tr.at = o.bi + 1; }
       o.beats = null; o.opt = null; o.endSh = -1; o.free = true; this.offs().forEach(function (q) { q.driving = false; }); this.ev(H.name + ' forgets the play and lets it fly.', 'i'); this.shoot(H); return true;
     }
@@ -237,8 +237,8 @@ Sim.prototype.decide = function (onlyGood) {
   var thr = force ? -9 : this.waitNow();
   var rq = readQ(H), sq = shotQ(H), hero = clamp((72 - H.r.oiq) * 0.004, 0, 0.08); // low IQ overrates his own shot
   var si0 = this.shotInfo(H), sel = o.sel, sb = selB(sel, si0.type), must2 = this.must2Now() && si0.type === 'three';
-  if ((si0.type === 'mid' || si0.type === 'short') && H.dribbled && si0.d1 >= (this.rv && si0.type === 'short' ? this.puRoom(si0) - 0.2 : this.sc > 6 ? 3.2 : 2.6)) sb += (this.rv ? (si0.type === 'short' ? E.V2.PULLUP : -E.V2.MIDCUT) : 0) + E.PULLUP + Math.max(0, (si0.type === 'mid' ? H.r.mid : (H.r.mid + H.r.ins) / 2) - 75) * 0.006; // shot makers take the pull-up the defense gives them: the habit of real scorers, not a pure points sum
-  else if (si0.type === 'three' && H.dribbled && si0.d1 >= (this.sc > 6 ? (this.rv ? E.V2.PU3D : 3.4) : (this.rv ? E.V2.PU3D - 0.4 : 2.8))) sb += Math.max(0, H.r.three - 80) * 0.008 + 0.04 * bg(H, 'arc') + (this.rv ? E.V2.PU3 * Math.max(0, H.r.three - 76) : 0); // and the great shooters pull up from three (V2: as often as NBA handlers do, about a third of all threes)
+  if ((si0.type === 'mid' || si0.type === 'short') && H.dribbled && si0.d1 >= (si0.type === 'short' ? this.puRoom(si0) - 0.2 : this.sc > 6 ? 3.2 : 2.6)) sb += (si0.type === 'short' ? E.V2.PULLUP : -E.V2.MIDCUT) + E.PULLUP + Math.max(0, (si0.type === 'mid' ? H.r.mid : (H.r.mid + H.r.ins) / 2) - 75) * 0.006; // shot makers take the pull-up the defense gives them: the habit of real scorers, not a pure points sum
+  else if (si0.type === 'three' && H.dribbled && si0.d1 >= (this.sc > 6 ? E.V2.PU3D : E.V2.PU3D - 0.4)) sb += Math.max(0, H.r.three - 80) * 0.008 + 0.04 * bg(H, 'arc') + E.V2.PU3 * Math.max(0, H.r.three - 76); // and the great shooters pull up from three (V2: as often as NBA handlers do, about a third of all threes)
   var need3 = this.need3Now();
   if (!need3) sb += tendS(this, H, si0);
   var no = (need3 && si0.type !== 'three') || must2, best = { k: 'sh', ev: no || !force ? -5 : si0.ev + sb + hero + this.readNoise(sq) }, truth = [{ k: 'sh', v: no ? -5 : si0.ev + sb }]; /* with time on the clock the shot is his read (wantsShot), a yes or no; only a shot clock about to go off weighs it against the passes */
@@ -275,7 +275,7 @@ Sim.prototype.decide = function (onlyGood) {
 // the kick-out: a driver in the paint who drew the help finds the open shooter if that look beats his own finish
 Sim.prototype.kickOut = function (H, ev) {
   if (this.sc < 2.2 || (H.kickAt != null && this.t >= H.kickAt && this.t - H.kickAt < 0.5)) return false; H.kickAt = this.t; // one look per moment, not a fresh one every frame
-  var self = this, best = null, bv = ev + E.KICK + (this.rv && pd(H, hoop(this.offTeam)) > 5.5 ? E.V2.KICKS : 0); // V2: a driver stopped short of the rim likes his floater: the kick has to be clearly better
+  var self = this, best = null, bv = ev + E.KICK + (pd(H, hoop(this.offTeam)) > 5.5 ? E.V2.KICKS : 0); // V2: a driver stopped short of the rim likes his floater: the kick has to be clearly better
   this.offs().forEach(function (T) { if (T === H) return; var w = w2h(self.offTeam, T.x, T.y); if (Math.sqrt(w.hx * w.hx + (w.hy - 5.25) * (w.hy - 5.25)) < 21) return; var L = self.passOpt(H, T, 0, false, 0.6); self.noteLook(H, L, bv); if (L.per > 0.15 || !L.seen) return; if (L.v > bv) { bv = L.v; best = T; } }); // only the men he sees, judged as well as he reads
   if (!best) return false;
   var o = this.o; o.opt = null; o.late = null; o.beats = null; o.gen = false; o.soc = best.slot; H.driving = false; H.lay = false; this.tag(6, best);

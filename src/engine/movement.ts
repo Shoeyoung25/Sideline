@@ -12,7 +12,7 @@ Sim.prototype.move = function (dt) {
   for (var i = 0; i < 10; i++) {
     var p = this.P[i], v = (10 + p.r.spd / 99 * 6) * p.sp;
     if (p.spr) { if (!this.d || !this.d.trans && dist(p.x, p.y, p.tx, p.ty) < 5) p.spr = false; else v = Math.max(v, E.V2.SPR0 + p.r.spd / 99 * E.V2.SPRK) * (p === H ? E.V2.DRIBV : 1); } // the man dribbling it up is a step slower than the men running the lanes // V2: the sprint gear, only in the open floor (top speeds about 18 to 24 ft/s)
-    if (p.cgo && this.rv) v = Math.max(v, (E.V2.CLV0 + p.r.spd / 99 * E.V2.CLVK) * p.sp); // V2: a closeout is a sprint (about 16 to 19 ft/s), not the half-court shuffle
+    if (p.cgo) v = Math.max(v, (E.V2.CLV0 + p.r.spd / 99 * E.V2.CLVK) * p.sp); // V2: a closeout is a sprint (about 16 to 19 ft/s), not the half-court shuffle
     if (p.stun > 0) { p.stun -= dt; v *= 0.2; }
     if (p === H && hedged) v *= 0.45;
     if (p.scrUntil > t) v = 0;
@@ -68,7 +68,7 @@ Sim.prototype.updBall = function () {
     b.x = f.fx + (f.tx - f.fx) * u; b.y = f.fy + (f.ty - f.fy) * u; b.z = f.apex ? arcZ(f.z0, 10, f.apex, u) : f.type === 'shot' ? Math.sin(u * Math.PI) * 9 + u * 3 : f.type === 'pass' ? 3 + Math.sin(u * Math.PI) * Math.min(6, dist(f.fx, f.fy, f.tx, f.ty) / 7) : 1;
     if (u >= 1) {
       if (f.type === 'lost') { this.turnover(f.txt, f.by >= 0 ? this.P[f.by] : null, f.label); }
-      else if (f.type === 'pass') { b.fly = null; b.h = f.to; b.z = 0; this.P[f.to].dribbled = false; this.P[f.to].catchT = t; if (this.rv) { var Pc = this.P[f.to]; Pc.catchV = Math.sqrt((Pc.vx || 0) * (Pc.vx || 0) + (Pc.vy || 0) * (Pc.vy || 0)); Pc.over = f.over || null; Pc.overT = t; } this.P[f.to].scanAt = t + 0.3; this.o.think = Math.max(this.o.think, 0.28); }
+      else if (f.type === 'pass') { b.fly = null; b.h = f.to; b.z = 0; this.P[f.to].dribbled = false; this.P[f.to].catchT = t; { var Pc = this.P[f.to]; Pc.catchV = Math.sqrt((Pc.vx || 0) * (Pc.vx || 0) + (Pc.vy || 0) * (Pc.vy || 0)); Pc.over = f.over || null; Pc.overT = t; } this.P[f.to].scanAt = t + 0.3; this.o.think = Math.max(this.o.think, 0.28); }
       else {
         var sh = this.P[f.shooter];
         this.hot = this.hot || {};
@@ -84,13 +84,7 @@ Sim.prototype.updBall = function () {
           // where a miss comes off (SportVU, Goldsberry 2014): longer shots carom longer, but most rebounds land within 8 feet;
           // a miss from the side kicks to the weak side a little more often than not; about one in five is a long rebound, and those stay strong side
           var selfR = this, ox0, oy0, rbx, rby, rz0;
-          if (this.rv) { var ml = this.missLanding(f); ox0 = ml.fx; oy0 = ml.fy; rbx = ml.x; rby = ml.y; rz0 = ml.z0; } else { // V2 lands it off the rim it hit; V1 below
-          var hpR = hoop(this.offTeam); ox0 = f.blocked ? f.fx + (hpR.x - f.fx) * 0.25 : hpR.x; oy0 = f.blocked ? f.fy + (hpR.y - f.fy) * 0.25 : hpR.y;
-          var sDist = dist(f.fx, f.fy, hpR.x, hpR.y), side = (f.fx - hpR.x) / Math.max(1, sDist), long = !f.blocked && this.rand() < (f.pts === 3 ? 0.26 : 0.14);
-          var rrR = long ? 9 + this.rand() * 6 : f.blocked ? 3 + this.rand() * 5 : 2.5 + sDist * 0.13 + (this.rand() - 0.5) * 3.5;
-          var weak = Math.abs(side) > 0.35 && !long ? (this.rand() < 0.56 ? -1 : 1) : 1, bias = side * weak * (long ? 0.8 : 0.55);
-          var angR = Math.PI / 2 + (Math.asin(clamp(bias, -0.95, 0.95)) * -1) + (this.rand() - 0.5) * 1.6; // 90 degrees is straight out from the rim, toward the court
-          rbx = clamp(ox0 + Math.cos(angR) * rrR, 2, 48); rby = clamp(oy0 + Math.max(0.6, Math.sin(angR)) * rrR * (this.offTeam === 0 ? -1 : 1) * (f.blocked && this.rand() < 0.3 ? -1 : 1), 1.5, 92.5); rz0 = f.blocked ? 7 : 10; }
+          var ml = this.missLanding(f); ox0 = ml.fx; oy0 = ml.fy; rbx = ml.x; rby = ml.y; rz0 = ml.z0; // where it comes off the rim it hit (physics/flight.ts)
           b.fly = null; b.reb = { at: t + 0.72, t0: t, fx: ox0, fy: oy0, x: rbx, y: rby, z0: rz0 }; b.z = b.reb.z0;
           this.P.forEach(function (q) { var isOff = q.team === selfR.offTeam, inIt = isOff ? selfR.o.crash[q.slot] : !selfR.d.leak[q.slot] && !(selfR.d.rbHome && selfR.d.rbHome[q.slot]); if (inIt) { q.tx = q.tx + (rbx - q.tx) * 0.7; q.ty = q.ty + (rby - q.ty) * 0.7; q.sp = 1; } });
         }

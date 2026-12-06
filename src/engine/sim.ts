@@ -23,12 +23,18 @@ export function Sim(teams, seed, rv) {
     var src = teams[tm][s];
     this.P.push({ team: tm, slot: s, i: tm * 5 + s, name: src.tag || src.last || src.name, r: src.r,
       x: 25, y: 47, tx: 25, ty: 47, sp: 0.6, stun: 0, scrUntil: 0, scrPending: false, imm: {},
-      driving: false, post: false, dribbled: false, mode: null, modeUntil: 0, vx: 0, vy: 0, drvEnd: 0 });
+      driving: false, post: false, dribbled: false, mode: null, modeUntil: 0, vx: 0, vy: 0, drvEnd: 0,
+      lay: undefined, trailUntil: undefined, reactUntil: undefined, stripAt: undefined, path: undefined, cvx: undefined, cvy: undefined, ox: undefined, oy: undefined, spr: undefined, cgo: undefined, catchT: undefined, catchV: undefined, over: undefined, overT: undefined, scanAt: undefined, stripBy: undefined, floatTried: undefined, gapNext: undefined, stkT: undefined, rdT: undefined, rdC: undefined, rdE: undefined, cutUntil: undefined, cutNext: undefined, cheat: undefined, cutAt: undefined, csAt: undefined, kickAt: undefined, cutGo: undefined, offScrT: undefined, iceT: undefined }); // every field play gives him later, declared here (see SHAPES below)
   }
   this.ball = { h: -1, x: 25, y: 47, z: 0, fly: null, reb: null };
   this.o = null; this.d = null;
   this.box = []; for (var bi = 0; bi < 10; bi++) this.box.push([0, 0, 0, 0, 0, 0, 0, 0]); // pts, reb, ast, fgm, fga, stl, to, blk
   this.st = { reads: [], shots: [], fts: 0, ftm: 0, trips: 0, and1: 0, oreb: 0, dreb: 0, to: 0, poss: 0, xp: 0, sw: 0 }; // league-style counters for the balance tests
+  // SHAPES: every field the engine ever sets on a sim, a player, or the trip's offense and defense state is declared when the object
+  // is made (undefined reads exactly like missing; nothing asks `in` or lists their keys). Objects built alike share one V8 hidden
+  // class, so a field read is one load; fields added later in whatever order a trip reached them left dozens of shapes and every
+  // read went through a slow lookup, about 40% of a trip's time (Dec 6 2026). A field missing here still works, only slower.
+  this.hot = undefined; this.clutch = undefined; this.lastOwn = undefined; this.chain = undefined; this.use = undefined; this.whistle = undefined; this.orebT = undefined; this.aceOf = undefined; this.wasInbound = undefined; this.runout = undefined; this.trace = undefined; this.ftSeq = undefined; this.ftShot = undefined; this.lateOreb = undefined; this.startKind = undefined; this.tags = undefined; this.cbG = undefined; this.cbC = undefined; this.cOpen = undefined; this.cType = undefined; this.cSi = undefined; this.cTag = undefined; this.gath = undefined; this.relNow = undefined; this.relG0 = undefined; this.relDL = undefined; this.lastShot = undefined; this.astBy = undefined; this.shots = undefined; this.leaker = undefined; this.endPos = undefined; this.doneLabel = undefined; this.nScr = undefined;
 }
 Sim.prototype.op = function (s) { return this.P[this.offTeam * 5 + s]; };
 Sim.prototype.dp = function (s) { return this.P[this.defTeam * 5 + s]; };
@@ -80,8 +86,7 @@ Sim.prototype.startPossession = function (offTeam, po, pdn) {
   for (i = 0; i < 5; i++) { if (i === hd) continue; var sc0 = Math.abs(setup[i][0] - side * 25) + Math.abs(setup[i][1] - 28) * 0.6; if (sc0 < ib) { ib = sc0; inb = i; } }
   offs.forEach(function (q) { var sp = q.slot === inb ? [side * 25, 28] : setup[q.slot], w = h2w(offTeam, sp[0], sp[1]); q.x = q.tx = w.x; q.y = q.ty = w.y; q.cvx = q.cvy = 0; });
   var amap = (pdn.match && pdn.match.length === 5 ? pdn.match : [0, 1, 2, 3, 4]);
-  this.defs().forEach(function (q) { var O = self.op(amap[q.slot] != null ? amap[q.slot] : q.slot) || self.op(q.slot), u = unit(O.x, O.y, hpI.x, hpI.y), gap = O.slot === inb ? 4.5 : 3.5; q.x = q.tx = clamp(O.x + u.x * gap, 2, 48); q.y = q.ty = O.y + u.y * gap; q.cvx = q.cvy = 0;
-    if (false && O.slot === inb) { var wI = h2w(offTeam, setup[inb][0], setup[inb][1]), uI = unit(wI.x, wI.y, hpI.x, hpI.y); q.x = q.tx = clamp(wI.x + uI.x * 3.5, 2, 48); q.y = q.ty = wI.y + uI.y * 3.5; } }); // V2: the inbounder's man waits goal side of the spot he will walk to, so he is not left above him (and in the line of the pass back)
+  this.defs().forEach(function (q) { var O = self.op(amap[q.slot] != null ? amap[q.slot] : q.slot) || self.op(q.slot), u = unit(O.x, O.y, hpI.x, hpI.y), gap = O.slot === inb ? 4.5 : 3.5; q.x = q.tx = clamp(O.x + u.x * gap, 2, 48); q.y = q.ty = O.y + u.y * gap; q.cvx = q.cvy = 0; });
   var ro = this.runout && this.runout.team === offTeam ? this.runout.lvl : 0; this.runout = null;
   if (ro) { this.defs().forEach(function (q) { q.stun = 0.35 + 0.3 * ro; }); this.ev('They get out and run off the rebound: the defense is ' + (ro > 1 ? 'scrambling' : 'a step slow') + ' to get set.', 'play'); }
   this.ball.h = this.op(inb).i; this.ball.x = this.op(inb).x; this.ball.y = this.op(inb).y; this.ball.z = 0; this.inbound = false; this.wasInbound = false;
@@ -92,7 +97,8 @@ Sim.prototype.startPossession = function (offTeam, po, pdn) {
   this.o = { jumped: po.jumped || '', fooled: !!po.fooled, tr: null, fresh: !!po.fresh && !po.jumped, sel: po.sel || 'bal', pace: po.pace || 'normal', need3: !!po.need3, must: po.must === 2 || po.must === 3 ? po.must : 0, read: Math.max(0, Math.min(2, po.read | 0)), crash: crash, nCrash: nCrash, inb: inb, inbPassed: false, safe: false, style: po.style || 'motion', tempo: 'set', focus: po.focus == null ? null : po.focus, after: po.after || 'crash',
     plays: plays, pi: -1, beats: null, bi: 0, bt: 0, minT: 0.3, phase: 'adv', think: 0, handler: hd, setup: setup, t0: this.t, arrT: null,
     free: false, gen: false, forced: false, crossed: true, nextTC: this.t + 0.15, fb: -1, drives: 0, passes: 0, lastBallScreen: -9,
-    pendingRead: false, liveQ: null, reset: null, lastStyle: -1, fails: 0, ho: null, opt: null, soc: -1, defer: null, endSh: -1, movers: [] };
+    pendingRead: false, liveQ: null, reset: null, lastStyle: -1, fails: 0, ho: null, opt: null, soc: -1, defer: null, endSh: -1, movers: [],
+    fr: undefined, mem: undefined, seenD: undefined, inbT1: undefined, watchAt: undefined, wH: undefined, openT: undefined, late: undefined, caught: undefined, told: undefined, trT: undefined, obAt: undefined, liveAt: undefined, look: undefined, puAt: undefined, whyN: undefined, audT: undefined, audTo: undefined, postFeed: undefined, fdK: undefined, xpT: undefined, why: undefined, lastPass: undefined }; // (SHAPES, in the constructor)
   this.sc = E.CLOCK - E.WALK + (this.o.pace === 'quick' ? 1.5 : this.o.pace === 'patient' ? -1 : 0); // a 24 second clock: the ball came up the floor first, so the half court starts with about 19 on it once the inbound and the walk into the set (about 1.5 s) have run (sooner when they push it)
   if (this.wasInbound) this.o.nextTC = this.t + 2.5;
   var style = pdn.style || 'man';
@@ -105,7 +111,8 @@ Sim.prototype.startPossession = function (offTeam, po, pdn) {
   var zs = {}; defs.forEach(function (q, k) { zs[q.slot] = k; });
   this.d = { style: style, shown: style, assign: assign, cover: style === 'switch' ? 'switch' : (pdn.cover || 'drop'), press: pdn.press || 'normal', pp: pdn.pp || {},
     help: pdn.help || 'help', after: pdn.after || 'box', rule: pdn.rule || null, dbl: null, dblBy: -1, watch: {}, mv: {}, contest: {}, gamble: {},
-    deny: {}, sit: {}, ppRule: {}, ruleSwitch: false, zs: zs, rules: (Array.isArray(pdn.rules) ? pdn.rules : pdn.rule ? [pdn.rule] : []).slice(0, 4), roles: pdn.roles || {}, dblOn: pdn.dbl == null ? -1 : pdn.dbl, leak: {}, nLeak: 0 };
+    deny: {}, sit: {}, ppRule: {}, ruleSwitch: false, zs: zs, rules: (Array.isArray(pdn.rules) ? pdn.rules : pdn.rule ? [pdn.rule] : []).slice(0, 4), roles: pdn.roles || {}, dblOn: pdn.dbl == null ? -1 : pdn.dbl, leak: {}, nLeak: 0,
+    noThree: undefined, assign0: undefined, alts: undefined, zdef: undefined, zspots: undefined, zr: undefined, zman: undefined, zmanOf: undefined, anchor: undefined, zPrev: undefined, spots: undefined, heed: undefined, fr: undefined, knows: undefined, toldK: undefined, fam: undefined, mspots: undefined, anySp: undefined, ruleDbl: undefined, abT: undefined, abL: undefined, lastHelp: undefined, rbHome: undefined, covSaid: undefined, stayT: undefined, swOn: undefined, zlow: undefined, zn: undefined }; // (SHAPES, in the constructor)
   this.d.noThree = !!pdn.noThree; this.ftSeq = null; this.ftShot = null; this.lateOreb = false;
   var dd0 = this.d; (Array.isArray(pdn.leak) ? pdn.leak : pdn.after === 'leak' ? [defs[0].slot] : []).slice(0, 2).forEach(function (sl) { if (sl >= 0 && sl < 5 && !dd0.leak[sl]) { dd0.leak[sl] = true; dd0.nLeak++; } });
   if (style !== pdn.style) this.d.shown = style;
@@ -129,8 +136,8 @@ Sim.prototype.startPossession = function (offTeam, po, pdn) {
   this.d.mspots = (Array.isArray(sn.keys) ? sn.keys : []).slice(0, 3).filter(function (k) { return k && (k[0] === 'screen' || k[0] === 'deny') && isFinite(k[1]) && isFinite(k[2]); }).map(function (k) { var w = h2w(offTeam, k[1], k[2]); return { k: k[0], x: w.x, y: w.y, told: 0, mem: 1 }; }); // what the readers remember of this action: where its screen comes and where the ball goes
   this.d.anySp = this.d.spots.length > 0 || this.d.mspots.length > 0;
   if (po.hunt != null && po.hunt >= 0 && po.hunt < 5 && style !== 'zone') this.o.focus = assign[po.hunt]; // go at one defender: the ball goes to whoever he is guarding
-  if (this.rv && this.d.style === 'zone') { var dz = this.d, bz = this.ball; this.defs().forEach(function (q) { var j = q.slot; if (dz.zman[j] != null || !dz.zspots[j]) return; var w = h2w(offTeam, dz.zspots[j][0], dz.zspots[j][1]); q.x = q.tx = clamp(w.x + (bz.x - w.x) * 0.3, 2, 48); q.y = q.ty = w.y + (bz.y - w.y) * 0.3; }); } // V2: a zone is already set in its shape when the ball is inbounded, not running from man spots across each other to find it
-  if (this.rv) this.chainStart(po); // V2: after a defensive rebound or a steal, the trip may start in the open floor
+  if (this.d.style === 'zone') { var dz = this.d, bz = this.ball; this.defs().forEach(function (q) { var j = q.slot; if (dz.zman[j] != null || !dz.zspots[j]) return; var w = h2w(offTeam, dz.zspots[j][0], dz.zspots[j][1]); q.x = q.tx = clamp(w.x + (bz.x - w.x) * 0.3, 2, 48); q.y = q.ty = w.y + (bz.y - w.y) * 0.3; }); } // V2: a zone is already set in its shape when the ball is inbounded, not running from man spots across each other to find it
+  this.chainStart(po); // V2: after a defensive rebound or a steal, the trip may start in the open floor
 };
 
 Sim.prototype.guardOf = function (p) {

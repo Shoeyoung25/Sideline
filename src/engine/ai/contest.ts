@@ -37,11 +37,11 @@ export function jumperCost(sim, p, defs, prK, Pd, type, add) {
   var sks = p.dribbled ? clamp((skr * 0.6 + r.hnd * 0.4 - 78) / 50, 0, 0.35) : clamp((skr - 80) / 80, 0, 0.15), ded = bg(p, 'ded'), aced = sim.aceOf === p.i;
   // one man's contest at pressure P: the hand (less the shooter's skill), less his counters, plus the man's own badges. Counters on one
   // contest stack the way badges do (the best in full, the next for half, the next a quarter).
-  function price(P, q) {
+  function price(P, q) { // (plain numbers, no lists: this runs ten times for every look at a shot)
     var f = clamp((E.SKFADE - P) / 0.35, 0, 1), h = handCost(P, type) * (1 - f * sks);
-    var off = [['ded', p, 0.14 * f * ded], ['mini', p, q.r.hgt - r.hgt >= 3 ? B.mini * bg(p, 'mini') : 0], ['mis', p, Math.abs(q.r.size - r.size) >= 0.8 ? B.mis * bg(p, 'mis') : 0]];
-    var dfn = [['cha', q, 0.25 * bg(q, 'cha')], ['ace', q, aced ? B.ace * bg(q, 'ace') : 0]], So = stack(off), Sd = stack(dfn);
-    return { c: h * (1 - So) * (1 + Sd), h: h, off: off, dfn: dfn, So: So, Sd: Sd };
+    var oDed = 0.14 * f * ded, oMini = q.r.hgt - r.hgt >= 3 ? B.mini * bg(p, 'mini') : 0, oMis = Math.abs(q.r.size - r.size) >= 0.8 ? B.mis * bg(p, 'mis') : 0;
+    var dCha = 0.25 * bg(q, 'cha'), dAce = aced ? B.ace * bg(q, 'ace') : 0, So = stack3(oDed, oMini, oMis), Sd = stack2(dCha, dAce);
+    return { c: h * (1 - So) * (1 + Sd), h: h, q: q, oDed: oDed, oMini: oMini, oMis: oMis, dCha: dCha, dAce: dAce, So: So, Sd: Sd };
   }
   var best = null, gen = null, k, x;
   for (k = 0; k < 5; k++) {
@@ -51,12 +51,19 @@ export function jumperCost(sim, p, defs, prK, Pd, type, add) {
   var w = best && (!gen || best.c >= gen.c) ? best : gen, hand = w ? w.c : 0, c = Math.max(-E.V2.OPEN0, hand);
   if (w && hand > -E.V2.OPEN0) { // which badges mattered, for the game to show (priced here, so the shot's own badge pile leaves them out)
     var so = w.h * w.So * (1 + w.Sd), sd = w.h * (1 - w.So) * w.Sd, to = 0, td = 0;
-    w.off.forEach(function (e) { to += e[2]; }); w.dfn.forEach(function (e) { td += e[2]; });
-    w.off.forEach(function (e) { if (e[2] > 0) add(e[1], e[0], so * e[2] / to, true); }); w.dfn.forEach(function (e) { if (e[2] > 0) add(e[1], e[0], sd * e[2] / td, true); });
+    var woff = [['ded', p, w.oDed], ['mini', p, w.oMini], ['mis', p, w.oMis]], wdfn = [['cha', w.q, w.dCha], ['ace', w.q, w.dAce]];
+    woff.forEach(function (e) { to += e[2]; }); wdfn.forEach(function (e) { td += e[2]; });
+    woff.forEach(function (e) { if (e[2] > 0) add(e[1], e[0], so * e[2] / to, true); }); wdfn.forEach(function (e) { if (e[2] > 0) add(e[1], e[0], sd * e[2] / td, true); });
   }
   return { c: c, hand: hand };
 }
-function stack(L) { var v = L.map(function (e) { return e[2]; }).sort(function (a, b) { return b - a; }), s = 0, w = 1; for (var i = 0; i < v.length; i++) { s += v[i] * w; w *= 0.5; } return Math.min(0.9, s); }
+// Bonuses on one contest stack like badges: the biggest in full, the next for half, the next a quarter, at most 0.9 in all.
+// (Sorted by hand and summed in the same order as a sorted list would be, so the numbers are the same to the last bit.)
+function stack2(a, b) { return Math.min(0.9, b > a ? 0 + b + a * 0.5 : 0 + a + b * 0.5); }
+function stack3(a, b, c) {
+  var t; if (b > a) { t = a; a = b; b = t; } if (c > b) { t = b; b = c; c = t; if (b > a) { t = a; a = b; b = t; } }
+  return Math.min(0.9, 0 + a + b * 0.5 + c * 0.25);
+}
 // A jumper's free throws come with the hand: none on a look that costs no more than an open one, the zone's full rate F (FOUL_MID,
 // FOUL_THREE, FOUL_SHORT) from a tight one (pressure FT_P, about 2.5 ft). The rate never climbs faster than the contest takes points
 // away, so the contact a closer man brings never makes the try worth more than it was (a floater, hurt least by a hand, ramps slowest).

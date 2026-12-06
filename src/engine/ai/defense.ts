@@ -137,22 +137,15 @@ Sim.prototype.updDefense = function (dt) {
   if (zone) {
     var zw = {}; [0, 1, 2, 3, 4].forEach(function (jj) { zw[jj] = h2w(off, d.zspots[jj][0], d.zspots[jj][1]); });
     var free = [0, 1, 2, 3, 4].filter(function (jj) { return jj !== d.anchor && d.zman[jj] == null && self.dp(jj).stun <= 0; });
-    var zH = H || (this.rv && this.ball.fly && this.ball.fly.type === 'pass' ? this.P[this.ball.fly.to] : null); /* V2: a zone closes out on the flight of the pass: the man it is thrown to is the ball already */
+    var zH = H || (this.ball.fly && this.ball.fly.type === 'pass' ? this.P[this.ball.fly.to] : null); /* V2: a zone closes out on the flight of the pass: the man it is thrown to is the ball already */
     var atk = this.offs().filter(function (q) { return pd(q, hp) > 9 && pd(q, hp) < 34 && !d.zmanOf[q.slot]; }).sort(function (a, b) { return (a === zH ? -1 : dist(a.x, a.y, bx, by)) - (b === zH ? -1 : dist(b.x, b.y, bx, by)); });
-    if (this.rv) { /* V2: one matching step. Every free zone man and every attacker in reach are paired at once, for the least total
+    { /* V2: one matching step. Every free zone man and every attacker in reach are paired at once, for the least total
       ground to cover (the ball counts double, so it is always picked up first), and changing a pairing costs E.V2.ZSW feet: a zone
       man keeps the attacker he has until another pairing is clearly better, instead of everyone swapping men after each pass */
       var zp0 = d.zPrev || {}, zc = function (k, q) { var D0 = self.dp(free[k]); if (dist(zw[free[k]].x, zw[free[k]].y, q.x, q.y) > d.zr[free[k]]) return null; return pd(D0, q) * (q === zH ? 2 : 1) + (zp0[free[k]] === q.slot ? 0 : E.V2.ZSW); };
       var mt = matchUp(atk, free.length, zc, function (q) { return q === zH ? 400 : 200; }); d.zPrev = {};
       atk.forEach(function (q, ai) { var k = mt[ai]; if (k < 0) return; var jj2 = free[k]; d.zPrev[jj2] = q.slot; if (q === zH) zBall = jj2; else zMan[jj2] = q; });
-    } else
-    atk.forEach(function (q) {
-      if (!free.length) return;
-      var bi2 = 0, bd2 = 1e9; free.forEach(function (jj, k2) { var dd2 = pd(self.dp(jj), q) + (dist(zw[jj].x, zw[jj].y, q.x, q.y) > d.zr[jj] ? 1000 : 0); if (dd2 < bd2) { bd2 = dd2; bi2 = k2; } });
-      if (bd2 >= 1000) return; // nobody's zone reaches him: he is left alone
-      var jj2 = free.splice(bi2, 1)[0];
-      if (q === zH) zBall = jj2; else zMan[jj2] = q;
-    });
+    }
   }
   // a pointed spot nobody's man is in yet: the nearest off-ball defender who took the pointer in shades toward it (help camped in the
   // dunker spot, a man sitting in the lane a pass must cross). His own man gets a little more room: that is the price of a pointer
@@ -183,22 +176,22 @@ Sim.prototype.updDefense = function (dt) {
     } else {
       var M = this.op(d.assign[j]), pr = d.ppRule[M.slot] || d.pp[M.slot] || d.press;
       if (d.contest[j] > t) pr = 'contest';
-      var Mv = M; if (false && M !== H && M.slot === o.inb && !o.inbDone && o.setup && o.setup[M.slot]) { var sw = h2w(off, o.setup[M.slot][0], o.setup[M.slot][1]); if (pd(M, sw) > 1.5) Mv = sw; else if (o.inbPassed) o.inbDone = true; } // V2: the inbounder walks to his spot after the inbound: his man waits goal side of the spot, not above him on the way
+      var Mv = M;
       u = unit(hp.x, hp.y, Mv.x, Mv.y); var dm = u.l;
       var spP = d.lock && d.lock[j] > t && !pressing ? 'lock' : d.anySp && !pressing ? (this.spotFor(D, M.tx, M.ty, 'deny', 7) || this.spotFor(D, M.x, M.y, 'deny', 7) ? 'deny' : this.spotFor(D, M.tx, M.ty, 'steal', 7) ? 'steal' : null) : null; // a pointer he took in: his man is in (or headed for) that spot
       if (H === M) {
         var dOn = pr === 'sag' ? 4.3 : pr === 'tight' || spP === 'deny' || spP === 'lock' ? 1.9 : pr === 'contest' ? 1.4 : 3.2 + clamp((76 - M.r.three) / 16, -0.5, 1.1);
-        if (this.rv && !M.dribbled && pr !== 'tight' && pr !== 'contest' && !spP && t - (M.catchT || -9) < 1.1 && t - (M.offScrT || -9) > 2) dOn += E.V2.CLGAP; // V2: a closeout on a catch arrives under control, a long arm away, so a shot fake does not send him flying (a man chasing a shooter off a screen stays on his hip instead)
-        r = dm - dOn; if (!pressing) r = Math.min(r, this.rv ? Math.max(26.5, rangeOf(M)) : 26.5); r = Math.max(r, 1.5); /* V2: a deep shooter (Curry, Brunson) is picked up out to his range, so a deep pull-up is not a free look */
+        if (!M.dribbled && pr !== 'tight' && pr !== 'contest' && !spP && t - (M.catchT || -9) < 1.1 && t - (M.offScrT || -9) > 2) dOn += E.V2.CLGAP; // V2: a closeout on a catch arrives under control, a long arm away, so a shot fake does not send him flying (a man chasing a shooter off a screen stays on his hip instead)
+        r = dm - dOn; if (!pressing) r = Math.min(r, Math.max(26.5, rangeOf(M))); r = Math.max(r, 1.5); /* V2: a deep shooter (Curry, Brunson) is picked up out to his range, so a deep pull-up is not a free look */
         tx = hp.x + u.x * r; ty = hp.y + u.y * r;
       } else {
         var dOff = pr === 'sag' ? 3.6 : pr === 'tight' ? 2.2 : pr === 'contest' ? 1.6 : 3.4 + clamp((78 - M.r.three) / 14, -0.8, 1.4);
-        r = Math.max(1.5, Math.min(dm - dOff, pressing ? 999 : this.rv ? Math.max(25, rangeOf(M)) : 25)); /* V2: off the ball too, a man is guarded out to his range */
+        r = Math.max(1.5, Math.min(dm - dOff, pressing ? 999 : Math.max(25, rangeOf(M)))); /* V2: off the ball too, a man is guarded out to his range */
         var bxp = hp.x + u.x * r, byp = hp.y + u.y * r;
-        var pT = this.rv && this.ball.fly && this.ball.fly.type === 'pass' && this.ball.fly.to === M.i; // V2: the ball is in the air to his man
+        var pT = this.ball.fly && this.ball.fly.type === 'pass' && this.ball.fly.to === M.i; // V2: the ball is in the air to his man
         var mb = dist(M.x, M.y, bx, by), hf = (d.roles[j] === 'home' ? 0.04 : d.roles[j] === 'help' ? 0.55 : d.help === 'help' ? 0.62 : 0.1) * clamp(mb / 22, 0.2, 1.3) * (pr === 'tight' || pr === 'contest' ? 0.5 : 1) * clamp(1.75 - M.r.three / 66, 0.3, 1.1);
-        var inb = this.rv && !pressing && M.slot === o.handler && (!o.inbPassed || t < (o.inbT1 || 0)); // V2: the half-court inbound cannot be stolen, so nobody stands in its line: his man takes him goal side
-        if (this.rv && hf > 0 && E.V2.CORNER_H) { var hc = w2h(off, M.x, M.y), cz = clamp((Math.abs(hc.hx) - 17) / 3, 0, 1) * clamp((17 - hc.hy) / 3, 0, 1); hf *= 1 - E.V2.CORNER_H * cz * clamp((M.r.three - 60) / 25, 0, 1); } /* V2: the corner three is the shortest three and the one the help leaves open: the man guarding a corner shooter helps less, the better the shooter (no help off a 85+ corner shooter beyond 1 - CORNER_H) */
+        var inb = !pressing && M.slot === o.handler && (!o.inbPassed || t < (o.inbT1 || 0)); // V2: the half-court inbound cannot be stolen, so nobody stands in its line: his man takes him goal side
+        if (hf > 0 && E.V2.CORNER_H) { var hc = w2h(off, M.x, M.y), cz = clamp((Math.abs(hc.hx) - 17) / 3, 0, 1) * clamp((17 - hc.hy) / 3, 0, 1); hf *= 1 - E.V2.CORNER_H * cz * clamp((M.r.three - 60) / 25, 0, 1); } /* V2: the corner three is the shortest three and the one the help leaves open: the man guarding a corner shooter helps less, the better the shooter (no help off a 85+ corner shooter beyond 1 - CORNER_H) */
         if (pressing || d.deny[M.slot] || spP || inb) hf = 0;
         var ub = unit(hp.x, hp.y, bx, by), hx = hp.x + ub.x * 6, hy = hp.y + ub.y * 6;
         tx = bxp + (hx - bxp) * hf; ty = byp + (hy - byp) * hf;
@@ -211,7 +204,7 @@ Sim.prototype.updDefense = function (dt) {
       }
     }
     var tau = 0.12 + (99 - D.r.diq) / 99 * 0.3;
-    if (this.rv) { D.cgo = false; var Bm = H || (this.ball.fly && this.ball.fly.type === 'pass' ? this.P[this.ball.fly.to] : null); /* V2 closeout: the man he has (or the zone spot he owns) has the ball or is about to catch it out on the floor. He reads it sooner and sprints, then chops his feet (move) */
+    { D.cgo = false; var Bm = H || (this.ball.fly && this.ball.fly.type === 'pass' ? this.P[this.ball.fly.to] : null); /* V2 closeout: the man he has (or the zone spot he owns) has the ball or is about to catch it out on the floor. He reads it sooner and sprints, then chops his feet (move) */
       if (Bm && pd(Bm, hp) > 15 && !Bm.driving && !(D.trailUntil > t) && !(D.mode && D.modeUntil > t) && D !== helper && j !== d.dblBy && (zone ? zBall === j : E.V2.CLMAN && this.op(d.assign[j]) === Bm) && dist(D.x, D.y, tx, ty) > 4) { tau *= E.V2.CLTAU; D.cgo = true; } }
     var k = 1 - Math.exp(-dt / tau);
     D.tx += (clamp(tx, 1, 49) - D.tx) * k; D.ty += (clamp(ty, 1, 93) - D.ty) * k; D.sp = 0.97;
@@ -225,8 +218,8 @@ export var SCREEN_COVER = {
   drop: { stun: 0.3, big: 'drop', bigT: 2.4 },
   hedge: { stun: 0.25, big: 'hedge', bigT: 0.9 },
   trap: { stun: 0.2, dbl: 2.6 },
-  ice: { v2: true, stun: function () { return E.V2.ICE_STUN; }, ice: 1.5, big: 'drop', bigT: 1.8 }, // the ball's man sits on the screen side and pushes him to the sideline, the big drops to meet him there: no middle pick and roll, the sideline drive and the skip are open
-  level: { v2: true, stun: 0.22, big: 'hedge', bigT: 0.55 }, // the big steps up level with the screen, shows his body, and is back to the roller sooner than a hedge
+  ice: { stun: function () { return E.V2.ICE_STUN; }, ice: 1.5, big: 'drop', bigT: 1.8 }, // the ball's man sits on the screen side and pushes him to the sideline, the big drops to meet him there: no middle pick and roll, the sideline drive and the skip are open
+  level: { stun: 0.22, big: 'hedge', bigT: 0.55 }, // the big steps up level with the screen, shows his body, and is back to the roller sooner than a hedge
   stay: { stun: 0.15, trail: 0.35, big: 'stay', bigT: 2.2, stayT: 2.5 }, // nobody leaves his man: the ball's man fights over the top alone and chases, the screener's man stays attached to the screener
   fight: { stun: 0.28 }
 };
@@ -237,21 +230,21 @@ Sim.prototype.applyScreen = function (D, S, U, H, zone) {
   D.imm[S.slot] = t + 2.8;
   if (zone) { D.stun = Math.max(D.stun, 0.3); return; }
   var D2 = this.guardOf(S), onBall = H === U;
-  if (onBall) { o.lastBallScreen = t; U.dribbled = true; } else if (this.rv) U.offScrT = t; // V2: he came off an off-ball screen (the defense knows where that shot comes from) // he comes off a ball screen on the bounce: a shot now is a pull-up
+  if (onBall) { o.lastBallScreen = t; U.dribbled = true; } else U.offScrT = t; // V2: he came off an off-ball screen (the defense knows where that shot comes from) // he comes off a ball screen on the bounce: a shot now is a pull-up
   var rs = !!d.rule && d.rule.a === 'switch' && (d.rule.wo == null || d.rule.wo === U.slot) && (d.rule.w !== 'drive' && d.rule.w !== 'post');
   var cov = onBall ? (rs ? 'switch' : d.cover) : (d.style === 'switch' || rs ? 'switch' : 'fight');
   if (cov === 'switch' && D2 && D2 !== D) { var a = d.assign[D.slot]; d.assign[D.slot] = d.assign[D2.slot]; d.assign[D2.slot] = a; D.tx = S.x; D.ty = S.y; D2.tx = U.x; D2.ty = U.y; if (!onBall) { d.swOn = d.swOn || {}; d.swOn[U.slot] = t + 3; } this.tag(2, D2); D2.imm[S.slot] = t + 2.8; this.nScr = (this.nScr || 0) + 1; return; }
   this.nScr = (this.nScr || 0) + 1; this.tag(cov === 'trap' ? 8 : 1, D);
   if (onBall && !this.whistle && this.rand() < E.MOVSCR * clamp(1 + (72 - S.r.oiq) / 30 + (S.r.str - 78) / 60 + (D.r.diq - 75) / 60, 0.3, 2.5)) this.whistle = { at: t + 0.2, k: 'mscr', p: S.i, by: D.i, label: 'Moving screen', txt: S.name + ' is still moving when ' + D.name + ' runs into the screen. Offensive foul, moving screen.' }; // a screener who leans or slides into the man: the whistle a sharp defender sells
-  if (!onBall) D.stun = Math.max(D.stun, clamp(0.15 + (S.r.str - D.r.str) / 150, 0.08, 0.42) * (this.rv ? E.V2.OFFSCR : 1)); // V2: a chaser trails tight over an off-ball screen (NBA off-screen plays about 0.97 a play)
-  else { var cv = SCREEN_COVER[cov]; if (!cv || (cv.v2 && !this.rv)) cv = SCREEN_COVER.fight; /* the coverage's rule, from the table above */
+  if (!onBall) D.stun = Math.max(D.stun, clamp(0.15 + (S.r.str - D.r.str) / 150, 0.08, 0.42) * E.V2.OFFSCR); // V2: a chaser trails tight over an off-ball screen (NBA off-screen plays about 0.97 a play)
+  else { var cv = SCREEN_COVER[cov]; if (!cv) cv = SCREEN_COVER.fight; /* the coverage's rule, from the table above */
     D.stun = Math.max(D.stun, typeof cv.stun === 'function' ? cv.stun() : cv.stun);
     if (cv.ice) D.iceT = t + cv.ice;
     if (cv.trail) D.trailUntil = Math.max(D.trailUntil, t + cv.trail);
     if (cv.dbl) { d.dbl = { o: U.slot, until: t + cv.dbl }; d.dblBy = D2 ? D2.slot : -1; }
     if (cv.big && D2) { D2.mode = cv.big; D2.modeUntil = t + cv.bigT; }
     if (cv.stayT) d.stayT = t + cv.stayT; }
-  if (onBall && D2 && !d.covSaid && (cov === 'drop' || cov === 'hedge' || cov === 'trap' || cov === 'stay' || (this.rv && (cov === 'ice' || cov === 'level')))) { d.covSaid = true; this.ev(cov === 'ice' ? D.name + ' ices the screen: he sends ' + U.name + ' to the sideline, where ' + D2.name + ' is waiting.' : cov === 'level' ? D2.name + ' steps up to the level of the screen, then gets back to ' + S.name + '.' : cov === 'drop' ? D2.name + ' drops back to protect the rim. ' + U.name + ' has room to pull up.' : cov === 'hedge' ? D2.name + ' hedges out on ' + U.name + ' to slow him down, then has to get back to ' + S.name + '.' : cov === 'stay' ? D2.name + ' stays home with ' + S.name + '. ' + D.name + ' has to fight over the screen on his own.' : D2.name + ' and ' + D.name + ' trap ' + U.name + '. Someone behind them is open for a moment.', 'i'); } // say the coverage once a trip, the way a broadcaster would
+  if (onBall && D2 && !d.covSaid && (cov === 'drop' || cov === 'hedge' || cov === 'trap' || cov === 'stay' || cov === 'ice' || cov === 'level')) { d.covSaid = true; this.ev(cov === 'ice' ? D.name + ' ices the screen: he sends ' + U.name + ' to the sideline, where ' + D2.name + ' is waiting.' : cov === 'level' ? D2.name + ' steps up to the level of the screen, then gets back to ' + S.name + '.' : cov === 'drop' ? D2.name + ' drops back to protect the rim. ' + U.name + ' has room to pull up.' : cov === 'hedge' ? D2.name + ' hedges out on ' + U.name + ' to slow him down, then has to get back to ' + S.name + '.' : cov === 'stay' ? D2.name + ' stays home with ' + S.name + '. ' + D.name + ' has to fight over the screen on his own.' : D2.name + ' and ' + D.name + ' trap ' + U.name + '. Someone behind them is open for a moment.', 'i'); } // say the coverage once a trip, the way a broadcaster would
   var fq = this.famQ(D, 'scr'); if (fq && this.rand2() < E.FAM * 2.4 * fq) { D.stun *= 0.5; if (onBall) D.overT = t + 1.6; else (d.lock = d.lock || {})[D.slot] = t + 2.2; if (!d.famSaid) { d.famSaid = true; this.ev(D.name + ' has seen screen after screen tonight and gets over the top of this one.', 'i'); } } // a family of actions they keep running: a smart defender sees the screen coming, as if his coach had pointed to it
 };
 // a defender who saw the screen coming (his coach pointed to it, or he has seen this action) gets over it: he loses far less
