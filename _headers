@@ -7,3 +7,7 @@
   Cache-Control: no-store
 /sw.js
   Cache-Control: no-cache
+# The Firebase libraries are asked for with their version (?v=, src/online/fb.ts SDK): a new version is a new address,
+# so phones can keep them for a month instead of checking on every launch.
+/vendor/*
+  Cache-Control: public, max-age=2592000

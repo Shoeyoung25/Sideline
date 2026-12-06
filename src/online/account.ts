@@ -8,6 +8,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { AUTH_HANDLER, FB, fbAuth, fbDb, loadAuth, now } from './fb';
 import { randomHex, sha256 } from './sha256';
+import { profilePath, userPath } from './paths';
 import { S as ST } from '@sl/store';
 
 export type State = 'idle' | 'loading' | 'guest' | 'apple' | 'unavailable';
@@ -29,9 +30,8 @@ const defaultName = () => 'Coach ' + (100 + Math.floor(Math.random() * 900));
 
 const isApple = (u: any) => !!u && (u.providerData || []).some((p: any) => p && p.providerId === 'apple.com');
 const appleNative = (): any => { const c = (window as any).Capacitor; return c && c.isNativePlatform && c.isNativePlatform() && c.Plugins && c.Plugins.SignInWithApple ? c.Plugins.SignInWithApple : null; };
-export const appleAvailable = () => true; // on the web through Apple's page, in the iPhone app through the system sheet
 
-function profileRef(uid: string) { const d = fbDb(); return d ? d.ref('users/' + uid + '/p') : null; }
+function profileRef(uid: string) { const d = fbDb(); return d ? d.ref(profilePath(uid)) : null; }
 // the profile friends can read: just the coach name and when it was last set
 const loadingProfile: { [uid: string]: Promise<void> } = {};
 function loadProfile(u: any): Promise<void> { return loadingProfile[u.uid] = loadingProfile[u.uid] || readProfile(u).finally(() => { delete loadingProfile[u.uid]; }); }
@@ -106,7 +106,7 @@ export async function signInApple(): Promise<AppleOutcome> {
         // the guest account's record cannot move to the Apple one (each game names its seats), so it is deleted, server
         // data and sign-in both, rather than left behind where the app could no longer reach it
         const guest = auth.currentUser, d = fbDb();
-        try { if (guest && guest.isAnonymous && d) { await d.ref('users/' + guest.uid).remove(); await guest.delete(); } } catch (x) { /* the switch still goes ahead */ }
+        try { if (guest && guest.isAnonymous && d) { await d.ref(userPath(guest.uid)).remove(); await guest.delete(); } } catch (x) { /* the switch still goes ahead */ }
         try { const r = await auth.signInWithCredential(cred); await loadProfile(r.user); return true; } catch (x) { set({ state: 'idle', uid: '', name: '' }); await ensure(); return false; }
       } : undefined };
     }
@@ -151,7 +151,7 @@ export async function deleteAccount(): Promise<DeleteOutcome> {
       if (nat) { await u.reauthenticateWithCredential(nat.cred); code = nat.code; }
       else { const r = await u.reauthenticateWithPopup(new fb.auth.OAuthProvider('apple.com')); access = (r && r.credential && r.credential.accessToken) || ''; }
     }
-    await d.ref('users/' + u.uid).remove();
+    await d.ref(userPath(u.uid)).remove();
     if (isApple(u)) await revokeApple(u, code, access);
     try { await u.delete(); } catch (e: any) { if (e && e.code === 'auth/requires-recent-login') { await auth.signOut(); } else throw e; } // a guest whose sign-in is stale: the data is gone and the id is dropped from this phone
   } catch (e) { return cancelled(e) ? 'cancel' : 'error'; }
