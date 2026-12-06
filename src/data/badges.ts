@@ -1,6 +1,6 @@
 // @ts-nocheck
 /* data.js: badges (split from data.js). */
-import { BB, RAW, cl, k27, rate } from './players';
+import { BB, BPM, RAW, cl, k27, rate } from './players';
 
 // ---------- badges ----------
 // Tier 1 Bronze, 2 Silver, 3 Gold, 4 Hall of Fame. The 2K badges use NBA 2K27's own names and its published tier requirements
@@ -120,11 +120,11 @@ export function finalize(list) {
     r.ply = Math.round(r.hnd * 0.5 + r.pas * 0.5);
     r.dnk = k && k.ddk ? cl(Math.max(k.ddk, k.sdk * 0.95)) : cl(35 + ((r.vert || 75) - 75) * 1.2 + r.size * 7 + (r.ins - 75) * 0.3); // 2K27 driving and standing dunk
     var raw = r.ins * 0.14 + r.mid * 0.08 + r.three * 0.13 + r.hnd * 0.10 + r.pas * 0.08 + r.oiq * 0.08 + r.pd * 0.09 + r.rim * 0.07 + r.stl * 0.03 + r.blk * 0.03 + r.diq * 0.06 + r.reb * 0.06 + r.spd * 0.03 + r.str * 0.02;
-    r.own = cl(0.5 * (55 + 1.85 * (raw - 60)) + 0.5 * (77 + r.bpm * 2.1)); // what this season's play alone says
+    r.own = cl(0.5 * (55 + 1.85 * (raw - 60)) + 0.5 * (77 + BPM[p.name] * 2.1)); // what this season's play alone says
     // Overall: 70 percent NBA 2K27's number, 30 percent this season. Skill ratings move part of the way with it so the game matches the number.
     var tgt = k ? Math.round(k.ovr * 0.7 + r.own * 0.3) : Math.max(74, Math.min(r.own, 80)), dlt = tgt - r.own;
     if (dlt) { ['ins', 'mid', 'three', 'hnd', 'pas', 'pd', 'rim', 'oiq', 'diq'].forEach(function (key) { r[key] = cl(r[key] + dlt * 0.4); }); r.ply = Math.round(r.hnd * 0.5 + r.pas * 0.5); }
-    r.ovr = tgt; r.k2 = k ? k.ovr : 0; delete r.bpm;
+    r.ovr = tgt; r.k2 = k ? k.ovr : 0;
     r.b = badges(p);
   });
 }

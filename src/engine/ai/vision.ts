@@ -65,7 +65,7 @@ Sim.prototype.passRisk = function (H, T) {
   if (this.doubled(H)) risk += 0.04 * (1.5 - pq) * (1 - 0.5 * Math.min(1.2, bg(H, 'bail'))); // out of a double: the passer's skill decides if it gets out
   risk *= E.TO_K * (d.press === 'tight' ? 1.3 : 1) * (d.dblBy >= 0 && d.dbl && d.dbl.o === H.slot ? 1.4 : 1); // a pass out of a double team is a hard pass
   if (d.anySp) { if (this.jumper(T)) risk += E.JUMP; else if (this.denier(T)) risk += E.DENY; } // the coach's pointers: a man sitting on the pass, or fighting his man for the spot
-  if (this.rv) { var gl = 0; this.laneBodies(H, T).forEach(function (B) { if (B.glued) gl = Math.max(gl, (1 - B.sd / E.V2.BODYW) * E.V2.BODY * clamp(0.75 + (B.q.r.stl - 70) / 60, 0.5, 1.2) * (B.q.stun > 0.1 ? 0.35 : 1)); }); risk += gl; } /* every body in the line is judged, not just the squarest: a man stepping into the middle can never hide the one glued to the catcher */ // V2: a defender squarely in the line, right on the passer or the catcher: no lob or bounce gets past him, the ball would go into his chest, so it is a pass he gets a hand on
+  { var gl = 0; this.laneBodies(H, T).forEach(function (B) { if (B.glued) gl = Math.max(gl, (1 - B.sd / E.V2.BODYW) * E.V2.BODY * clamp(0.75 + (B.q.r.stl - 70) / 60, 0.5, 1.2) * (B.q.stun > 0.1 ? 0.35 : 1)); }); risk += gl; } /* every body in the line is judged, not just the squarest: a man stepping into the middle can never hide the one glued to the catcher */ // V2: a defender squarely in the line, right on the passer or the catcher: no lob or bounce gets past him, the ball would go into his chest, so it is a pass he gets a hand on
   return clamp(risk, 0.005, 0.9);
 };
 Sim.prototype.pass = function (H, T) {
@@ -75,11 +75,11 @@ Sim.prototype.pass = function (H, T) {
   var l = pd(H, T);
   if (this.rand() < risk) {
     var by = null, bd = 1e9; this.defs().forEach(function (q) { var sd = segDist(q.x, q.y, H.x, H.y, T.x, T.y, 0.18); if (sd < bd) { bd = sd; by = q; } });
-    if (this.rv) { var Bq = this.laneBody(H, T); if (Bq && Bq.sd < 0.75) { by = Bq.q; bd = 0; } } // V2: a man with his body squarely in the line is the one who gets it
+    { var Bq = this.laneBody(H, T); if (Bq && Bq.sd < 0.75) { by = Bq.q; bd = 0; } } // V2: a man with his body squarely in the line is the one who gets it
     if (jp && this.rand2() < 0.75) { by = jp.G; bd = 0; this.tag(25, by); this.ev(by.name + (jp.z.mem ? ' has seen this action and was sitting on that pass.' : ' was sitting on that pass, just as his coach pointed out.'), 'i'); jp.z.told = 2; } // the man the coach told to sit on it is the one who gets it
     var tip = !jp && !this.doubled(H) && this.rand() < E.TIP; // he only gets a hand on it: the ball pops loose and the offense chases it down
-    if (tip && by && bd < 4.5) { this.ev(by.name + ' gets a hand on the pass, but ' + T.name + ' tracks it down.', 'i'); this.tag(7, by); o.lastPass = { from: H.slot, to: T.slot, t: this.t }; this.ball.h = -1; this.ball.fly = { type: 'pass', fx: H.x, fy: H.y, tx: T.x, ty: T.y, t0: this.t, dur: Math.max(0.5, l / 26 + 0.3), to: T.i }; if (this.rv) { var tf = this.ball.fly, td = tf.dur; this.passRoute(H, T, tf); tf.dur = Math.max(td, tf.dur); if (tf.pap != null) tf.pap = Math.round(apexFor(tf.pz0, tf.pz1, tf.dur) * 100) / 100; } o.think = 0.5; return true; } // V2: tipped on its way over (or under) him
-    if (bd < 4.5 && (jp || this.rand() >= E.AWAY)) { this.loseBall(by.name + ' picks off the pass from ' + H.name + '.' + this.note(by, 'int'), by, 'Steal', 0, 0, Math.max(0.18, pd(H, by) / 38)); if (this.rv) this.ball.fly.pass = T.i; } // most bad passes are picked off; some sail past everyone (V2: it was a pass, thrown toward T: the drawing shows the throw, not a ball popping loose)
+    if (tip && by && bd < 4.5) { this.ev(by.name + ' gets a hand on the pass, but ' + T.name + ' tracks it down.', 'i'); this.tag(7, by); o.lastPass = { from: H.slot, to: T.slot, t: this.t }; this.ball.h = -1; this.ball.fly = { type: 'pass', fx: H.x, fy: H.y, tx: T.x, ty: T.y, t0: this.t, dur: Math.max(0.5, l / 26 + 0.3), to: T.i }; { var tf = this.ball.fly, td = tf.dur; this.passRoute(H, T, tf); tf.dur = Math.max(td, tf.dur); if (tf.pap != null) tf.pap = Math.round(apexFor(tf.pz0, tf.pz1, tf.dur) * 100) / 100; } o.think = 0.5; return true; } // V2: tipped on its way over (or under) him
+    if (bd < 4.5 && (jp || this.rand() >= E.AWAY)) { this.loseBall(by.name + ' picks off the pass from ' + H.name + '.' + this.note(by, 'int'), by, 'Steal', 0, 0, Math.max(0.18, pd(H, by) / 38)); this.ball.fly.pass = T.i; } // most bad passes are picked off; some sail past everyone (V2: it was a pass, thrown toward T: the drawing shows the throw, not a ball popping loose)
     else { var u = unit(H.x, H.y, T.x, T.y), ox = clamp(T.x + u.x * 12, -1, 51), oy = clamp(T.y + u.y * 12, -1, 95); this.loseBall(H.name + ' throws it out of bounds.', null, 'Out of bounds', ox, oy, (l + 12) / 38); }
     return false;
   }
@@ -87,7 +87,7 @@ Sim.prototype.pass = function (H, T) {
   if (jp) { jp.G.stun = Math.max(jp.G.stun, E.GAMBLE); jp.G.reactUntil = this.t + 0.4; this.spotNote(jp.z, jp.G, 27, jp.G.name + ' jumps the pass to ' + T.name + ' and misses it. ' + T.name + ' has room.', T); } // he gambled on the pointer and lost: a step behind
   else if (dn) this.spotNote(dn.z, dn.G, 26, dn.G.name + ' fights ' + T.name + ' for the spot his coach pointed to. The catch is a tough one.', T);
   this.ball.h = -1; this.ball.fly = { type: 'pass', fx: H.x, fy: H.y, tx: T.x, ty: T.y, t0: this.t, dur: Math.max(0.16, l / 38 + Math.max(0, l - 24) / 70), to: T.i };
-  if (this.rv) this.passRoute(H, T, this.ball.fly);
+  this.passRoute(H, T, this.ball.fly);
   return true;
 };
 // V2: the defenders' bodies in the line of a pass (each torso within E.V2.BODYW ft of it, passer and catcher excepted), one entry

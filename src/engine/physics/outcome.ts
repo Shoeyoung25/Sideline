@@ -6,12 +6,12 @@ import { Sim, bg } from '../sim';
 Sim.prototype.shoot = function (p) {
   var s = this.shotInfo(p), o = this.o, hp = hoop(this.offTeam), self = this;
   if ((this.need3Now() && s.type !== 'three') || (this.must2Now() && s.type === 'three')) { o.beats = null; o.opt = null; o.late = null; o.defer = null; o.think = 0.05; p.driving = false; p.lay = false; return; } // a two does not help: get it back out to the line
-  if (this.rv && !this.relNow) { this.gather(p, s); return; } // V2: the gather and the rise come first; the shot is judged at release
+  if (!this.relNow) { this.gather(p, s); return; } // V2: the gather and the rise come first; the shot is judged at release
   if (this.ball.h === p.i) this.commitWhy(p, 'sh');
   if (s.dnS) this.spotNote(s.dnS.z, s.dnS.G, 26, s.dnS.G.name + ' was told to fight for that spot, and he is there when ' + p.name + ' rises.', p);
   if (s.knS) this.knowNote(s.knS, p, 1);
-  if (o.tr && !o.tr.why && ((o.beats && !o.gen) || this.t - (o.trT || -9) < 2.6)) { o.tr.shot = true; o.tr.done = true; s.pm = Math.min(0.92, s.pm + (o.jumped === 'shooter' ? -0.06 : o.jumped ? 0 : s.pts === 3 ? (this.rv && this.t - (p.offScrT || -9) < 3.5 ? E.V2.RHY3 : 0.02) : 0.07) + (o.fresh ? (s.pts === 3 ? 0.02 : 0.03) : 0)); } // the shot the play was drawn to get: taken in rhythm
-  else if (!(o.audT && this.t - o.audT < 1.6 && o.audTo === p.slot && !p.dribbled) && !(this.rv && p.cutGo && this.t - p.cutGo < 2)) s.pm = Math.max(0.05, s.pm - E.FREE * (s.d1 >= 6 ? 0.3 : 1)); // the man found off the play shooting on the catch is in rhythm (V2: so is the open cutter who carried the catch to the rim); any other improvised shot, after the play is over or broken, is a harder shot
+  if (o.tr && !o.tr.why && ((o.beats && !o.gen) || this.t - (o.trT || -9) < 2.6)) { o.tr.shot = true; o.tr.done = true; s.pm = Math.min(0.92, s.pm + (o.jumped === 'shooter' ? -0.06 : o.jumped ? 0 : s.pts === 3 ? (this.t - (p.offScrT || -9) < 3.5 ? E.V2.RHY3 : 0.02) : 0.07) + (o.fresh ? (s.pts === 3 ? 0.02 : 0.03) : 0)); } // the shot the play was drawn to get: taken in rhythm
+  else if (!(o.audT && this.t - o.audT < 1.6 && o.audTo === p.slot && !p.dribbled) && !(p.cutGo && this.t - p.cutGo < 2)) s.pm = Math.max(0.05, s.pm - E.FREE * (s.d1 >= 6 ? 0.3 : 1)); // the man found off the play shooting on the catch is in rhythm (V2: so is the open cutter who carried the catch to the rim); any other improvised shot, after the play is over or broken, is a harder shot
   if (this.sharp) { var q0 = s.pts === 3 ? 0.31 : 0.42; s.pm = clamp(s.pm + this.sharp * (s.pm - q0), 0.05, 0.95); } // challenge levels: a good look counts for more than in a real game, a bad one for less
   var dunk = false; if (s.qd > 0) { dunk = this.rand() < s.qd; var bl = s.pmL + s.qd * (s.pmD - s.pmL); s.pm = clamp(s.pm + (dunk ? s.pmD : s.pmL) - bl, 0.05, 0.98); } // he went up for the dunk, or laid it in
   o.beats = null; p.driving = false;
@@ -44,7 +44,7 @@ Sim.prototype.shoot = function (p) {
   if (blocked) this.box[s.n1.i][7]++;
   this.ball.h = -1;
   this.ball.fly = { type: 'shot', fx: p.x, fy: p.y, tx: hp.x, ty: hp.y, t0: this.t, dur: 0.5 + s.dist / 42, make: make, pts: s.pts, shooter: p.i, label: label, blocked: blocked ? s.n1.name : null, bdg: bdg, open: s.dr >= 6, over: s.n1 && s.d1 < 4.5 && p.r.hgt - s.n1.r.hgt >= 4 ? s.n1.name : s.n1 && s.d1 < 3.2 && s.type === 'rim' && p.r.str - s.n1.r.str >= 14 ? '>' + s.n1.name : '' };
-  if (this.rv) this.flight2(this.ball.fly, p, s, dunk); // V2: the true arc, and how it meets the rim
+  this.flight2(this.ball.fly, p, s, dunk); // V2: the true arc, and how it meets the rim
   if (this.ball.fly.over) this.tag(15, p);
   this.crashAndBox(p);
 };
@@ -58,12 +58,12 @@ Sim.prototype.crashAndBox = function (shooter) {
     else { var hh = w2h(off, q.x, q.y), w = h2w(off, hh.hx * 0.7, 36 + idx * 3); q.tx = w.x; q.ty = w.y; q.sp = 0.85; }
   });
   if (!o.crash[shooter.slot]) { var sh = w2h(off, shooter.x, shooter.y), sw = h2w(off, sh.hx * 0.6, Math.max(sh.hy, 32)); shooter.tx = sw.x; shooter.ty = sw.y; shooter.sp = 0.7; }
-  var defs = this.defs(), leaker = null; if (this.rv) d.rbHome = {};
+  var defs = this.defs(), leaker = null; d.rbHome = {};
   defs.forEach(function (q) {
     q.mode = null;
     if (d.leak[q.slot]) { var hh = w2h(off, q.x, q.y), w = h2w(off, hh.hx * 0.5, 44); q.tx = w.x; q.ty = w.y; q.sp = 1; return; }
     var m = null, bd = 1e9; self.offs().forEach(function (x) { var dd = pd(x, q); if (dd < bd) { bd = dd; m = x; } });
-    if (self.rv && d.style !== 'zone') { var mo = self.op(d.assign[q.slot]); if (mo && mo !== shooter && !o.crash[mo.slot] && pd(mo, hp) > 12) { d.rbHome[q.slot] = 1; var uo = unit(hp.x, hp.y, mo.x, mo.y); q.tx = hp.x + uo.x * uo.l * E.V2.HOME_R; q.ty = hp.y + uo.y * uo.l * E.V2.HOME_R; q.sp = 0.9; return; } } /* V2: a man who gets back is not boxed out: his defender stays in the gap between him and the rim, so a kick-out after an offensive rebound is not a free three from 30 ft */
+    if (d.style !== 'zone') { var mo = self.op(d.assign[q.slot]); if (mo && mo !== shooter && !o.crash[mo.slot] && pd(mo, hp) > 12) { d.rbHome[q.slot] = 1; var uo = unit(hp.x, hp.y, mo.x, mo.y); q.tx = hp.x + uo.x * uo.l * E.V2.HOME_R; q.ty = hp.y + uo.y * uo.l * E.V2.HOME_R; q.sp = 0.9; return; } } /* V2: a man who gets back is not boxed out: his defender stays in the gap between him and the rim, so a kick-out after an offensive rebound is not a free three from 30 ft */
     var u = unit(hp.x, hp.y, m.x, m.y), rr = clamp(u.l - 2.5, 2.5, 6.5);
     q.tx = hp.x + u.x * rr; q.ty = hp.y + u.y * rr; q.sp = 0.95;
   });
@@ -77,16 +77,16 @@ Sim.prototype.resolveRebound = function () {
   var tot = 0, w = [];
   this.P.forEach(function (p) {
     var dd = dist(p.x, p.y, bx, by), prox = 1 / (1 + Math.pow(dd / 5.5, 2));
-    var tf = p.team === self.offTeam ? (o.crash[p.slot] ? 0.6 + 0.03 * (o.nCrash - 3) : 0.2) : (1.3 - 0.1 * d.nLeak) * (d.style === 'zone' ? 0.8 : 1) * (self.rv ? E.V2.DREB : 1); /* V2: E.V2.DREB keeps the league's rebound split with fewer defenders under the rim (the men in the gap) */
+    var tf = p.team === self.offTeam ? (o.crash[p.slot] ? 0.6 + 0.03 * (o.nCrash - 3) : 0.2) : (1.3 - 0.1 * d.nLeak) * (d.style === 'zone' ? 0.8 : 1) * E.V2.DREB; /* V2: E.V2.DREB keeps the league's rebound split with fewer defenders under the rim (the men in the gap) */
     if (p.team !== self.offTeam && d.leak[p.slot]) tf = 0.02;
-    var v = Math.pow((p.r.reb * 0.85 + p.r.str * 0.15) / 70, 2.4) * (1 + ((p.r.hgt || 79) - 79) * 0.015 + ((p.r.vert || 75) - 75) * 0.004) * prox * tf * (p.stun > 0 ? 0.6 : 1) * (p.team === self.offTeam && self.rv ? self.orbK() : 1) * (p.team === self.offTeam ? (1 + 0.14 * bg(p, 'cra')) * (1 + 0.1 * bg(p, 'brk')) : (1 + 0.1 * bg(p, 'box')) * (1 + 0.08 * bg(p, 'clo'))) + 0.0005;
+    var v = Math.pow((p.r.reb * 0.85 + p.r.str * 0.15) / 70, 2.4) * (1 + ((p.r.hgt || 79) - 79) * 0.015 + ((p.r.vert || 75) - 75) * 0.004) * prox * tf * (p.stun > 0 ? 0.6 : 1) * (p.team === self.offTeam ? self.orbK() : 1) * (p.team === self.offTeam ? (1 + 0.14 * bg(p, 'cra')) * (1 + 0.1 * bg(p, 'brk')) : (1 + 0.1 * bg(p, 'box')) * (1 + 0.08 * bg(p, 'clo'))) + 0.0005;
     w.push(v); tot += v;
   });
   var roll = this.rand() * tot, pick = 0;
   for (var k = 0; k < 10; k++) { roll -= w[k]; if (roll <= 0) { pick = k; break; } }
   var p = this.P[pick];
   this.ball.reb = null; this.ball.h = p.i; this.ball.x = p.x; this.ball.y = p.y; this.ball.z = 0; p.dribbled = false; p.catchT = this.t; this.box[p.i][1]++;
-  if (this.rv) (this.st.rb = this.st.rb || []).push([this.lastShot && this.lastShot.dist != null ? Math.round(this.lastShot.dist) : -1, p.team === this.offTeam ? 1 : 0, this.lastShot ? this.lastShot.type : '']);
+  (this.st.rb = this.st.rb || []).push([this.lastShot && this.lastShot.dist != null ? Math.round(this.lastShot.dist) : -1, p.team === this.offTeam ? 1 : 0, this.lastShot ? this.lastShot.type : '']);
   if (p.team === this.offTeam) {
     this.orebT = this.t;
     this.st.oreb++; this.ev(p.name + ' grabs the offensive rebound.' + (this.note(p, 'cra') || this.note(p, 'brk')), 'i');
@@ -100,7 +100,7 @@ Sim.prototype.resolveRebound = function () {
   }
 };
 Sim.prototype.finish = function (type, pts, inbound) {
-  if (this.rv) this.endPos = this.P.map(function (q) { return [q.x, q.y]; }); // V2: where everyone is when the trip ends (the next trip starts from here)
+  this.endPos = this.P.map(function (q) { return [q.x, q.y]; }); // V2: where everyone is when the trip ends (the next trip starts from here)
   this.done = { type: type, pts: pts || 0, label: type === 'to' ? (this.doneLabel || 'Turnover') : '' }; this.doneLabel = ''; this.inbound = !!inbound;
   this.ball.fly = null; this.ball.reb = null;
   if (inbound) { this.ball.h = -1; var hp = hoop(this.offTeam); this.ball.x = hp.x; this.ball.y = hp.y; this.ball.z = 0; }

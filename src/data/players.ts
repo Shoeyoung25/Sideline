@@ -661,6 +661,9 @@ export var K27 = {
   'Jaxson Hayes': '84 220 76 98 78 88 85 65 68 54 52 90 68 60 64 60 65 29 38 41 40 33 78 48 40 80 79 45 65 69 67 58 64 72 75 80 95 50'
 };
 export function k27(name) { var s0 = K27[name]; if (!s0) return null; var a = s0.split(' ').map(Number), o = { ht: a[0], wt: a[1], ovr: a[2] }; K27K.forEach(function (k, i) { o[k] = a[3 + i]; }); return o; }
+// Each player's box plus-minus, kept beside his ratings while they are finished (badges.ts), not on them: a field deleted from
+// the ratings object turned every one of them into a slow dictionary object that the engine reads thousands of times a trip.
+export var BPM = {};
 export function rate(s, name) {
   var ph = (PHYS[name] || PDEF[s.pos]).slice(), kk = k27(name); if (kk) { ph[0] = kk.ht; if (kk.wt) ph[1] = kk.wt; ph[2] = kk.vert; } // 2K27 listed height, weight and vertical where it has them
   var size = Math.max(0.5, Math.min(6, 1 + (ph[0] - 75) / 2.6)), adj = ADJ[name] || [0, 0, 0, 0], c = A27[name], p = A26[name], sh = S26[name];
@@ -704,6 +707,6 @@ export function rate(s, name) {
   // shot tendencies: where he actually takes his shots, so a volume shooter hunts threes and a slasher hunts the rim even when the numbers are close
   var t3 = Math.min(0.75, Math.max(0.02, vol3 / Math.max(1, fga)));
   r.t3 = t3; r.tr = z ? z.s0 * (1 - t3) / Math.max(0.05, z.s0 + z.s1 + z.s2 + z.s3) : (1 - t3) * (size >= 4 ? 0.55 : 0.4); r.tm = z ? (z.s2 + z.s3) * (1 - t3) / Math.max(0.05, z.s0 + z.s1 + z.s2 + z.s3) : (1 - t3) * 0.25;
-  r.bpm = bpm; r.ppm = s.pts / Math.max(1, s.mp);
+  BPM[name] = bpm; r.ppm = s.pts / Math.max(1, s.mp);
   return r;
 }

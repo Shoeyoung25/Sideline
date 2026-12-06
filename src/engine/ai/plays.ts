@@ -66,7 +66,7 @@ Sim.prototype.startBeat = function (i) {
       if (o.late && o.late.s === a.s) { o.late.then.push(a); continue; } // the passer moves once the ball is gone
       if (o.ho && o.ho.g === p) { o.ho.then.push(a); continue; } // the man handing off moves once the ball is gone
       w = h2w(off, a.x, a.y); p.tx = clamp(w.x, 1.5, 48.5); p.ty = clamp(w.y, 1.5, 92.5); p.sp = a.k === 'mv' ? 0.92 : 0.85; p.scrUntil = 0; p.scrPending = a.k === 'scr'; this.setPath(p, a.w || a.c);
-      if (this.rv && a.ghost) this.ghost(p);
+      if (a.ghost) this.ghost(p);
       if (a.k === 'mv' && p !== H && dist(p.x, p.y, p.tx, p.ty) > 8) {
         var cg = this.guardOf(p), toRim = pd(p, hoop(off)) - dist(p.tx, p.ty, hoop(off).x, hoop(off).y) > 5;
         if (cg && pd(cg, p) < 8) { var pr0 = this.d.ppRule[p.slot] || this.d.pp[p.slot] || this.d.press, dz = this.spotFor(cg, p.tx, p.ty, 'deny', 6), late = dz ? -0.2 : 0.1 + (this.o.fooled ? 0.1 : 0) - (this.o.jumped === 'screen' && !this.o.gen ? 0.14 : 0) + (this.o.fresh && !this.o.gen ? 0.12 : 0) - 0.05 * (this.o.gen ? 0 : this.o.read) + (p.r.oiq - cg.r.diq) / 250 + (toRim && (this.d.deny[p.slot] || pr0 === 'tight') ? 0.22 : 0) - (pr0 === 'sag' && toRim ? 0.1 : 0); var kw = this.d.knows && !this.o.gen ? this.d.knows[cg.slot] : 0; if (kw === 1) { late = -0.2; this.knowNote(cg, p, 1); } else if (kw === -1 && toRim) { late += 0.4; cg.stun = Math.max(cg.stun, 0.8); this.knowNote(cg, p, -1); } late = late * (1 - E.FAM * 1.4 * this.famQ(cg, 'cut')) + E.FAM * 0.4 * this.famQ(cg, 'scr'); cg.reactUntil = this.t + clamp(late, 0.03, 0.5); if (dz && kw !== 1) this.spotNote(dz, cg, 26, cg.name + ' beats ' + p.name + ' to the spot his coach pointed to.', p); }
@@ -127,7 +127,7 @@ Sim.prototype.runBeats = function () {
       o.beats = [[{ k: 'lay', s: H.slot, x: clamp(hl.hx * 0.15, -3, 3), y: 6.5 }]]; o.bi = 0; if (!this.startBeat(0)) { o.beats = null; o.think = 0.2; } return;
     }
     if (o.endSh >= 0 && H && H.slot === o.endSh) { o.endSh = -1; var es = this.shotInfo(H);
-      if (this.rv && !o.gen && this.sc > 4.5 && !this.forceDrawn(H, es)) { o.opt = null; if (this.decide(true)) return; } /* V2: contested, he reads it: the open man or the drive first, his own shot only if it is still the best look */
+      if (!o.gen && this.sc > 4.5 && !this.forceDrawn(H, es)) { o.opt = null; if (this.decide(true)) return; } /* V2: contested, he reads it: the open man or the drive first, his own shot only if it is still the best look */
       else if (o.gen || this.sc <= 4.5 || this.shotRead(H, es, 'catch') >= E.V2.READ.LATE) { o.opt = null; this.shoot(H); return; } }
     o.endSh = -1;
     if (o.caught >= 0 && H && H.slot === o.caught && !o.opt) { // caught it with nothing drawn next: finish if it is clearly there
@@ -193,7 +193,7 @@ Sim.prototype.updOffense = function (dt) {
   this.offBall(H);
   if (this.sc <= 3.6 && !o.forced) { o.forced = true; o.beats = null; o.ho = null; o.opt = null; o.defer = null; this.offs().forEach(function (q) { q.driving = false; }); o.phase = 'run'; o.think = Math.min(o.think, 0.05); o.free = true; }
   if (o.phase === 'reset') { this.resetStep(); return; }
-  if (this.rv && o.phase === 'run' && this.cutThrough(H)) return; // V2: an open cutter who caught it in stride keeps going to the rim
+  if (o.phase === 'run' && this.cutThrough(H)) return; // V2: an open cutter who caught it in stride keeps going to the rim
   if (o.liveQ && !o.forced) {
     var c = o.liveQ; o.liveQ = null;
     var g = this.genPnr(c.a, c.b); o.beats = g.beats; o.gen = true; o.bi = 0; o.free = true; o.pendingRead = false;
@@ -207,10 +207,10 @@ Sim.prototype.updOffense = function (dt) {
   }
   if (H.driving && !H.post && !H.floatTried && this.sc > 1) { // the help is waiting at the rim: pull up for the floater, or kick it out
     var hpF = hoop(this.offTeam), drF = pd(H, hpF);
-    if (drF > (this.rv ? 6 : 7) && drF < (this.rv ? 15 : 13) && !(this.rv && H.cutGo && this.t - H.cutGo < 1.5)) { /* V2: a cutter going in stride takes the help on at the rim, not with a stop short of it */
+    if (drF > 6 && drF < 15 && !(H.cutGo && this.t - H.cutGo < 1.5)) { /* V2: a cutter going in stride takes the help on at the rim, not with a stop short of it */
       var GF = this.guardOf(H), wallF = this.defs().some(function (q) { return q !== GF && q.stun <= 0.1 && pd(q, hpF) < 5.5 && pd(q, hpF) < drF - 2; });
-      var fs = (wallF || (this.rv && !this.beaten(H))) ? this.shotInfo(H) : null; if (fs && this.rv && fs.type === 'mid') fs = null; /* V2: still 14 ft out, that is a long two, not a floater: keep going and look again a step closer */
-      if (fs) { H.floatTried = true; /* V2: a driver his man stayed in front of stops and rises too */ if (this.rv && this.floater(H, fs)) return; if (this.kickOut(H, fs.ev + 0.05)) return; if (fs.type !== 'rim' && !this.need3Now() && this.shotRead(H, fs, 'float') >= E.V2.READ.LATE) { /* nobody to kick it to and a wall ahead: he takes the floater unless his read says it is hopeless */ H.driving = false; this.ev(H.name + ' stops short of the help and floats one.', 'play'); o.beats = null; this.shoot(H); return; } }
+      var fs = (wallF || !this.beaten(H)) ? this.shotInfo(H) : null; if (fs && fs.type === 'mid') fs = null; /* V2: still 14 ft out, that is a long two, not a floater: keep going and look again a step closer */
+      if (fs) { H.floatTried = true; /* V2: a driver his man stayed in front of stops and rises too */ if (this.floater(H, fs)) return; if (this.kickOut(H, fs.ev + 0.05)) return; if (fs.type !== 'rim' && !this.need3Now() && this.shotRead(H, fs, 'float') >= E.V2.READ.LATE) { /* nobody to kick it to and a wall ahead: he takes the floater unless his read says it is hopeless */ H.driving = false; this.ev(H.name + ' stops short of the help and floats one.', 'play'); o.beats = null; this.shoot(H); return; } }
     }
   }
   if (o.beats) { this.runBeats(); return; }
