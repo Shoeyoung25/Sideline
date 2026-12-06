@@ -73,7 +73,7 @@ let fails = 0; function ok(c, msg) { console.log((c ? 'ok   ' : 'FAIL ') + msg);
   {
     const { pg, ctx } = await page();
     const src = await pg.evaluate('fetch("app.js").then(function(r){return r.text()})');
-    ok(/HOME_URL\s*=\s*['"]https:\/\/sideline-dys\.pages\.dev\/['"]/.test(src) && /location\.protocol/.test(src), 'share links fall back to the web address off http(s)');
+    ok(/SITE_URL\s*=\s*['"]https:\/\/sideline-dys\.pages\.dev\/['"]/.test(src) && /HOME_URL\s*=\s*[\w.]*SITE_URL\b/.test(src) && /location\.protocol/.test(src), 'share links fall back to the web address off http(s)');
     await ctx.close();
   }
   // helpers for a dealt game at 390x800

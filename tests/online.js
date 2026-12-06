@@ -60,4 +60,11 @@ ok(M.cleanName('  Coach   <b>K</b>  ') === 'Coach bKb', 'names lose markup and e
 ok(M.cleanName('x'.repeat(40)).length === 20, 'names are at most 20 characters');
 ok(M.cleanName('José Núñez') === 'José Núñez', 'accents are kept');
 
+// ---- where things live on the server (paths.ts): the one layout the rules and the upkeep job agree on ----
+ok(M.roomKey('AbCd') === 't-abcd' && /^t-[a-z0-9]{4,8}$/.test(M.roomKey('WXYZ')), 'a game code becomes the room key the rules accept');
+ok(M.gamePath('ABCD') === 'rooms/t-abcd/g' && M.seatsPath('ABCD') === 'rooms/t-abcd/p' && M.callsPath('ABCD', 'p3') === 'rooms/t-abcd/c/p3' && M.claimsPath('ABCD') === 'rooms/t-abcd/f', 'room paths');
+ok(M.profilePath('u1') === 'users/u1/p' && M.recordPath('u1') === 'users/u1/g' && M.userPath('u1') === 'users/u1', 'account paths');
+ok(M.EXPIRE_DAYS === +(/EXPIRE_DAYS \|\| (\d+)/.exec(require('fs').readFileSync(path.join(__dirname, '..', 'scripts', 'firebase-maint.mjs'), 'utf8')) || [])[1], 'the app and the upkeep job clear games after the same number of days');
+ok(/^https:\/\/[^/]+\/$/.test(M.SITE_URL) && require('fs').readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').includes('href="' + M.SITE_URL + '"'), 'the site address matches the page canonical link');
+
 console.log(fails ? fails + ' failed' : 'all online checks passed'); process.exit(fails ? 1 : 0);

@@ -3,5 +3,6 @@ export * from './sha256';
 export * from './seal';
 export * from './records';
 export * from './fb';
+export * from './paths';
 export * from './account';
 export * from './net';

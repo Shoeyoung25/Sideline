@@ -18,20 +18,19 @@ import { q4On, q4PlansIn, q4StageKey, q4Sync } from './q4friend';
 import { coachedRec, replayKit } from './friendrec';
 
 // ---------- a game with a friend: one shared record, each coach adds his call to it ----------
-export var FB = OL.FB;
 // Version 3: calls sit in the shared record in the clear. Version 4 (Try V2): calls are sealed (src/online/seal.ts), so the
 // coach who calls second cannot peek at the first call. Both open on this build; new games are 4 with V2 on.
-export var DOCV = 3, DOCV_SEALED = 4, HOME_URL = 'https://sideline-dys.pages.dev/';
+export var DOCV = 3, DOCV_SEALED = 4, HOME_URL = OL.SITE_URL;
 // a friend game can only be played on the same player list: ids are positions in it (games from before the signature are let in)
 export function docOk(d) { return !!d && (d.v === DOCV || d.v === DOCV_SEALED) && (!d.rs || d.rs === ST.sig(BB)); }
 export function db() { return OL.fbDb(); }
 // the friend-game library loads after the game is up: anything that needs the server waits for it once, then goes on
 export function needDb(tried, retry) { if (tried || db() || !window.sidelineFb) return false; window.sidelineFb().then(function () { retry(); }); return true; }
-export function refOf(code) { var d = db(); return d ? d.ref('rooms/t-' + code.toLowerCase() + '/g') : null; }
-// last-active time next to the game record, at most once an hour per game: games nobody has touched for 60 days are cleared
+export function refOf(code) { var d = db(); return d ? d.ref(OL.gamePath(code)) : null; }
+// last-active time next to the game record, at most once an hour per game: games nobody has touched for OL.EXPIRE_DAYS are cleared
 // off the server (scripts/firebase-maint.mjs). Best effort: a refusal (older database rules) changes nothing for the game.
 export var stamped = {};
-export function stamp(ref, code) { if (!ref || Date.now() - (stamped[code] || 0) < 36e5) return; stamped[code] = Date.now(); try { ref.parent.child('t').set(window.firebase.database.ServerValue.TIMESTAMP, function () { /* best effort */ }); } catch (e) { /* best effort */ } }
+export function stamp(ref, code) { if (!ref || Date.now() - (stamped[code] || 0) < OL.STAMP_MS) return; stamped[code] = Date.now(); try { ref.parent.child('t').set(window.firebase.database.ServerValue.TIMESTAMP, function () { /* best effort */ }); } catch (e) { /* best effort */ } }
 export function turns() { return ls('sl2.turns', []); }
 export function keep(code, me) { var L = turns(), old = L.filter(function (t) { return t.code === code; })[0]; L = L.filter(function (t) { return t.code !== code; }); L.unshift({ code: code, me: me, at: (old && old.at) || Date.now() }); lsSet('sl2.turns', L.slice(0, MAXTURNS)); }
 export function dropTurn(code) { lsSet('sl2.turns', turns().filter(function (t) { return t.code !== code; })); if (ui.peek) delete ui.peek[code]; }
@@ -51,10 +50,12 @@ export function docStatus(d, me) {
   if (d.pend[me]) return { txt: 'Waiting on them', go: false, sc: sc };
   return { txt: 'Your move', go: true, sc: sc };
 }
+// how each of this phone's friend games stands, for the games lists: one read per game at most every 15 s, and none
+// again once a game is over or gone (it cannot change after that, and a game record can be large)
 export function peek() {
   if (needDb(ui.peekTried, function () { ui.peekTried = 1; ui.peekAt = 0; peek(); })) return;
   if (ui.peekAt && Date.now() - ui.peekAt < 15000) return; ui.peekAt = Date.now(); ui.peek = ui.peek || {};
-  turns().forEach(function (t) { var r = refOf(t.code); if (!r) return; r.once('value').then(function (sn) { var d = null; try { d = JSON.parse(sn.val()); } catch (e) { d = null; } ui.peek[t.code] = d ? docStatus(d, t.me) : { txt: 'Not found on the server', go: false, dead: true }; var typed = $('#screen input'); if ((S.V === 'home' || S.V === 'games' || S.V === 'friend') && !(typed && typed.value) && !$('#overlay').classList.contains('show')) render(); }).catch(function () { /* offline */ }); });
+  turns().forEach(function (t) { var was = ui.peek[t.code]; if (was && (was.fin || was.dead)) return; var r = refOf(t.code); if (!r) return; r.once('value').then(function (sn) { var d = null; try { d = JSON.parse(sn.val()); } catch (e) { d = null; } ui.peek[t.code] = d ? docStatus(d, t.me) : { txt: 'Not found on the server', go: false, dead: true }; var typed = $('#screen input'); if ((S.V === 'home' || S.V === 'games' || S.V === 'friend') && !(typed && typed.value) && !$('#overlay').classList.contains('show')) render(); }).catch(function () { /* offline */ }); });
 }
 VIEWS.friend = function (sc, hud) {
   add(hud, backBtn(function () { ui.err = ''; go('home'); }), h('.ttl', { text: 'Game with a friend' }));
