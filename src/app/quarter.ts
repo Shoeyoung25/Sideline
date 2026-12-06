@@ -259,10 +259,10 @@ function chart(t, label) {
     var w = Math.max(120, Math.min(220, cv.parentNode ? cv.parentNode.clientWidth / 2 - 8 : 160)), s = w / 52, hgt = Math.round(32 * s), dpr = Math.min(3, window.devicePixelRatio || 1), c = cv.getContext('2d');
     cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr); cv.style.width = w + 'px'; cv.style.height = hgt + 'px'; c.setTransform(dpr, 0, 0, dpr, 0, 0);
     function X(x) { return w / 2 + x * s; } function Y(y) { return y * s; }
-    c.fillStyle = '#13234c'; c.fillRect(0, 0, w, hgt); c.strokeStyle = 'rgba(255,253,248,.45)'; c.lineWidth = 1.2;
+    c.fillStyle = B.GYMS.home.floor; c.fillRect(0, 0, w, hgt); c.strokeStyle = 'rgba(255,253,248,.45)'; c.lineWidth = 1.2;
     c.strokeRect(X(-8), Y(0), 16 * s, 19 * s); c.beginPath(); c.moveTo(X(-22), 0); c.lineTo(X(-22), Y(14)); c.arc(X(0), Y(5.25), 23.75 * s, Math.PI - Math.acos(22 / 23.75), Math.acos(22 / 23.75), true); c.lineTo(X(22), 0); c.stroke();
     c.beginPath(); c.arc(X(0), Y(5.25), 0.75 * s, 0, Math.PI * 2); c.stroke();
-    shots.forEach(function (x) { var mk = x.pts >= 2; c.beginPath(); c.arc(X(x.at[0]), Y(Math.min(31, x.at[1])), 2.6 + s * 0.2, 0, Math.PI * 2); if (mk) { c.fillStyle = '#ff7a1a'; c.fill(); } else { c.strokeStyle = '#fffdf8'; c.lineWidth = 1.6; c.stroke(); } });
+    shots.forEach(function (x) { var mk = x.pts >= 2; c.beginPath(); c.arc(X(x.at[0]), Y(Math.min(31, x.at[1])), 2.6 + s * 0.2, 0, Math.PI * 2); if (mk) { c.fillStyle = B.COL.orange; c.fill(); } else { c.strokeStyle = B.COL.chalk; c.lineWidth = 1.6; c.stroke(); } });
   }, 0);
   return h('.chartw', cv, h('small', { text: label + ' · ' + made + ' of ' + shots.length }));
 }

@@ -8,7 +8,8 @@ import { S } from './state';
 export var B: any = {};
 export var CHALK = '#fffdf8', DARK = '#14151c', GO = '#ffd23f';
 export var INK = CHALK, GREY = 'rgba(255,253,248,0.42)', PRINT = CHALK, BLUE = CHALK, RED = DARK, GREEN = GO, ORANGE = '#ff7a1a', BOARD = '#1e8f8a';
-B.COL = { ink: INK, blue: BLUE, red: RED, green: GREEN, go: GO };
+export var OPEN = '#3ddc84', TIGHT = '#ff5a4e'; // an open look and a tight one (the V2 court's LOOK.open and LOOK.tight)
+B.COL = { ink: INK, blue: BLUE, red: RED, green: GREEN, go: GO, chalk: CHALK, orange: ORANGE }; // the screens draw with these too
 // every gym has its own paint. On defense the paint flips, so the floor itself says which end you are on.
 export var GYMS = {
   home: { name: 'Sideline', out: '#0b1531', floor: '#13234c', arc: '#162956', key: '#1c3270' }, // the front door: night-game navy, the ball is the only color

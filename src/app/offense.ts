@@ -56,7 +56,7 @@ VIEWS.off = function (sc, hud) {
   var theirLast = S.G.calls && S.G.calls[1 - S.ME] && S.G.calls[1 - S.ME].length ? S.G.calls[1 - S.ME][S.G.calls[1 - S.ME].length - 1] : null;
   var cv = h('canvas', { role: 'img', 'aria-label': 'The court: ' + base.name + '. ' + names.map(function (n, k) { return n + ' at spot ' + (k + 1); }).join(', ') + '. Tap two players to swap them.' }), stage = h('.stage', cv, h('.tl', h('span.pill.dark', { text: base.name })),
     h('.bl', { style: 'pointer-events:auto' }, theirLast ? h('span.pill.soft', { text: 'Their last defense: ' + C.callText(theirLast, ids) }) : null));
-  var shown2 = B.compile(base, true), hi = {}; if (ui.swapA != null) hi[ui.swapA] = '#ffd23f';
+  var shown2 = B.compile(base, true), hi = {}; if (ui.swapA != null) hi[ui.swapA] = B.COL.go;
   var hand = h('.hand', h('.pc.new', { onclick: function () { openDraw(null); } }, svg(ICON.pencil), h('b', { text: 'Draw' })), mine.slice().reverse().concat(C.PLAYS).map(function (p) { return playCard(p, function (q) { ui.pid = q.id; ui.swapA = null; ui.keepScroll = hand.scrollLeft; render(); }); }));
   var fb = fbGet(), lead = roles[0] ? tag(ids[perm[roles[0][0]]]) : tag(ids[perm[base.ball || 0]]), ls = C.lateSpot(S.G), late3 = ls && ls.final && ls.lead >= 3;
   if (ui.shot == null) ui.shot = late3 ? 'must3' : 'best';

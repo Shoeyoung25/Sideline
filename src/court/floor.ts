@@ -3,7 +3,7 @@
    camera only moves and scales. The hoop stands ten feet up, so it is drawn through the camera each frame (it is small). */
 import { Container, Graphics, Text } from 'pixi.js';
 import type { Camera } from './camera';
-import { LOOK } from './look';
+import { LOOK, TYPE } from './look';
 import { RIM } from './motion';
 
 // a small fixed sequence for the grain and the crowd: same picture every time, never the game's random numbers
@@ -15,7 +15,7 @@ export function buildFloor(depth: number, opts: { name?: string }): Container {
   const c = new Container(), g = new Graphics(), rnd = seq(11);
   const y1 = Math.max(depth + 6, 50);
   // out of bounds band, then the maple (the arena around it is the stands' own backdrop, drawn under this)
-  g.rect(-28.5, -4.5, 57, y1 + 6).fill(0x162457);
+  g.rect(-28.5, -4.5, 57, y1 + 6).fill(LOOK.apron);
   g.rect(-25, 0, 50, 94).fill(LOOK.floor);
   // boards run the length of the floor, 1.25 ft apart in two tones, with a few long grain streaks
   for (let x = -25; x < 25; x += 2.5) g.rect(x + 1.25, 0, 1.25, 94).fill({ color: LOOK.floor2, alpha: 0.35 });
@@ -44,16 +44,16 @@ export function buildFloor(depth: number, opts: { name?: string }): Container {
   c.addChild(g);
   // the gym's name, painted across the far half when it is on screen
   if (opts.name) {
-    const t = new Text({ text: opts.name.toUpperCase(), style: { fontFamily: 'Archivo, system-ui, sans-serif', fontWeight: '900', fontSize: 40, fill: LOOK.chalk, letterSpacing: 6 } });
+    const t = new Text({ text: opts.name.toUpperCase(), style: { ...TYPE, fontSize: 40, fill: LOOK.chalk, letterSpacing: 6 } });
     t.alpha = 0.18; t.anchor.set(0.5); t.scale.set(0.06); t.x = 0; t.y = Math.min(38, depth - 4); c.addChild(t);
   }
   // the stands: courtside seats and rows of fans seen from above, behind the baseline and down both sides
-  const s = new Graphics(), tones = [0x2a2f45, 0x3a3f58, 0x1c2033, 0xff7a1a, 0xe8e2d6, 0x3e5bb5, 0x5a4a3c, 0x7b2d2d, 0x23356e];
+  const s = new Graphics(), tones = LOOK.crowd;
   s.rect(-60, -40, 120, y1 + 80).fill(LOOK.out);
   s.rect(-60, -40, 120, 35.5).fill(LOOK.stands);
   s.rect(-60, -4.5, 31.5, y1 + 40).fill(LOOK.stands); s.rect(28.5, -4.5, 31.5, y1 + 40).fill(LOOK.stands);
-  const seat = (x: number, y: number) => { const col = tones[Math.floor(rnd() * tones.length)]; s.ellipse(x, y + 0.15, 0.78, 0.56).fill({ color: col, alpha: 0.9 }); s.circle(x, y - 0.05, 0.34).fill({ color: rnd() < 0.5 ? 0x3b2c25 : 0x5b4033, alpha: 0.95 }); };
-  for (let r = 0; r < 12; r++) { s.rect(-60, -6.2 - r * 1.9, 120, 0.12).fill({ color: 0x000000, alpha: 0.25 }); for (let x = -40; x <= 40; x += 1.6) if (Math.abs(x) > 3.6 || r > 1) seat(x + (r % 2) * 0.8, -6.6 - r * 1.9); }
+  const seat = (x: number, y: number) => { const col = tones[Math.floor(rnd() * tones.length)]; s.ellipse(x, y + 0.15, 0.78, 0.56).fill({ color: col, alpha: 0.9 }); s.circle(x, y - 0.05, 0.34).fill({ color: LOOK.fanSkin[rnd() < 0.5 ? 0 : 1], alpha: 0.95 }); };
+  for (let r = 0; r < 12; r++) { s.rect(-60, -6.2 - r * 1.9, 120, 0.12).fill({ color: LOOK.shadow, alpha: 0.25 }); for (let x = -40; x <= 40; x += 1.6) if (Math.abs(x) > 3.6 || r > 1) seat(x + (r % 2) * 0.8, -6.6 - r * 1.9); }
   for (const side of [-1, 1]) for (let r = 0; r < 12; r++) for (let y = -4; y <= y1 + 8; y += 1.6) seat(side * (30 + r * 1.9), y + (r % 2) * 0.8);
   c.addChildAt(s, 0);
   return c;
@@ -67,8 +67,8 @@ export function drawCheer(g: Graphics, amt: number, t: number) {
     const side = rnd(), x = side < 0.5 ? -40 + rnd() * 80 : (rnd() < 0.5 ? -1 : 1) * (30 + rnd() * 20), y = side < 0.5 ? -6.6 - rnd() * 20 : -4 + rnd() * 60, ph = rnd() * 6;
     const up = Math.max(0, Math.sin(t * 9 + ph)) * amt;
     if (up < 0.15) continue;
-    g.circle(x - 0.35, y - 0.25 - up * 0.3, 0.16).fill({ color: 0xfff4d8, alpha: 0.85 * amt });
-    g.circle(x + 0.35, y - 0.25 - up * 0.3, 0.16).fill({ color: 0xfff4d8, alpha: 0.85 * amt });
+    g.circle(x - 0.35, y - 0.25 - up * 0.3, 0.16).fill({ color: LOOK.cheer, alpha: 0.85 * amt });
+    g.circle(x + 0.35, y - 0.25 - up * 0.3, 0.16).fill({ color: LOOK.cheer, alpha: 0.85 * amt });
   }
 }
 
@@ -79,8 +79,8 @@ export function drawHoop(g: Graphics, cam: Camera, swing: number, shake: number,
   g.clear();
   if (!front) {
     // stanchion pad behind the baseline and the arm out to the board
-    const b0 = P(-2.2, -6.2, 0), b1 = P(2.2, -4.4, 0); g.roundRect(b0.x, b0.y, b1.x - b0.x, b1.y - b0.y, 0.4 * b0.s).fill(0x1b2240).stroke({ width: Math.max(1, 0.12 * b0.s), color: LOOK.go, alpha: 0.9 });
-    const a0 = P(0, -5.3, 11), a1 = P(0, 4, 11.2); g.moveTo(a0.x, a0.y).lineTo(a1.x, a1.y).stroke({ width: Math.max(2, 0.55 * a1.s), color: 0x2a3047, cap: 'round' });
+    const b0 = P(-2.2, -6.2, 0), b1 = P(2.2, -4.4, 0); g.roundRect(b0.x, b0.y, b1.x - b0.x, b1.y - b0.y, 0.4 * b0.s).fill(LOOK.stanchion).stroke({ width: Math.max(1, 0.12 * b0.s), color: LOOK.go, alpha: 0.9 });
+    const a0 = P(0, -5.3, 11), a1 = P(0, 4, 11.2); g.moveTo(a0.x, a0.y).lineTo(a1.x, a1.y).stroke({ width: Math.max(2, 0.55 * a1.s), color: LOOK.arm, cap: 'round' });
     return;
   }
   // the board, seen nearly edge on: a thin glass bar with a white frame

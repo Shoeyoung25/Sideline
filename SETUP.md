@@ -24,7 +24,7 @@ No build step on Cloudflare. Build command empty, output directory `/`. The code
 writes the root script files and they are committed (CODE.md), so Cloudflare serves them as they are.
 
 Only the game can be opened on either address. Cloudflare Pages uploads the whole repo (it has no ignore file), so
-`_redirects` sends visits to the folders that are not the game (`classic/` with V1, `native/`, `proto/`, `src/`, `tests/`,
+`_redirects` sends visits to the folders that are not the game (`classic/` with V1, `native/`, `src/`, `tests/`,
 `research/`, `docs/`, `scripts/`) back to the game; on GitHub Pages `_config.yml` leaves them out. They stay in the repo
 as the record. Cloudflare preview sites for branches should be off (Cloudflare dashboard, `sideline`, Settings, Builds,
 Branch control, Preview branch: None), so the only Cloudflare copy of the game is `main`.
