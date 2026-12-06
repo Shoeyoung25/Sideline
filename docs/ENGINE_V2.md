@@ -130,7 +130,7 @@ It also checks that turning the switch on and off again leaves the V1 playbook, 
 `node tests/matrix2.js [games] [plays]` measures every play against all eleven looks with the switch on; its rows are
 `TABLE2` in `src/coach/v2.ts`, which the computer coach uses to choose.
 
-All tuning constants are in `E.V2` (`src/engine/api.ts`).
+All tuning constants are in `E.V2`, defined by topic with their meaning and units in `src/engine/tuning.ts`.
 
 ## For the art layer
 

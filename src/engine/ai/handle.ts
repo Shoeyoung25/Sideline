@@ -18,7 +18,7 @@ Sim.prototype.pBeat = function (H, G, post) {
     if (d.contest[G.slot] > this.t) p += 0.16; else if (d.deny[H.slot]) p += 0.26; else if (pr === 'tight') p += 0.18; else if (pr === 'sag') p -= 0.2;
     var hp = hoop(this.offTeam), u = unit(G.x, G.y, H.x, H.y);
     if (G.vx * u.x + G.vy * u.y > 8) p += 0.18; // closing out hard
-    if (G.iceT > this.t) p += E.V2.ICE_BEAT; // V2: iced, he gets the sideline (into the big waiting there)
+    if (G.iceT > this.t) p += E.V2.ICE_BEAT; // iced, he gets the sideline (into the big waiting there)
     if (d.style === 'zone') p -= 0.08;
   }
   return clamp(p + ovr, 0.08, 0.9);
@@ -51,11 +51,11 @@ Sim.prototype.startDrive = function (p, tx, ty, post) {
   var ps = 0.006 + Math.max(0, (G ? G.r.stl - p.r.hnd : 0)) / 1400 + (this.doubled(p) ? 0.03 * (1 - 0.5 * Math.min(1, bg(p, 'shd'))) : 0);
   ps *= E.STRIP * E.TO_K * (this.d.press === 'tight' ? 1.6 : 1) * (1 - 0.3 * Math.min(1.2, bg(p, 'unp'))) * (1 + 0.4 * bg(G, 'glv')); if (G && (this.d.pp[p.slot] === 'tight' || this.d.press === 'tight')) ps *= 1 - 0.3 * Math.min(1, bg(p, 'shd'));
   p.stripAt = G && this.rand() < ps ? this.t + 0.35 + this.rand() * 0.45 : 0; p.stripBy = G ? G.i : -1;
-  var beaten = this.rand() < this.pBeat(p, G, post) || p.cutGo === this.t, wall = null; /* V2: a cutter who caught it in stride is already past his man */
+  var beaten = this.rand() < this.pBeat(p, G, post) || p.cutGo === this.t, wall = null; /* a cutter who caught it in stride is already past his man */
   if (beaten && !post && (this.d.help === 'help' || this.d.style === 'zone')) { // he beat his man, but the help is there: a second defender walls off the lane and he has to kick it out (the reason most drives end in a pass, not a layup)
     var self = this, hpW = hoop(this.offTeam), wc = 0;
     this.defs().forEach(function (q) { if (q === G || q.stun > 0.1 || self.d.leak[q.slot]) return; var sd = segDist(q.x, q.y, p.x, p.y, hpW.x, hpW.y), c = sd < 7 && pd(q, hpW) < pd(p, hpW) ? clamp(E.WALL + (q.r.diq - 70) * 0.006 + (q.r.size - p.r.size) * 0.03 + (q.r.str - p.r.str) * 0.002 + (self.d.style === 'zone' ? 0.08 : 0) + E.FAM * 0.4 * self.famQ(q, 'drive'), 0.08, 0.6) * (1 - sd / 9) : 0; if (c > wc) { wc = c; wall = q; } });
-    if (wall && this.rand() < wc * (1 - 0.3 * bg(p, 'ank'))) { beaten = false; p.cutGo = 0; /* V2: walled off, the cutter reads it like any driver */ if (G) G.trailUntil = this.t + 0.5; this.tag(4, wall); if (!this.whistle && pd(wall, hpW) > 4.5 && this.rand() < E.CHARGE * clamp(1 + (p.r.spd - 75) / 40 + (wall.r.diq - 75) / 40 - (p.r.oiq - 75) / 60 + (p.r.str - 75) / 120, 0.3, 2.2)) this.whistle = { at: this.t + 0.4, k: 'charge', p: p.i, by: wall.i, label: 'Charge', txt: wall.name + ' slides over, plants his feet outside the circle and takes the charge from ' + p.name + '. Offensive foul.' }; } else wall = null; // a help defender who is set outside the restricted area draws the charge from a driver going too fast to stop
+    if (wall && this.rand() < wc * (1 - 0.3 * bg(p, 'ank'))) { beaten = false; p.cutGo = 0; /* walled off, the cutter reads it like any driver */ if (G) G.trailUntil = this.t + 0.5; this.tag(4, wall); if (!this.whistle && pd(wall, hpW) > 4.5 && this.rand() < E.CHARGE * clamp(1 + (p.r.spd - 75) / 40 + (wall.r.diq - 75) / 40 - (p.r.oiq - 75) / 60 + (p.r.str - 75) / 120, 0.3, 2.2)) this.whistle = { at: this.t + 0.4, k: 'charge', p: p.i, by: wall.i, label: 'Charge', txt: wall.name + ' slides over, plants his feet outside the circle and takes the charge from ' + p.name + '. Offensive foul.' }; } else wall = null; // a help defender who is set outside the restricted area draws the charge from a driver going too fast to stop
   }
   if (!this.whistle && this.rand() < E.TRAVEL * clamp(1 + (72 - p.r.hnd) / 22 + (this.doubled(p) || this.d.press === 'tight' ? 0.6 : 0) - (p.r.oiq - 75) / 80, 0.25, 3)) this.whistle = { at: this.t + 0.3 + this.rand() * 0.3, k: 'travel', p: p.i, by: -1, label: 'Travel', txt: post ? p.name + ' shuffles his pivot foot backing down. Traveling.' : p.name + ' gets his feet tangled starting the drive. Traveling.' };
   p.driving = true; p.floatTried = false; p.post = !!post; p.dribbled = true; p.drvEnd = this.t + 2.6; p.scrUntil = 0;

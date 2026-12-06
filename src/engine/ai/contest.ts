@@ -1,6 +1,6 @@
 // @ts-nocheck
 /* CONTESTING: where a defender's hand really is at release, how far a closeout gets, the pump fake (split from the engine files by topic, Dec 4 2026; code unchanged). */
-import { E, clamp, dist, pd, unit } from '../core';
+import { E, clamp, closeoutSpeed, dist, pd, runSpeed, unit } from '../core';
 import { Sim, bg } from '../sim';
 
 // CONTESTS. A defender's hand follows his body: what bothers the shot at release is where he was a beat before it (HAND, about
@@ -19,7 +19,7 @@ Sim.prototype.projDist = function (q, p, tRel) {
   var avail = tRel - E.V2.HAND - 0.08 - Math.max(0, q.stun) * 0.8 - Math.max(0, (q.reactUntil || 0) - this.t); // 0.08: he has to get going
   var dd = pd(q, p); if (avail <= 0) return dd;
   var gx = q.tx - q.x, gy = q.ty - q.y, gl = Math.sqrt(gx * gx + gy * gy); if (gl < 1e-6) return dd;
-  var v = (10 + q.r.spd / 99 * 6) * 0.97; if (q.cgo) v = Math.max(v, (E.V2.CLV0 + q.r.spd / 99 * E.V2.CLVK) * 0.97); /* he sees the sprint coming */
+  var v = runSpeed(q.r) * 0.97; if (q.cgo) v = Math.max(v, closeoutSpeed(q.r) * 0.97); /* he sees the sprint coming */
   // Nobody backs off a man rising to shoot. The distance that counts is the closest he comes on his way to his spot (never farther
   // than he stands now), but no closer than the ground he can cover before the release allows. Both parts only shrink as he gets
   // closer or the release gets slower, so a closer man, or a slower release, never makes the look more open (edge bank, tests/props.js).
