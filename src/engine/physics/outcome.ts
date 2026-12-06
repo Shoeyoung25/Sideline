@@ -6,7 +6,7 @@ import { Sim, bg } from '../sim';
 Sim.prototype.shoot = function (p) {
   var s = this.shotInfo(p), o = this.o, hp = hoop(this.offTeam), self = this;
   if ((this.need3Now() && s.type !== 'three') || (this.must2Now() && s.type === 'three')) { o.beats = null; o.opt = null; o.late = null; o.defer = null; o.think = 0.05; p.driving = false; p.lay = false; return; } // a two does not help: get it back out to the line
-  if (!this.relNow) { this.gather(p, s); return; } // V2: the gather and the rise come first; the shot is judged at release
+  if (!this.relNow) { this.gather(p, s); return; } // the gather and the rise come first; the shot is judged at release
   if (this.ball.h === p.i) this.commitWhy(p, 'sh');
   if (s.dnS) this.spotNote(s.dnS.z, s.dnS.G, 26, s.dnS.G.name + ' was told to fight for that spot, and he is there when ' + p.name + ' rises.', p);
   if (s.knS) this.knowNote(s.knS, p, 1);
@@ -44,7 +44,7 @@ Sim.prototype.shoot = function (p) {
   if (blocked) this.box[s.n1.i][7]++;
   this.ball.h = -1;
   this.ball.fly = { type: 'shot', fx: p.x, fy: p.y, tx: hp.x, ty: hp.y, t0: this.t, dur: 0.5 + s.dist / 42, make: make, pts: s.pts, shooter: p.i, label: label, blocked: blocked ? s.n1.name : null, bdg: bdg, open: s.dr >= 6, over: s.n1 && s.d1 < 4.5 && p.r.hgt - s.n1.r.hgt >= 4 ? s.n1.name : s.n1 && s.d1 < 3.2 && s.type === 'rim' && p.r.str - s.n1.r.str >= 14 ? '>' + s.n1.name : '' };
-  this.flight2(this.ball.fly, p, s, dunk); // V2: the true arc, and how it meets the rim
+  this.flight2(this.ball.fly, p, s, dunk); // the true arc, and how it meets the rim
   if (this.ball.fly.over) this.tag(15, p);
   this.crashAndBox(p);
 };
@@ -63,7 +63,7 @@ Sim.prototype.crashAndBox = function (shooter) {
     q.mode = null;
     if (d.leak[q.slot]) { var hh = w2h(off, q.x, q.y), w = h2w(off, hh.hx * 0.5, 44); q.tx = w.x; q.ty = w.y; q.sp = 1; return; }
     var m = null, bd = 1e9; self.offs().forEach(function (x) { var dd = pd(x, q); if (dd < bd) { bd = dd; m = x; } });
-    if (d.style !== 'zone') { var mo = self.op(d.assign[q.slot]); if (mo && mo !== shooter && !o.crash[mo.slot] && pd(mo, hp) > 12) { d.rbHome[q.slot] = 1; var uo = unit(hp.x, hp.y, mo.x, mo.y); q.tx = hp.x + uo.x * uo.l * E.V2.HOME_R; q.ty = hp.y + uo.y * uo.l * E.V2.HOME_R; q.sp = 0.9; return; } } /* V2: a man who gets back is not boxed out: his defender stays in the gap between him and the rim, so a kick-out after an offensive rebound is not a free three from 30 ft */
+    if (d.style !== 'zone') { var mo = self.op(d.assign[q.slot]); if (mo && mo !== shooter && !o.crash[mo.slot] && pd(mo, hp) > 12) { d.rbHome[q.slot] = 1; var uo = unit(hp.x, hp.y, mo.x, mo.y); q.tx = hp.x + uo.x * uo.l * E.V2.HOME_R; q.ty = hp.y + uo.y * uo.l * E.V2.HOME_R; q.sp = 0.9; return; } } /* a man who gets back is not boxed out: his defender stays in the gap between him and the rim, so a kick-out after an offensive rebound is not a free three from 30 ft */
     var u = unit(hp.x, hp.y, m.x, m.y), rr = clamp(u.l - 2.5, 2.5, 6.5);
     q.tx = hp.x + u.x * rr; q.ty = hp.y + u.y * rr; q.sp = 0.95;
   });
@@ -77,7 +77,7 @@ Sim.prototype.resolveRebound = function () {
   var tot = 0, w = [];
   this.P.forEach(function (p) {
     var dd = dist(p.x, p.y, bx, by), prox = 1 / (1 + Math.pow(dd / 5.5, 2));
-    var tf = p.team === self.offTeam ? (o.crash[p.slot] ? 0.6 + 0.03 * (o.nCrash - 3) : 0.2) : (1.3 - 0.1 * d.nLeak) * (d.style === 'zone' ? 0.8 : 1) * E.V2.DREB; /* V2: E.V2.DREB keeps the league's rebound split with fewer defenders under the rim (the men in the gap) */
+    var tf = p.team === self.offTeam ? (o.crash[p.slot] ? 0.6 + 0.03 * (o.nCrash - 3) : 0.2) : (1.3 - 0.1 * d.nLeak) * (d.style === 'zone' ? 0.8 : 1) * E.V2.DREB; /* E.V2.DREB keeps the league's rebound split with fewer defenders under the rim (the men in the gap) */
     if (p.team !== self.offTeam && d.leak[p.slot]) tf = 0.02;
     var v = Math.pow((p.r.reb * 0.85 + p.r.str * 0.15) / 70, 2.4) * (1 + ((p.r.hgt || 79) - 79) * 0.015 + ((p.r.vert || 75) - 75) * 0.004) * prox * tf * (p.stun > 0 ? 0.6 : 1) * (p.team === self.offTeam ? self.orbK() : 1) * (p.team === self.offTeam ? (1 + 0.14 * bg(p, 'cra')) * (1 + 0.1 * bg(p, 'brk')) : (1 + 0.1 * bg(p, 'box')) * (1 + 0.08 * bg(p, 'clo'))) + 0.0005;
     w.push(v); tot += v;
@@ -100,7 +100,7 @@ Sim.prototype.resolveRebound = function () {
   }
 };
 Sim.prototype.finish = function (type, pts, inbound) {
-  this.endPos = this.P.map(function (q) { return [q.x, q.y]; }); // V2: where everyone is when the trip ends (the next trip starts from here)
+  this.endPos = this.P.map(function (q) { return [q.x, q.y]; }); // where everyone is when the trip ends (the next trip starts from here)
   this.done = { type: type, pts: pts || 0, label: type === 'to' ? (this.doneLabel || 'Turnover') : '' }; this.doneLabel = ''; this.inbound = !!inbound;
   this.ball.fly = null; this.ball.reb = null;
   if (inbound) { this.ball.h = -1; var hp = hoop(this.offTeam); this.ball.x = hp.x; this.ball.y = hp.y; this.ball.z = 0; }
@@ -115,7 +115,7 @@ Sim.prototype.loseBall = function (txt, by, label, tx, ty, dur) {
   this.o.beats = null; this.o.ho = null; this.o.opt = null;
 };
 Sim.prototype.offFoul = function (w) {
-  if (this.gath) return false; // V2: he is already in his shooting motion
+  if (this.gath) return false; // he is already in his shooting motion
   var p = this.P[w.p], by = w.by >= 0 ? this.P[w.by] : null; if (!p || p.team !== this.offTeam || this.ball.fly || this.ball.reb) return false;
   if (w.k === 'charge' && !(p.driving && by && pd(by, p) < 4.5 && by.stun <= 0.1)) return false; if (w.k === 'travel' && this.holder() !== p) return false; // a charge needs him still going into a set man; a travel needs the ball still in his hands
   this.box[p.i][6]++; this.st[w.k] = (this.st[w.k] || 0) + 1; this.offs().forEach(function (q) { q.driving = false; });

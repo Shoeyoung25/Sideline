@@ -489,7 +489,7 @@ html.kb #overlay { padding-bottom: var(--kb, 0px); } /* the iPhone app's keyboar
    (bypassing the cache) which build is current, reloads if this page is older, and loads the game files
    under that build's name so a stale copy can never be used. */
 (function () {
-  var BUILD = '938d198ba4'; window.SIDELINE_BUILD = BUILD;
+  var BUILD = '48d05b554d'; window.SIDELINE_BUILD = BUILD;
   // Every file downloads at once and still runs in order (async = false), and nothing blocks the first paint.
   // The friend-game library starts first, so it has run before app.js needs it.
   function add(src) { var s = document.createElement('script'); s.src = src; s.async = false; document.body.appendChild(s); }

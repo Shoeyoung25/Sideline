@@ -17,6 +17,13 @@ export function segDist(px, py, ax, ay, bx, by, lo) {
   var u = clamp(((px - ax) * dx + (py - ay) * dy) / l2, lo || 0, 1);
   return dist(px, py, ax + dx * u, ay + dy * u);
 }
+// The court's lines, in half-court feet (h = w2h(...): hx across from the middle, hy up from the baseline; d = feet from the rim):
+// behind the three-point arc (23.75 ft, 22 ft along the corners below 14.2 ft), and the corner, where the short three is taken.
+export function behindArc(h, d) { return d >= 23.75 || (Math.abs(h.hx) >= 22 && h.hy < 14.2); }
+export function inCorner(h) { return Math.abs(h.hx) >= 20 && h.hy < 14.5; }
+// How fast a man moves (ft/s), from his speed rating: his half-court run (10 to 16), and the closeout sprint (E.V2.CLV0 plus up to E.V2.CLVK).
+export function runSpeed(r) { return 10 + r.spd / 99 * 6; }
+export function closeoutSpeed(r) { return E.V2.CLV0 + r.spd / 99 * E.V2.CLVK; }
 export var F5 = [[0, 30], [-18.5, 22], [18.5, 22], [-22.5, 6.5], [22.5, 6.5]];
 export var F41 = [[0, 30], [-18.5, 22], [18.5, 22], [22.5, 6.5], [-7.5, 9.5]];
 export var FHS = [[0, 31], [-19, 21], [22.5, 6.5], [-22.5, 6.5], [7, 19]];

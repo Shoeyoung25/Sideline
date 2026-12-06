@@ -20,7 +20,7 @@ npm run dev         # Vite dev server (for V2 screens as they arrive)
 | Package | Was | What |
 |---|---|---|
 | `data` | `data.js` | `players.ts` the player pool and ratings, `badges.ts`, `card.ts` the player card, playbook and looks |
-| `engine` | `engine.js` | One possession on a court. `core.ts` geometry, formations and the `E` object; `sim.ts` the `Sim`, badges, the start of a possession; then `shooting`, `passing`, `driving`, `offense`, `reading`, `reads`, `defense`, `movement`, `freethrows`, `calls`, `frame`; `api.ts` fills in `E` |
+| `engine` | `engine.js` | One possession on a court. `core.ts` geometry, formations and the `E` object; `sim.ts` the `Sim`, badges, the start of a possession; then `shooting`, `passing`, `driving`, `offense`, `reading`, `reads`, `defense`, `movement`, `freethrows`, `calls`, `frame`; `tuning.ts` every calibrated number by topic (what it means, its units); `api.ts` fills in `E` from it |
 | `coach` | `coach.js` | `playbook`, `defense` (calls into plans), `run` (running a possession, memory, play fingerprints), `computer` (the computer coach), `auction`, `teams` |
 | `board` | `board.js` | `court`, `strokes`, `diagrams`, `player` (the recording player), `editor` (the drawing tool) |
 | `learn` | `learn.js` | The lessons |

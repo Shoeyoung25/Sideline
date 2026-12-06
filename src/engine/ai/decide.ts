@@ -87,7 +87,7 @@ Sim.prototype.swing = function (H) {
   return best;
 };
 Sim.prototype.scan = function (H) { // a look around in the middle of a play
-  if (H.lay && H.cutGo && this.t - H.cutGo < 1.5) return false; // V2: a cutter going to the rim in stride is not looking to move it (the finish itself can still kick it out if the help comes)
+  if (H.lay && H.cutGo && this.t - H.cutGo < 1.5) return false; // a cutter going to the rim in stride is not looking to move it (the finish itself can still kick it out if the help comes)
   var o = this.o, self = this, iq = Math.min(1, iqQ(H)), dbl = this.doubled(H), base = -0.03 - 0.015 * o.passes, n3 = this.need3Now();
   var R = E.V2.READ, bar = this.shotBar() + R.M + R.K * (-0.18 * iq + (o.gen ? -0.05 : E.STICK * 2 * (1 - iq) + this.leash(iq)) - (dbl ? 0.12 : 0)), best = null, bv = bar; /* he leaves the play for a man whose shot he reads as a clear yes: clearer the less he reads (he sticks to the call), less clear when doubled */ // your drawn play gets the benefit of the doubt (the less he reads, the more he sticks to it): only a clearly better look pulls him off it
   var sw = this.swing(H); if (sw) { o.xpT = this.t; if (this.st.sw != null) this.st.sw++; return this.audible(H, sw, H.name + ' swings it to ' + sw.name + ', wide open ' + this.spotName(sw) + '.'); }
@@ -95,7 +95,7 @@ Sim.prototype.scan = function (H) { // a look around in the middle of a play
   if (best && o.late && best.T.slot === o.late.to) best = null; // that pass is already the play
   if (best) return this.audible(H, best.T, (dbl ? H.name + ' gets out of the double to ' : H.name + ' spots ') + best.T.name + ' ' + this.spotName(best.T) + '.', best.post);
   if (!o.gen && !H.driving && !n3 && H.r.oiq < 72 && !o.late) { // a poor reader forgets the play and shoots
-    var si = this.shotInfo(H); if (si.d1 >= E.V2.FORGET_D1 && this.wantsShot(H, si, H.dribbled ? 'move' : 'catch') && this.rand() < 0.3 * (o.fr === 0 ? 0.3 : o.fr > 1 ? 1.6 : 1)) { /* V2: even a man who forgets the play does not throw it up over a hand in his face (Dec 4 2026: Shamet took ~190 contested threes this way per 3,000 trips he ran) */
+    var si = this.shotInfo(H); if (si.d1 >= E.V2.FORGET_D1 && this.wantsShot(H, si, H.dribbled ? 'move' : 'catch') && this.rand() < 0.3 * (o.fr === 0 ? 0.3 : o.fr > 1 ? 1.6 : 1)) { /* even a man who forgets the play does not throw it up over a hand in his face (Dec 4 2026: Shamet took ~190 contested threes this way per 3,000 trips he ran) */
       if (o.tr && !o.tr.why && !o.tr.done) { o.tr.why = H.name + ' forgot the play and shot'; o.tr.at = o.bi + 1; }
       o.beats = null; o.opt = null; o.endSh = -1; o.free = true; this.offs().forEach(function (q) { q.driving = false; }); this.ev(H.name + ' forgets the play and lets it fly.', 'i'); this.shoot(H); return true;
     }
@@ -149,7 +149,7 @@ Sim.prototype.live = function (H) {
   }
   return false;
 };
-/* V2 (Dec 4 2026): the shot the coach drew, when a hand is in his face (tighter than open) with time on the clock, is a read, not an
+/* (Dec 4 2026): the shot the coach drew, when a hand is in his face (tighter than open) with time on the clock, is a read, not an
    order: he looks for the open man or the drive first (decide). How often he forces it anyway falls with IQ: E.V2.FORCE0 for the
    smartest player, up to FORCE0 + FORCE_IQ for the poorest reader. One roll per step, so he does not keep re-rolling until it says shoot. */
 Sim.prototype.forceDrawn = function (H, s) {
@@ -157,11 +157,11 @@ Sim.prototype.forceDrawn = function (H, s) {
   o.fdK = o.fdK || {}; var key = o.bi + ':' + H.slot; if (o.fdK[key] == null) o.fdK[key] = this.rand() < E.V2.FORCE0 + E.V2.FORCE_IQ * (1 - Math.min(1, iqQ(H))) ? 1 : 0;
   return o.fdK[key] === 1;
 };
-/* V2: what a pull-up has to beat besides its points (Dec 4 2026). A hand in his face early in the clock is a shot the defense
+/* what a pull-up has to beat besides its points (Dec 4 2026). A hand in his face early in the clock is a shot the defense
    wanted him to take: the tighter it is, the more he needs (E.V2.PU_TIGHT, half of it once the clock is short). And while the
    coach's drawn play is still running he runs it: "stick to it" keeps him in the play unless he is open (E.V2.PU_STICK), the normal
    leash asks a little more of a shot that leaves the play (E.V2.PU_PLAN), and "freedom" lets him go. */
-/* V2: room a pull-up jumper needs while the coach's play is still running and the clock is not short: open for "stick to it"
+/* room a pull-up jumper needs while the coach's play is still running and the clock is not short: open for "stick to it"
    (E.V2.PU_STICK_D1), a step more than a free read for the normal leash (E.V2.PU_PLAN_D1). Freedom and a play that is over keep the old room. */
 export function puPlanRoom(sim) { var o = sim.o; if (!(o.beats && !o.gen) || sim.sc <= 8 || o.fr > 1) return 0; return o.fr === 0 ? E.V2.PU_STICK_D1 : E.V2.PU_PLAN_D1; }
 export function puLeash(sim, pu) {
@@ -175,7 +175,7 @@ Sim.prototype.postEV = function (T) {
   var G = this.guardOf(T); if (!G || pd(G, T) > 6 || (this.d && this.d.style === 'zone')) return -9;
   return 0.74 + this.pBeat(T, G, true) * 0.55 + clamp(T.r.size - G.r.size, -1, 3) * 0.05 + (T.r.ins - 75) * 0.006 + 0.03 * bg(T, 'pph');
 };
-/* V2: what a pull-up into a hand costs him in his own judgment (ai/decide.ts puLeash): [cost in points, openness] */
+/* what a pull-up into a hand costs him in his own judgment (ai/decide.ts puLeash): [cost in points, openness] */
 export function puTight(sim, pu) { var op = pu.open != null ? pu.open : clamp((pu.d1 - 1.5) / 4.5, 0, 1), sc = sim.sc; return [E.V2.PU_TIGHT * clamp((E.V2.PU_OPEN - op) / 0.25, 0, 1) * (sc > 8 ? 1 : sc > 4.5 ? 0.6 : 0.25), op]; }
 // the coach's shot call: lean toward the kind of shot asked for (try for 2 / try for 3), in points
 export function selB(sel, type) { return sel === 'three' ? (type === 'three' ? 0.1 : -0.07) : sel === 'two' ? (type === 'three' ? -0.09 : type === 'rim' ? 0.08 : 0.04) : sel === 'paint' ? (type === 'rim' ? 0.08 : type === 'three' ? -0.09 : -0.03) : 0; }
@@ -275,7 +275,7 @@ Sim.prototype.decide = function (onlyGood) {
 // the kick-out: a driver in the paint who drew the help finds the open shooter if that look beats his own finish
 Sim.prototype.kickOut = function (H, ev) {
   if (this.sc < 2.2 || (H.kickAt != null && this.t >= H.kickAt && this.t - H.kickAt < 0.5)) return false; H.kickAt = this.t; // one look per moment, not a fresh one every frame
-  var self = this, best = null, bv = ev + E.KICK + (pd(H, hoop(this.offTeam)) > 5.5 ? E.V2.KICKS : 0); // V2: a driver stopped short of the rim likes his floater: the kick has to be clearly better
+  var self = this, best = null, bv = ev + E.KICK + (pd(H, hoop(this.offTeam)) > 5.5 ? E.V2.KICKS : 0); // a driver stopped short of the rim likes his floater: the kick has to be clearly better
   this.offs().forEach(function (T) { if (T === H) return; var w = w2h(self.offTeam, T.x, T.y); if (Math.sqrt(w.hx * w.hx + (w.hy - 5.25) * (w.hy - 5.25)) < 21) return; var L = self.passOpt(H, T, 0, false, 0.6); self.noteLook(H, L, bv); if (L.per > 0.15 || !L.seen) return; if (L.v > bv) { bv = L.v; best = T; } }); // only the men he sees, judged as well as he reads
   if (!best) return false;
   var o = this.o; o.opt = null; o.late = null; o.beats = null; o.gen = false; o.soc = best.slot; H.driving = false; H.lay = false; this.tag(6, best);

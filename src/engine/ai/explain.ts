@@ -1,12 +1,12 @@
 // @ts-nocheck
 /* why an open man was passed up: the play-by-play lines that explain a decision (split from the engine files by topic, Dec 4 2026; code unchanged). */
 import { pasQ } from './vision';
-import { hoop, pd, segDist, w2h } from '../core';
+import { behindArc, hoop, inCorner, pd, segDist, w2h } from '../core';
 import { Sim } from '../sim';
 
 Sim.prototype.spotName = function (T) {
   var hp = hoop(this.offTeam), d = pd(T, hp), w = w2h(this.offTeam, T.x, T.y);
-  return d < 6.5 ? 'under the rim' : Math.abs(w.hx) >= 20 && w.hy < 14.5 ? 'in the corner' : d >= 23.5 ? (Math.abs(w.hx) > 12 ? 'on the wing' : 'up top') : d < 13 ? 'in the paint' : 'at the elbow';
+  return d < 6.5 ? 'under the rim' : inCorner(w) ? 'in the corner' : d >= 23.5 ? (Math.abs(w.hx) > 12 ? 'on the wing' : 'up top') : d < 13 ? 'in the paint' : 'at the elbow';
 };
 // an open man nobody hits: say why, from the same numbers the passer used (at most two a possession)
 Sim.prototype.watchOpen = function (H) { // keep track of who has been open, and since when
@@ -16,7 +16,7 @@ Sim.prototype.watchOpen = function (H) { // keep track of who has been open, and
   this.offs().forEach(function (T) {
     if (T === H) return;
     var nd = 99; self.defs().forEach(function (q) { nd = Math.min(nd, pd(q, T)); });
-    var dT = pd(T, hp), w = w2h(self.offTeam, T.x, T.y), three = dT >= 23.75 || (Math.abs(w.hx) >= 22 && w.hy < 14.2);
+    var dT = pd(T, hp), w = w2h(self.offTeam, T.x, T.y), three = behindArc(w, dT);
     if (nd < 5 || !(three || dT < 6 || (dT < 19 && T.r.mid >= 80)) || T.driving) o.openT[T.slot] = null; else if (!o.openT[T.slot]) o.openT[T.slot] = { t: self.t, three: three }; // open: nobody within 5 feet, at a spot he scores from
   });
 };
