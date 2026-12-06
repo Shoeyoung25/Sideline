@@ -1,4 +1,4 @@
 # GitHub Pages (shoeyoung25.github.io/Sideline) only forwards old links to https://sideline-dys.pages.dev/ (index.html).
 # Leave every folder that is not part of the game out of that site, so no old or test page can be opened there.
 # The folders stay in the repo as the record (V1 included).
-exclude: [classic, native, proto, research, scripts, src, tests, docs, node_modules, "*.md", package.json, package-lock.json, tsconfig.json, wrangler.jsonc]
+exclude: [classic, native, research, scripts, src, tests, docs, node_modules, "*.md", package.json, package-lock.json, tsconfig.json, wrangler.jsonc]

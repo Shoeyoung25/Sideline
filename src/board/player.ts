@@ -1,6 +1,6 @@
 // @ts-nocheck
 /* board.js: the recording player (split from board.js). */
-import { B, BLUE, CHALK, DARK, GO, GREEN, HAND, INK, ORANGE, RED, fit, label, view } from './core';
+import { B, BLUE, CHALK, DARK, GO, GREEN, HAND, INK, OPEN, ORANGE, RED, TIGHT, fit, label, view } from './core';
 var root: any = typeof window !== 'undefined' ? window : globalThis; // window on old Safari, which has no globalThis
 import { S } from './state';
 import { court } from './court';
@@ -81,7 +81,7 @@ B.player = function (cv, rec, meta, cb) {
         ctx.save(); ctx.strokeStyle = DARK; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(2.5, V.s * 0.5); ctx.globalAlpha = tight ? 1 : 0.6; ctx.beginPath(); ctx.moveTo(dx + ux * R, dy + uy * R); ctx.lineTo(hx0, hy0); ctx.moveTo(hx0 - uy * R * 0.75, hy0 + ux * R * 0.75); ctx.lineTo(hx0 + uy * R * 0.75, hy0 - ux * R * 0.75); ctx.stroke(); ctx.restore();
         notes.push({ txt: a[58] ? 'BLOCKED!' : tight ? 'hand in his face' : opn < 0.55 ? 'contest' : 'late closeout', x: dx, y: dy - R * 2.0, px: Math.max(12, V.s * (a[58] ? 2.4 : 1.75)), col: RED, pri: 1, ys: [0, -1, 1.9, -2] }); }
       var sp = shotFrom, ow = Math.max(0, Math.min(1, (a[57] / 10 - 1.5) / 4.5)), q = ow >= 0.85 ? 'wide open' : ow >= 0.55 ? 'open' : ow >= 0.3 ? 'contested' : 'smothered'; // you see how open he is, not his odds
-      notes.push({ txt: q, x: V.X(sp[0]), y: V.Y(sp[1]) + R * 3.0, px: Math.max(11, V.s * 1.45), col: ow >= 0.55 ? '#3ddc84' : '#ff5a4e', sticker: true, pri: 0, ys: [0, 1, -3.4, 2] }); }
+      notes.push({ txt: q, x: V.X(sp[0]), y: V.Y(sp[1]) + R * 3.0, px: Math.max(11, V.s * 1.45), col: ow >= 0.55 ? OPEN : TIGHT, sticker: true, pri: 0, ys: [0, 1, -3.4, 2] }); }
     placeNotes(ctx, notes, avoid);
     if (i0 >= n - 1 && !ended) { ended = true; endAt = tReal; if (rec.pts > 0) { fx.push({ k: 'score', t0: tReal, three: rec.pts >= 3 }); trauma = Math.min(1, trauma + (rec.pts >= 3 ? 0.55 : 0.4)); emit('make', rec.pts); } else emit('miss'); }
     fx = fx.filter(function (f) { var age = (tReal - f.t0) / 0.7; if (age >= 1) return false; // a made basket: rings roll out from the rim

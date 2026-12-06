@@ -11,7 +11,7 @@ import { rig, ballInHands } from './rig';
 import type { Joints } from './rig';
 import { drawBody } from './body';
 import { buildFloor, drawCheer, drawHoop } from './floor';
-import { LOOK } from './look';
+import { LOOK, TYPE } from './look';
 import { Keepout, place, touches } from './place';
 
 export interface CourtData { rec: Recording; frames?: string[]; log: [number, string, string][]; pts: number }
@@ -86,14 +86,14 @@ export function courtPlayer(host: HTMLElement, data: CourtData, meta: CourtMeta,
     L.trail = app.stage.addChild(new Graphics());
     L.bodies = app.stage.addChild(new Graphics());
     L.nums = app.stage.addChild(new Container());
-    L.num = meta.roster.map((r, i) => { const tx = new Text({ text: String(r.num || (i % 5) + 1), style: { fontFamily: 'Archivo, system-ui, sans-serif', fontWeight: '900', fontSize: 12, fill: (i < 5 ? 0 : 1) === mineTeam ? LOOK.mine.num : LOOK.theirs.num, stroke: { color: (i < 5 ? 0 : 1) === mineTeam ? LOOK.mine.jersey : LOOK.theirs.jersey, width: 3, join: 'round' } } }); tx.anchor.set(0.5); tx.resolution = 3; return L.nums.addChild(tx); });
+    L.num = meta.roster.map((r, i) => { const tx = new Text({ text: String(r.num || (i % 5) + 1), style: { ...TYPE, fontSize: 12, fill: (i < 5 ? 0 : 1) === mineTeam ? LOOK.mine.num : LOOK.theirs.num, stroke: { color: (i < 5 ? 0 : 1) === mineTeam ? LOOK.mine.jersey : LOOK.theirs.jersey, width: 3, join: 'round' } } }); tx.anchor.set(0.5); tx.resolution = 3; return L.nums.addChild(tx); });
     L.hoop = app.stage.addChild(new Graphics());
     L.ballHi = app.stage.addChild(new Graphics());       // the ball when it is above the rim
-    L.name = app.stage.addChild(new Text({ text: '', style: { fontFamily: 'Archivo, system-ui, sans-serif', fontWeight: '900', fontSize: 11, fill: LOOK.chalk, stroke: { color: LOOK.navy, width: 3 }, letterSpacing: 0.5 } })); L.name.anchor.set(0.5, 0); L.name.resolution = 2;
+    L.name = app.stage.addChild(new Text({ text: '', style: { ...TYPE, fontSize: 11, fill: LOOK.chalk, stroke: { color: LOOK.navy, width: 3 }, letterSpacing: 0.5 } })); L.name.anchor.set(0.5, 0); L.name.resolution = 2;
     L.callBox = app.stage.addChild(new Graphics());
-    L.call = app.stage.addChild(new Text({ text: '', style: { fontFamily: 'Archivo, system-ui, sans-serif', fontWeight: '900', fontSize: 11, fill: LOOK.chalk, letterSpacing: 0.6 } })); L.call.resolution = 2;
+    L.call = app.stage.addChild(new Text({ text: '', style: { ...TYPE, fontSize: 11, fill: LOOK.chalk, letterSpacing: 0.6 } })); L.call.resolution = 2;
     L.stick = app.stage.addChild(new Graphics());
-    L.stickT = app.stage.addChild(new Text({ text: '', style: { fontFamily: 'Archivo, system-ui, sans-serif', fontWeight: '900', fontSize: 12, fill: LOOK.navy, letterSpacing: 0.4 } })); L.stickT.resolution = 2; L.stickT.anchor.set(0.5);
+    L.stickT = app.stage.addChild(new Text({ text: '', style: { ...TYPE, fontSize: 12, fill: LOOK.navy, letterSpacing: 0.4 } })); L.stickT.resolution = 2; L.stickT.anchor.set(0.5);
     inited = true; fit(); if ((window as any).__courtDebug) (window as any).__courtL = L;
     if (typeof ResizeObserver !== 'undefined') { L.ro = new ResizeObserver(() => { fit(); if (stopped) draw(); }); L.ro.observe(host); }
     if (pendingStart) api.start(); else draw();
@@ -139,8 +139,8 @@ export function courtPlayer(host: HTMLElement, data: CourtData, meta: CourtMeta,
     }
     // shadows: one key light high to the upper left; a jump lifts a player off his shadow
     const shd: Graphics = L.shadows; shd.clear();
-    for (let i = 0; i < 10; i++) { const b = bodies[i], o = 0.16 * b.H + b.z * 0.5; shd.ellipse(b.x + o * 0.35, b.y + o * 0.5, 1.25, 1.45).fill({ color: 0x000000, alpha: Math.max(0.06, 0.17 - b.z * 0.025) }); }
-    shd.ellipse(ball.x + 0.2 + ball.z * 0.12, ball.y + 0.3 + ball.z * 0.18, 0.45, 0.32).fill({ color: 0x000000, alpha: Math.max(0.06, 0.3 - ball.z * 0.02) });
+    for (let i = 0; i < 10; i++) { const b = bodies[i], o = 0.16 * b.H + b.z * 0.5; shd.ellipse(b.x + o * 0.35, b.y + o * 0.5, 1.25, 1.45).fill({ color: LOOK.shadow, alpha: Math.max(0.06, 0.17 - b.z * 0.025) }); }
+    shd.ellipse(ball.x + 0.2 + ball.z * 0.12, ball.y + 0.3 + ball.z * 0.18, 0.45, 0.32).fill({ color: LOOK.shadow, alpha: Math.max(0.06, 0.3 - ball.z * 0.02) });
     drawCheer(L.cheer, cheerT >= 0 && !calm ? Math.max(0, Math.min(1, (tReal - cheerT) * 3) * (1 - Math.max(0, tReal - cheerT - 1.6))) : 0, tReal);
     // the hoop behind, then bodies sorted far to near (lower to higher), the ball among them, then the board and rim
     const hit = M.shots.filter((q) => tt >= q.t1 && q.result !== 'airball' && q.result !== 'blocked').pop(), net = hit && hit.make && !calm ? tt - hit.t1 : 0, rattle = hit && !hit.make && !calm ? tt - hit.t1 : 0; // Reduce Motion: the net and rim hold still
@@ -206,7 +206,7 @@ export function courtPlayer(host: HTMLElement, data: CourtData, meta: CourtMeta,
       const p = spot('call', n.i, w, h + 6, g0.x, g0.y, [[0, q.y - h / 2 - 1 - g0.y], [0, g0.y + 2.6 * q.s + h / 2 - g0.y], [-(w / 2 + 2.6 * q.s), 0], [w / 2 + 2.6 * q.s, 0]]);
       if (p) {
       const x = p.x - w / 2, y = p.y - (h + 6) / 2 + 4 - rise;
-      cb2.roundRect(x, y + 2, w, h, 6).fill({ color: 0x000000, alpha: 0.6 }); cb2.roundRect(x, y, w, h, 6).fill(n.tone === 'go' ? LOOK.go : n.tone === 'red' ? LOOK.tight : LOOK.navy);
+      cb2.roundRect(x, y + 2, w, h, 6).fill({ color: LOOK.shadow, alpha: 0.6 }); cb2.roundRect(x, y, w, h, 6).fill(n.tone === 'go' ? LOOK.go : n.tone === 'red' ? LOOK.tight : LOOK.navy);
       L.call.visible = true; L.call.x = x + 7; L.call.y = y + 3.5; const cf = n.tone === 'navy' ? LOOK.chalk : LOOK.navy; if (L.callFill !== cf) { L.callFill = cf; L.call.style.fill = cf; }
       }
     }
@@ -226,7 +226,7 @@ export function courtPlayer(host: HTMLElement, data: CourtData, meta: CourtMeta,
     const sp = b.spin + (b.kind === 'held' ? 0 : tt * 2);
     g.moveTo(q.x - r * Math.cos(sp), q.y - r * Math.sin(sp)).lineTo(q.x + r * Math.cos(sp), q.y + r * Math.sin(sp)).stroke({ width: Math.max(0.7, r * 0.16), color: LOOK.ballLine, alpha: 0.8 });
     g.arc(q.x + r * 0.9 * Math.cos(sp + 1.57), q.y + r * 0.9 * Math.sin(sp + 1.57), r * 0.75, sp + 2.2, sp + 4.1).stroke({ width: Math.max(0.6, r * 0.13), color: LOOK.ballLine, alpha: 0.7 });
-    g.circle(q.x - r * 0.35, q.y - r * 0.35, r * 0.28).fill({ color: 0xffffff, alpha: 0.28 });
+    g.circle(q.x - r * 0.35, q.y - r * 0.35, r * 0.28).fill({ color: LOOK.gloss, alpha: 0.28 });
   }
 
   // call-outs from the recording's events and the coach's notes the engine writes into each V1 frame

@@ -29,8 +29,25 @@ const FILES = [
   ['native.js', 'src/classic/native.ts', []],
   ['app.js', 'src/classic/app.ts', ['@sl/data', '@sl/engine', '@sl/coach', '@sl/board', '@sl/store']],
   ['sim-worker.js', 'src/sim/worker.ts', []], // its own copy of data, engine and coach: a worker has no page globals
-  ['court.js', 'src/classic/court.ts', [], { shake: true }] // (shake: tree-shaken, names minified) // the V2 court with PixiJS inside: loaded only when Try V2 is on
+  ['court.js', 'src/classic/court.ts', [], { shake: true, pixi: true }] // the V2 court with PixiJS inside, fetched when a court is first shown (shake: tree-shaken, names minified; pixi: only the parts it draws with)
 ];
+
+// court.js: `pixi.js` means src/court/pixi-parts.mjs (Container, Graphics and Text on WebGL), and the renderer picker's
+// WebGPU and Canvas renderers are left out (court.js is only loaded once WebGL is found; without them a failed WebGL
+// start throws, which the court already treats as no court). About 40% of court.js was PixiJS features it never used.
+function pixiParts() {
+  const parts = join(root, 'src', 'court', 'pixi-parts.mjs');
+  return {
+    name: 'sideline-pixi-parts',
+    enforce: 'pre',
+    resolveId(id, from) {
+      if (id === 'pixi.js') return parts;
+      if (from && /autoDetectRenderer\.mjs$/.test(from) && /^\.\/(gpu\/WebGPURenderer|canvas\/CanvasRenderer)\.mjs$/.test(id)) return '\0no-renderer';
+      return null;
+    },
+    load(id) { return id === '\0no-renderer' ? 'export var WebGPURenderer, CanvasRenderer;' : null; }
+  };
+}
 
 function fromGlobals(pkgs) {
   return {
@@ -48,8 +65,8 @@ for (const [file, entry, ext, o = {}] of FILES) {
   await build({
     configFile: false, logLevel: 'warn', root,
     resolve: { alias: ALIAS },
-    plugins: [fromGlobals(ext)],
-    esbuild: { target: 'es2017', minifyIdentifiers: !!o.shake, minifySyntax: false, minifyWhitespace: true, legalComments: 'none' }, // compact like the hand-written files; names kept, for readable crash reports
+    plugins: [fromGlobals(ext)].concat(o.pixi ? [pixiParts()] : []),
+    esbuild: { target: 'es2017', minifyIdentifiers: !!o.shake, minifySyntax: !!o.shake, minifyWhitespace: true, legalComments: 'none' }, // compact like the hand-written files; names kept, for readable crash reports
     build: {
       outDir: out, emptyOutDir: false, minify: 'esbuild', copyPublicDir: false, reportCompressedSize: false, target: 'es2017',
       lib: { entry: join(root, entry), formats: ['iife'], name: 'SidelineBundle', fileName: () => file },

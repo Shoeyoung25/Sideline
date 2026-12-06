@@ -17,8 +17,16 @@ export const LOOK = {
   rim: 0xff7a1a, net: 0xffffff, board: 0xffffff,
   handler: 0xffd23f,      // the ring under the man with the ball (yellow, as in V1)
   go: 0xff7a1a, navy: 0x14151c, chalk: 0xfffdf8,
-  open: 0x3ddc84, tight: 0xff5a4e
+  open: 0x3ddc84, tight: 0xff5a4e,
+  stanchion: 0x1b2240, arm: 0x2a3047, // the hoop's base and the arm out to the backboard
+  apron: 0x162457,        // the out-of-bounds band around the maple
+  crowd: [0x2a2f45, 0x3a3f58, 0x1c2033, 0xff7a1a, 0xe8e2d6, 0x3e5bb5, 0x5a4a3c, 0x7b2d2d, 0x23356e], // fans' shirts in the stands
+  fanSkin: [0x3b2c25, 0x5b4033], cheer: 0xfff4d8, // fans' heads; their hands up after a make
+  shadow: 0x000000, gloss: 0xffffff // shadows and the call box's drop; the shine on the ball
 } as const;
+
+/** Every word on the court is Archivo Black-weight, as in the rest of the app. */
+export const TYPE = { fontFamily: 'Archivo, system-ui, sans-serif', fontWeight: '900' } as const;
 
 export type Kit = typeof LOOK.mine | typeof LOOK.theirs;
 
