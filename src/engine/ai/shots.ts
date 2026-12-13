@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* SHOT VALUE: the look (openness) and the make chance of a shot, the shooting motion, fouls by zone, shot habits, a catch's value (split from the engine files by topic, Dec 4 2026; code unchanged). */
 import { sk } from './vision';
 import { E, behindArc, clamp, dist, hoop, inCorner, pd, unit, w2h } from '../core';

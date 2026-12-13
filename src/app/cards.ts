@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* app.js: player bits (split from app.js). */
 import { h } from './base';
 import { BB } from '@sl/data';

@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* coach.js: the computer coach (split from coach.js). */
 import { C, clamp } from './core';
 import { FIT } from './playbook';

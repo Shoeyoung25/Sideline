@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* THE ENGINE'S TUNING: every calibrated number the possession engine reads through E.X or E.V2.X, in one place, grouped by topic.
    Probabilities are 0 to 1, distances are feet, times are seconds, "points" are make-chance points (0.01 = one percentage point).
    Most were fitted against the NBA bands the gates check (tests/balance.js for V1, tests/engine2.js and tests/equiv.js for V2), so a

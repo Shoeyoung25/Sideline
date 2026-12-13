@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* app.js: offense: the play, who is where, the fallback (split from app.js). */
 import { VIEWS, add, clone, h, ls, lsSet, tag, ui } from './base';
 import { C } from '@sl/coach';

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* A private event log and crash catcher: where games stall, which plays get used, and what breaks on real phones.
    Privacy first:
    - Nothing leaves the phone. Events stay in memory for this visit; the last few crash reports are kept on the phone

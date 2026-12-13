@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* app.js: the live 4th quarter (V2 format "Possessions + 4th quarter"): the game plan screen, the quarter on a running clock with a
    Timeout button on your own possessions, and what the final screen adds for V2 (splits, shot charts, the film session, call grades,
    tap a trip to rewatch). The rules live in src/coach/quarter.ts; this file is only screens. */

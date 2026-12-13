@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* the open floor (V2, live 4th quarter only): outlet, lanes, early offense, and the defense getting back (split from the engine files by topic, Dec 4 2026; code unchanged). */
 import { E, clamp, dist, h2w, hoop, pd, unit, w2h } from '../core';
 import { Sim } from '../sim';

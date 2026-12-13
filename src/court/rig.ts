@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* A body's joints from its facing, feet and action: two feet, knees, hips, shoulders, elbows and hands, a chest and a head,
    about fifteen points in feet. Built fresh each frame from the motion layer's Body, so it can be drawn from any camera.
    Horizontal reach is scaled by BODY_SCALE (bodies drawn a little bigger than life); heights stay true.

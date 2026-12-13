@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* app.js: lessons and the practice game (split from app.js). */
 import { VIEWS, add, h, ls, ui } from './base';
 import { backBtn, btn, closeSheet, foot, go, sheet } from './frame';

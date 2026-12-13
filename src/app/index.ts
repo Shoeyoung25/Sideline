@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 // The screens and game flow, part by part in the order the original app.js ran them. start.ts boots the game.
 import './base';
 import './v2';

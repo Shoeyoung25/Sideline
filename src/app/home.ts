@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* app.js: home (split from app.js). */
 import { cpuGames, history, resumeCpu } from './games';
 import { VIEWS, add, h, ls, lsSet, ui } from './base';

@@ -25,3 +25,6 @@ description: Screenshot and layout checks for Sideline across nine phone, tablet
 6. Also run `node tests/browser.js /tmp/shots` for a full play-through with no page errors.
 
 Sizes covered: 320x568, 360x640, 375x667, 360x780, 390x844, 412x915, 430x932, 768x1024 and 844x390 sideways.
+
+---
+Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying, distribution or resale; see LICENSE at the repository root.

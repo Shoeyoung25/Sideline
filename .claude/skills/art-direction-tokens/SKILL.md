@@ -57,3 +57,6 @@ One effect per moment, on transform, opacity or clip-path only, and all of it of
 
 ## Check
 Run `visual-qa-audit` after any change here.
+
+---
+Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying, distribution or resale; see LICENSE at the repository root.

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 // Sealed calls for friend games (game record version 4): neither coach can see the other's call before locking their own,
 // and the second call still plays the possession at once, as in every friend game.
 //

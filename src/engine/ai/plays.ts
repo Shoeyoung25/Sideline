@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* running a drawn play step by step: the inbound, resets, steps, handoffs, lead passes, the offense each tick (split from the engine files by topic, Dec 4 2026; code unchanged). */
 import { tendS } from './shots';
 import { iqQ, seeQ, shotQ } from './vision';

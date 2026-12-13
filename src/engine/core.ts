@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* Sideline: possession engine. No DOM. Runs one possession at a time on a full court.
    World: x 0..50 ft, y 0..94 ft. Team 0 attacks the hoop at y = 88.75, team 1 the hoop at y = 5.25.
    Plays use half-court coordinates (hx -25..25, hy = feet from the baseline of the hoop being attacked). */

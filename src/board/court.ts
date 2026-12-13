@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* board.js: the printed court (split from board.js). */
 import { S } from './state';
 import { B, GYMS, HAND, ORANGE, PRINT, fit, view } from './core';

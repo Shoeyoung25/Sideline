@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* OFF THE BALL: spacing, cuts and gap cuts, screens set, the computer's own actions when the play is over (split from the engine files by topic, Dec 4 2026; code unchanged). */
 import { iqQ } from './vision';
 import { E, SPOTS, clamp, dist, h2w, hoop, pd, w2h } from '../core';

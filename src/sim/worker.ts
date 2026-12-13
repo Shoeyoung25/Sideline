@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* The sim worker (built to /sim-worker.js): runs possessions off the main thread so the screen never stutters while the
    engine thinks. It carries its own copy of the player data, the engine and the coach, built from the same source as the
    page's, so a seed gives the same possession here as on the page (tests/worker.js checks it).

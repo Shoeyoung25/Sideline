@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 // Accounts for friend records: a silent guest account made the first time it is needed, optional Sign in with Apple to
 // keep it across phones, and deleting it from inside the app (App Store guideline 5.1.1(v)).
 //

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* The court camera. Studio Ink looks straight down from high above the floor, with enough perspective that a jump, a lob
    or a shot reads as coming a little closer. It frames the half court with all ten in it, follows the ball where the screen
    is short (pulling back a little, and letting a far runner go before the ball or the rim), and on a shot eases in on the

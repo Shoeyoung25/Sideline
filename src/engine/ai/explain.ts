@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* why an open man was passed up: the play-by-play lines that explain a decision (split from the engine files by topic, Dec 4 2026; code unchanged). */
 import { pasQ } from './vision';
 import { behindArc, hoop, inCorner, pd, segDist, w2h } from '../core';

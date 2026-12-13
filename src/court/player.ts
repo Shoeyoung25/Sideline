@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* The V2 court player: plays one recorded possession on the Studio Ink court, at 60 frames a second.
    It answers to the watch screen exactly like the V1 recording player (Board.player): the same callbacks for the story
    feed, the timeline, the man with the ball, the shot clock, sounds and the end, and the same start / speed / skip / stop.

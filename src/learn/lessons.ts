@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* Sideline lessons: short walk-throughs on the real screens, with a coach's note pointing at the thing to tap.
    Each lesson starts a practice game (nothing is saved or counted) or opens a screen, then steps through it.
 

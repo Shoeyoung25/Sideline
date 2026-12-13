@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* Where a word goes on the court: never on a player, the ball or the rim.
    Every frame the court collects the screen box of each inked body part (drawBody), the ball (now and where it is about to
    go) and the hoop. A label asks for a spot near the player it is about, in the order it likes best (a name under him, a

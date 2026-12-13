@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* ball flight: true arcs, how a shot meets the rim, where a miss comes off, gravity for passes (split from the engine files by topic, Dec 4 2026; code unchanged). */
 import { sk } from '../ai/vision';
 import { E, clamp, dist, hoop, unit } from '../core';

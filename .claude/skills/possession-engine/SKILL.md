@@ -35,3 +35,6 @@ One `Sim` runs one possession at a time on a full court (world feet: x 0..50, y 
 - **Counters.** Record new outcomes in `this.st` so `tests/balance.js` can see them.
 - **After any change:** run `node tests/balance.js 4000`, then re-measure the AI table (see the sim-balance skill).
 - **Style:** compact ES5, `var`, long lines, one global per file. No em dashes in comments or text.
+
+---
+Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying, distribution or resale; see LICENSE at the repository root.

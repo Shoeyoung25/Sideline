@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* Studio Ink: the V2 court's palette and line weights, in one place (the slow-mo replay draws with these too, so the two
    always match). Night navy and basketball orange as in the rest of the app; yellow only on the court, for the ball handler.
    Your team wears home white with orange trim, the other team red with white trim (red is the other team everywhere in the

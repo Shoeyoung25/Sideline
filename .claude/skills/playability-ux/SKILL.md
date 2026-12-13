@@ -59,3 +59,6 @@ Painted courts:
 Serve the repo with `python3 -m http.server 8765`, then run `node tests/browser.js /tmp/shots`. Look at every screen you touched at 390 by 800, criticize it, fix it, shoot again. Then run the `visual-qa-audit` skill (`node tests/visual.js`): every screen at nine sizes from 320px phones to a sideways phone. Colors, type and fitting rules are in `art-direction-tokens`.
 
 Run `node tests/motion.js` after touching any animation or a screen it covers (home, bids, teams, offense, sheets). Stamp the build before shipping: `BUILD` in index.html and version.json, Chicago time, "Nov 30 21:55" style. Both must match, or every launch reloads once.
+
+---
+Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying, distribution or resale; see LICENSE at the repository root.

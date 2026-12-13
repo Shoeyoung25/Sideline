@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* A V2 court recording rebuilt from a possession's compact frames, for the trips that come without one: a friend's trip
    whose re-run on this phone came out different (another build, another browser), a game against the computer picked up
    again after the page reloaded, any saved trip. The V1 board is archived (Dec 4 2026, Shuyang: "V1 should be completely

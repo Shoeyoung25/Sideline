@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* The V2 court on the watch and live 4th screens: the only court players see (V1 is archived, Dec 4 2026).
    court.js (the Studio Ink court with PixiJS inside) is fetched ahead when a game starts; a trip that begins before it is
    here waits on the court (courtWait), never on the old board. A trip with no recording (a reloaded game, a friend's trip

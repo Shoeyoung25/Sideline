@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* engine.js: the engine object (split from engine.js). */
 import { BADGE_IDS, Sim } from './sim';
 import { CL, CW, RIMY, h2w, hoop, w2h } from './core';

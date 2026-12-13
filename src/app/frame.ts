@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* app.js: the frame: rendering, sheets, the header (split from app.js). */
 import { S } from './state';
 import { warmCourt } from './court2';

@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* data.js: badges (split from data.js). */
 import { BB, BPM, RAW, cl, k27, rate } from './players';
 

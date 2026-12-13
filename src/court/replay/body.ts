@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* The replay body: proportions, the pose a motion asks for (targets), and the joints solved from it.
    Side view. u runs along the shot (shooter to rim), z is up, v is depth (away from the camera). A body faces +u (fd = 1)
    or -u (fd = -1). "Near" limbs are on the camera side. Lengths are fractions of height H (ft), from adult anthropometry

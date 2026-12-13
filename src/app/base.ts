@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* Sideline: screens and game flow. Lessons on the real screens, a game against the computer, a turn-based game with a friend.
    One call per possession. Offense: the play and who runs it. Defense: matchups, a scheme, and one man to take away. */
 import { S as ST } from '@sl/store';

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* Drawing the replay in the Studio Ink style: solid illustrated bodies with an ink edge, tapered limbs shaded across their
    width (key light from above the camera), jersey with trim and the number on the shorts, socks, high-top shoes, hair.
    Canvas 2D only, so it mounts over the PixiJS court or anywhere else. */

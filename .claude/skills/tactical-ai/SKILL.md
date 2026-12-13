@@ -29,3 +29,6 @@ description: Sideline's computer coach in coach.js: offense play choice, defensi
 
 ## Levels
 0 Easy is almost random. 1 Normal scouts lightly. 2 Hard scouts, hunts and hides matchups, and fouls up 3.
+
+---
+Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying, distribution or resale; see LICENSE at the repository root.

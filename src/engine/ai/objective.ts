@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* THE OBJECTIVE: what a trip is playing for, and what waiting is worth (engine restructure, Dec 4 2026).
    Two rules every decision moment shares instead of its own bars and vetoes:
    1. The value of waiting (W). When the man with the ball passes up what he sees, the trip goes on and is worth something: W is the

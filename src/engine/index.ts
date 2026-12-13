@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 // The engine package: every part (the player AI by topic in ai/, ball flight and outcomes in physics/) and its public object.
 import './core';
 import './tuning';

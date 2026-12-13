@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* CONTESTING: where a defender's hand really is at release, how far a closeout gets, the pump fake (split from the engine files by topic, Dec 4 2026; code unchanged). */
 import { E, clamp, closeoutSpeed, dist, pd, runSpeed, unit } from '../core';
 import { Sim, bg } from '../sim';

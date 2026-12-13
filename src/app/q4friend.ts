@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* app.js: the live 4th quarter in a friend game (V2 format "Possessions + 4th quarter").
    The coached possessions are played as in every friend game: each coach calls when they have a minute. Then:
    1. Game plan. Each coach sets a plan (plays to rotate, shot call, pace, feed, defense). Plans are sealed like calls

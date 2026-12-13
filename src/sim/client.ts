@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* The page side of the sim worker. run() resolves with the same result Coach.run would give on the page.
    If workers are not available (an old browser, a file:// page, the worker failing to load or answering too slowly),
    it runs the possession on the page instead, so a game never waits on the worker. */

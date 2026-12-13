@@ -23,3 +23,6 @@ Run these from the repo root, in this order after an engine change:
 - Change the constants on `E` in engine.js, one lever at a time, and rerun step 1 with at least 3000 possessions. The standard error is about 0.02 points per possession.
 - Report measured and not measured separately. Never widen a band to make a test pass: mark it as a watch item and write down why.
 - The real-world targets and their sources are in docs/GAMEPLAY_DESIGN.md.
+
+---
+Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying, distribution or resale; see LICENSE at the repository root.

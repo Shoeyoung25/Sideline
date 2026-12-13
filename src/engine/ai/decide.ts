@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* DECISIONS: the man with the ball chooses (shoot, pass, drive, post up, stay with the play) at each moment of the trip (split from the engine files by topic, Dec 4 2026; code unchanged). */
 import { tend, tendS } from './shots';
 import { iqQ, readQ, shotQ } from './vision';

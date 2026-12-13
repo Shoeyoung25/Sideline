@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* app.js: a game against the computer (split from app.js). */
 import { setupPrefs } from './lessons';
 import { VIEWS, add, h, lsSet, ui } from './base';

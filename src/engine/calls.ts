@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* engine.js: live calls (split from engine.js). */
 import { Sim } from './sim';
 import { clamp, h2w, pd, w2h } from './core';
