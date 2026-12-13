@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* The floor, the stands and the hoop for the Studio Ink court.
    The floor and the stands never change during a possession, so they are drawn once, in feet, into a container that the
    camera only moves and scales. The hoop stands ten feet up, so it is drawn through the camera each frame (it is small). */

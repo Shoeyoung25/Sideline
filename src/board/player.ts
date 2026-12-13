@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* board.js: the recording player (split from board.js). */
 import { B, BLUE, CHALK, DARK, GO, GREEN, HAND, INK, OPEN, ORANGE, RED, TIGHT, fit, label, view } from './core';
 var root: any = typeof window !== 'undefined' ? window : globalThis; // window on old Safari, which has no globalThis

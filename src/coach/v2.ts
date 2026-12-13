@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* coach.js: the coaching side of the V2 engine switch (Dec 3 2026). Off by default.
    C.v2.engine(true) turns the V2 engine on (E.REAL) and adds what only it can run: the Ice and At-the-level coverages, and named
    actions from real playbooks (Spain pick and roll, Chicago, Floppy, Hammer, Ghost). C.v2.engine(false) takes them out again, so

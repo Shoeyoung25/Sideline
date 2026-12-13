@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* When is a slow-mo worth it? Not every shot (Shuyang, Dec 3 2026): only the moments a player wants to see again.
    pickReplay looks at the possession's last shot and the game situation and returns it with a reason, or null.
 

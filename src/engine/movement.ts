@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* engine.js: movement and the ball (split from engine.js). */
 import { Sim } from './sim';
 import { clamp, closeoutSpeed, dist, hoop, pd, runSpeed, segDist } from './core';

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* The engine event contract: what a possession reports to whatever draws it (the V2 court, replays, the film session).
    Agreed with the court art work (Dec 3 2026) so the engine and the art fit each other.
 

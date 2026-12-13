@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 // SHA-256 of a text, as 64 hex characters. Synchronous on purpose: the sealed-call checks run inside database
 // transactions, whose update functions cannot wait for crypto.subtle. Checked against the standard test vectors in tests/online.js.
 const K = [

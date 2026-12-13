@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* The motions: a jump shot, a one-foot layup, a dunk, and the defender's closeout and contest. Each is a function of
    s = seconds from the release (negative before it) returning a Drive for body.ts. Timings follow real shooting mechanics:
    dip, then legs and arm rise together, release just before the top of the jump, wrist snap, follow-through held into

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* coach.js: the live 4th quarter (V2 format "Possessions + 4th quarter"). No DOM.
    After the coached possessions, both coaches set a game plan and the engine plays a 2 or 3 minute 4th quarter on a running
    game clock: every trip comes from the two plans, the shot clock turns off when it is longer than the game clock, a team

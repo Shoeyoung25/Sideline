@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 // A coach's record from friend games: overall, against each friend, streaks, points for and against.
 // No ladder, no rating: just what happened. Pure functions over the finished-game entries kept under the account.
 

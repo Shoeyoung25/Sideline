@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* engine.js: badges, the Sim and the opening of a possession (split from engine.js). */
 import { E, F41, F5, FHS, clamp, h2w, hoop, inCorner, mulberry, pd, unit, w2h } from './core';
 

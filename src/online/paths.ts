@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 // The one place that names where friend games and accounts live on the server, and the upkeep timings that go with them.
 // database.rules.json guards the same layout, and scripts/firebase-maint.mjs clears rooms by EXPIRE_DAYS.
 //   rooms/<room>/g               the shared game record (a JSON string), readable by anyone with the code

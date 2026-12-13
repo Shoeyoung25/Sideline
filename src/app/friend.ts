@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* app.js: a game with a friend (split from app.js). */
 import { S as ST } from '@sl/store';
 import { BB } from '@sl/data';

@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* Sideline: the coaching layer. No DOM. Turns a coach's few calls into engine plans, runs possessions,
    holds the computer coach and the auction. Works in the browser and in node (for tests). */
 var root: any = typeof window !== 'undefined' ? window : globalThis; // window on old Safari, which has no globalThis

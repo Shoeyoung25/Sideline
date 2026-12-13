@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* board.js: the drawing tool (split from board.js). */
 import { B, BLUE, GO, GREY, INK, PRINT, fit, label } from './core';
 import { drawBeat, states } from './diagrams';

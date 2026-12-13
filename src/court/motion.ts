@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* The V2 court's motion layer: a contract Recording (src/contract, 30 samples a second) turned into what the drawing needs
    60 times a second. Everything here is worked out once when a possession loads, so drawing a frame only interpolates,
    and any moment can be drawn directly (a skip, a scrub, a replay).

@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* Sideline: the whiteboard. Everything drawn on a canvas lives here: the printed court, the magnets,
    coaching notation (solid = cut, dashed = pass, zigzag = dribble, T = screen), the play diagrams,
    the recording player and the play drawing tool. Half-court coordinates: x -25..25, y = feet from the baseline, hoop at (0, 5.25). */

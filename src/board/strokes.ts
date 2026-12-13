@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* board.js: marker strokes (split from board.js). */
 import { B, CHALK, DARK, HAND, ORANGE, RED, inside } from './core';
 

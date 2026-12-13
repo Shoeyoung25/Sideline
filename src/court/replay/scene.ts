@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* The slow-mo replay as a scene: time ramp (slow through the shot and at the rim, quicker in between), a camera that
    frames the shooter and his defender, follows the ball and settles on the rim, and one frame drawn at any moment. */
 import { solve } from './body';

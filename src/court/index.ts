@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* The V2 court (Studio Ink, PixiJS): plays a recorded possession (src/contract) at 60 fps. Built on its own into
    /court.js, which the watch screen loads only when "Try V2" is on, so V1 never downloads it. See CODE.md. */
 export { courtPlayer } from './player';

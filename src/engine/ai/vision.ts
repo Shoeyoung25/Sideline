@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* PASSING VISION: what a player sees and how well he reads it, pass risk, bodies in the lane, how a pass is thrown (split from the engine files by topic, Dec 4 2026; code unchanged). */
 import { selB } from './decide';
 import { E, behindArc, clamp, dist, hoop, pd, segDist, unit, w2h } from '../core';

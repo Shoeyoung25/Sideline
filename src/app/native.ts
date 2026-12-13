@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* app.js: the native app (split from app.js). */
 import { S } from './state';
 import { db, netClose, netOpen, peek } from './friend';

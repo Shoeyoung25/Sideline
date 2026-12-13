@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* app.js: drawing a play (split from app.js). */
 import { myPlays, permFor, savePlays } from './offense';
 import { VIEWS, add, clone, h, tag, ui } from './base';

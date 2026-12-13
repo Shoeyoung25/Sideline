@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* From one engine shot (event contract Flight + the two players' tracks) to a replay plan: who is in it, which motion,
    their timings, the ball's whole path (in the hands, the flight, the rim, the net, the floor) and the net's motion.
    Everything is worked out once, up front, so the replay can be scrubbed and always looks the same.

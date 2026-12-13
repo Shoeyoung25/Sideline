@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* Small math for the slow-mo replay. Everything here is deterministic (no Math.random): the same shot always replays the same. */
 
 export const G = 32.17;          // gravity, ft/s^2

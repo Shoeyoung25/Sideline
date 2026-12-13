@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* Sideline: player pool and playbook data.
    Player stats: 2026-27 NBA per-game numbers (basketball-reference.com, pulled Nov 26 2026).
    Ratings: NBA 2K27 attributes (nba2klab.com, pulled Nov 27 2026) blended with this season's stats. See rate() and finalize().

@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* BALL HANDLING: beating a man off the dribble, the lane, a drive's value, starting a drive (split from the engine files by topic, Dec 4 2026; code unchanged). */
 import { E, clamp, dist, hoop, pd, segDist, unit } from '../core';
 import { Sim, bg, stackCut } from '../sim';

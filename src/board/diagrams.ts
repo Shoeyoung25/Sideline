@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* board.js: play diagrams (split from board.js). */
 import { B, BLUE, CHALK, DARK, GO, GREY, INK, RED, fit, label, view } from './core';
 import { ball, dense, magnet, stroke, trim, write } from './strokes';

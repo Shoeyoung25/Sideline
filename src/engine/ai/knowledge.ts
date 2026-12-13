@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* KNOWLEDGE: what defenders know (the coach's pointers, a play they have seen, the actions a team keeps running) (split from the engine files by topic, Dec 4 2026; code unchanged). */
 import { clamp, dist, pd } from '../core';
 import { Sim } from '../sim';

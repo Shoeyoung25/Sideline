@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* One possession, the same way the screens run it (Coach.run), optionally recorded in the event contract.
    Runs on the main thread or inside the sim worker: same code, same seed, same result. */
 import { C } from '@sl/coach';

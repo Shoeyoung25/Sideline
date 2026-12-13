@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* DEFENSE: schemes and rules, help, rotations, zones, doubles, closeouts, and going through screens (split from the engine files by topic, Dec 4 2026; code unchanged). */
 import { E, ZONE, clamp, dist, h2w, hoop, pd, segDist, unit, w2h } from '../core';
 import { Sim, bg } from '../sim';

@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* app.js: the V2 court in a friend game.
    A friend game's trip is played on one phone and put in the shared record without its recording (the recording is big and
    is never saved). So the phone that watches it plays the same trip again from the same start with a recorder: the engine

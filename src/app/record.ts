@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* app.js: your record from friend games, and your account (Try V2). The account is a guest account made the first time
    this opens; Sign in with Apple keeps it across phones; Delete account removes it and its record from the server. */
 import { VIEWS, add, h, ui } from './base';

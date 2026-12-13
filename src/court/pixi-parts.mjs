@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 // The parts of PixiJS the V2 court draws with, and nothing else. scripts/build.mjs points court.js's `pixi.js` imports
 // here; the source still imports from 'pixi.js' (types, Vite dev server). The full package entry registers every feature
 // PixiJS has (events, accessibility, filters, sprite sheets, compressed textures, DOM overlays, the WebGPU and Canvas

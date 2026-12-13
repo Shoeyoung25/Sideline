@@ -1,0 +1,77 @@
+Sideline: Proprietary License (All Rights Reserved)
+
+Copyright (c) 2026 Shuyang Fei. All rights reserved.
+
+This repository is public so that people can read it. It is NOT open source. Making the source
+visible does not give anyone permission to use it.
+
+1. The Work
+
+"The Work" means everything in this repository, and in its history, that Shuyang Fei wrote,
+made or commissioned, including: the source code and the built files; the game's design, rules,
+formats, mechanics, player ratings and the methods and formulas behind them; the engine tuning;
+the text, graphics, icons, layouts, styles, animations, screenshots and recordings; the
+documentation and research notes; the tests; and the Claude Code skills in .claude/skills.
+Third-party components are not part of the Work (see section 5).
+
+2. What you may do
+
+Only the following, and only for free and for your own non-commercial purposes:
+
+  (a) View the Work on GitHub, and use GitHub's own features (such as forking) only to the extent
+      GitHub's Terms of Service require. A fork made that way grants no other right.
+  (b) Play the game at its official site, published by Shuyang Fei.
+
+No other right is granted, whether expressly, by implication, by estoppel or otherwise.
+
+3. What you may not do
+
+Without Shuyang Fei's prior written permission, you may not, in whole or in part:
+
+  (a) copy, reproduce, download for reuse, modify, adapt, translate or make derivative works of
+      the Work;
+  (b) distribute, publish, host, deploy, mirror or run your own copy or instance of the Work, or
+      offer it to others in any form;
+  (c) use the Work, or anything derived from it, in or for any commercial purpose, product or
+      service, including selling, sublicensing, renting, listing it on any marketplace, or
+      offering it in exchange for money, advertising or any other benefit;
+  (d) use the Work as training, fine-tuning or evaluation data for any machine learning or
+      artificial intelligence system, or to build a competing product;
+  (e) remove, hide or change any copyright, license or attribution notice.
+
+4. Reserved rights
+
+All rights not expressly granted above are reserved by Shuyang Fei. Shuyang Fei may license the
+Work, or any part of it (for example a skill in .claude/skills), to anyone on other terms, and
+such a license does not extend to anyone else.
+
+5. Third-party components
+
+Some files are other people's work under their own licenses, listed with their full license texts
+in THIRD_PARTY_NOTICES.md (for example PixiJS inside court.js, the Firebase SDK in vendor/ and the
+Archivo font in fonts/). Those licenses, not this one, govern those components, and nothing here
+limits the rights they give you in them. This license covers everything else.
+
+6. Names, trademarks and real people
+
+This license grants no right to use the name "Sideline" or any logo or branding of the Work.
+Names of real basketball players and teams, and any league or team names, are trademarks or
+publicity rights of their owners, who have not endorsed the Work. Neither this license nor anything
+else in this repository grants any right in them.
+
+7. Termination
+
+Any use of the Work beyond section 2 is infringement. Any permission you have under this license
+ends automatically, without notice, if you break any of its terms.
+
+8. No warranty; limitation of liability
+
+THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING THE
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT
+SHALL SHUYANG FEI BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE WORK OR ITS USE.
+
+9. Permission
+
+To ask for permission to use the Work, open an issue in this repository or contact Shuyang Fei
+through their GitHub profile (github.com/Shoeyoung25).

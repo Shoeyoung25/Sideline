@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* Sideline: everything this phone keeps. One place reads and writes saved data, so the format can change safely.
    - get/set/remove: JSON values under the keys below. If storage is off or full the game still runs (set returns false).
    - In the iPhone app, every write is also copied to the app's own storage (Capacitor Preferences), because iOS may clear

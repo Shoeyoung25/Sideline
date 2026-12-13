@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 // Seats, sealed calls, result claims and the record for friend games (the layout is in paths.ts). A claim is
 // {s0, s1, lo (seat that forfeited, or -1), at}. The rules take a record entry only when both coaches' claims agree and it
 // matches them and the seats, and never let one be changed or removed (except by deleting the whole account), so a

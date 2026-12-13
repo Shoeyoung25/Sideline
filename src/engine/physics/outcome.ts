@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* what a shot, a rebound, a turnover or a foul does to the trip (not a decision) (split from the engine files by topic, Dec 4 2026; code unchanged). */
 import { E, clamp, dist, h2w, hoop, pd, unit, w2h } from '../core';
 import { Sim, bg } from '../sim';

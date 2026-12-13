@@ -1,4 +1,5 @@
 // @ts-nocheck
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* Sideline: the few things that make the iPhone app feel like an app and not a web page.
    Every call checks for the Capacitor plugin first and falls back to the web (or to nothing), so the website runs this
    same file unchanged. Nothing here touches the game: no rules, no timing, no screens. */

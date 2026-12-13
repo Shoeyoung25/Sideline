@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* Records one possession in the shape of the event contract (src/contract) while the sim runs.
    It only reads the sim: no random draws, no writes, no calls that change anything. The sim plays out exactly as it would
    unrecorded (tests/contract.js checks frames, play by play and result against an unrecorded run).

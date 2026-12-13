@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* Drawing one Studio Ink body: an ink outline pass, then the fills, each part sorted by depth so arms cross over or under the
    trunk as they should. Every part is a set of 3D points whose silhouette is the convex hull of their projections, so the
    same body reads from straight above (the court) and from any other camera. Limbs are tapered capsules with a shaded side

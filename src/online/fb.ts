@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 // The Firebase project behind friend games and accounts, and the bundled libraries (vendor/, Firebase JS SDK 10.12.2 compat).
 // The database library loads after the game is up (index.html, window.sidelineFb); the sign-in library loads only when
 // something needs an account. Tests point both at the local Firebase emulators with window.SL_EMU.

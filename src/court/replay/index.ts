@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 /* The slow-mo shot replay. Only the shooter, the man contesting him (if there is one), the ball and the rim, on black.
 
    For the V2 court (src/court/player.ts) this exports `replayHook`:

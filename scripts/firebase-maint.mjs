@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Shuyang Fei. All rights reserved. Not licensed for use, copying or distribution; see LICENSE.
 // Upkeep for the friend-game database (Firebase Realtime Database, project sideline-ba3b3). Run by
 // .github/workflows/database.yml, or by hand:
 //   FIREBASE_SERVICE_ACCOUNT="$(cat key.json)" node scripts/firebase-maint.mjs [rules] [expire] [--dry-run]
